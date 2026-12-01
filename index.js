@@ -1,0 +1,160 @@
+const authDialog = document.querySelector(".auth-dialog");
+const emailForm = document.querySelector(".email-form");
+const nameField = document.querySelector(".name-field");
+const nameInput = emailForm.elements.name;
+const emailInput = emailForm.elements.email;
+const passwordField = emailForm.elements.password;
+const fieldErrors = {
+    name: document.querySelector("#name-error"),
+    email: document.querySelector("#email-error"),
+    password: document.querySelector("#password-error"),
+};
+const authMessage = document.querySelector(".form-message");
+const authSwitch = document.querySelector(".auth-switch");
+let currentMode = "signup";
+let currentAudience = "new-owner";
+
+function showAuth(mode, audience = currentAudience) {
+    currentMode = mode;
+    const signingUp = mode === "signup";
+    if (signingUp) {
+        currentAudience = audience;
+    }
+
+    document.querySelector("#dialog-title").textContent = signingUp
+        ? "יצירת חשבון"
+        : "שמחים שחזרתם";
+    document.querySelector("#dialog-description").textContent = signingUp
+        ? currentAudience === "experienced"
+            ? "הצטרפו ל-Happy Puppy וקבלו כלים וטיפים להמשך הדרך שלכם עם הכלב."
+            : "הצטרפו למשפחת Happy Puppy והתחילו את המסע שלכם עם הכלב."
+        : "התחברו כדי להמשיך במסע שלכם עם החבר הכי טוב.";
+    nameField.hidden = !signingUp;
+    nameInput.required = signingUp;
+    passwordField.autocomplete = signingUp ? "new-password" : "current-password";
+    passwordField.placeholder = signingUp ? "לפחות 8 תווים" : "הסיסמה שלכם";
+    emailForm.querySelector(".form-submit").textContent = signingUp
+        ? "יצירת חשבון"
+        : "התחברות";
+    authSwitch.innerHTML = signingUp
+        ? 'כבר יש לכם חשבון? <button type="button" data-switch="signin">התחברות</button>'
+        : 'חדשים ב-Happy Puppy? <button type="button" data-switch="signup">יצירת חשבון</button>';
+    authMessage.textContent = "";
+    emailForm.reset();
+    delete emailForm.dataset.submitted;
+    nameInput.setCustomValidity("");
+    emailInput.setCustomValidity("");
+    passwordField.setCustomValidity("");
+    [nameInput, emailInput, passwordField].forEach((input) => {
+        input.removeAttribute("aria-invalid");
+    });
+    Object.values(fieldErrors).forEach((error) => {
+        error.hidden = true;
+        error.querySelector(".field-error-text").textContent = "";
+    });
+    authDialog.showModal();
+}
+
+document.querySelectorAll("[data-auth]").forEach((button) => {
+    button.addEventListener("click", () => showAuth(button.dataset.auth, button.dataset.audience));
+});
+
+document.querySelector(".close-button").addEventListener("click", () => {
+    authDialog.close();
+});
+
+authSwitch.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-switch]");
+    if (button) {
+        showAuth(button.dataset.switch);
+    }
+});
+
+document.querySelectorAll("[data-provider]").forEach((button) => {
+    button.addEventListener("click", () => {
+        authMessage.textContent = `התחברות באמצעות ${button.dataset.provider} תתאפשר לאחר הגדרת OAuth בשרת.`;
+    });
+});
+
+function getFieldError(input) {
+    if (input === nameInput) {
+        if (!input.required) {
+            return "";
+        }
+        if (!input.value) {
+            return "יש להזין שם מלא בעברית.";
+        }
+        return /^[א-ת]+( [א-ת]+)*$/.test(input.value)
+            ? ""
+            : "יש להזין אותיות בעברית בלבד, עם רווח בין שמות.";
+    }
+
+    if (input === emailInput) {
+        if (!input.value) {
+            return "יש להזין כתובת דוא״ל.";
+        }
+        if (input.validity.typeMismatch) {
+            return "יש להזין כתובת דוא״ל תקינה.";
+        }
+        const validEmailDomain =
+            /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/i.test(input.value);
+        return validEmailDomain
+            ? ""
+            : "יש להזין סיומת דוא״ל תקינה, למשל ‎.com או ‎.co.il";
+    }
+
+    if (!input.value) {
+        return "יש להזין סיסמה.";
+    }
+    return input.value.length < 8
+        ? "הסיסמה צריכה להכיל לפחות 8 תווים."
+        : "";
+}
+
+function validateField(input, showError) {
+    const message = getFieldError(input);
+    input.setCustomValidity(message);
+    input.setAttribute("aria-invalid", showError && message ? "true" : "false");
+    const error = fieldErrors[input.name];
+    error.hidden = !showError || !message;
+    error.querySelector(".field-error-text").textContent = showError ? message : "";
+}
+
+function validateForm(showErrors) {
+    validateField(nameInput, showErrors && nameInput.required);
+    validateField(emailInput, showErrors);
+    validateField(passwordField, showErrors);
+}
+
+[nameInput, emailInput, passwordField].forEach((input) => {
+    input.addEventListener("input", () => {
+        validateField(input, input === nameInput ? nameInput.required : true);
+    });
+    input.addEventListener("blur", () => {
+        validateField(input, input === nameInput ? nameInput.required : true);
+    });
+});
+
+emailForm.addEventListener("invalid", (event) => {
+    event.preventDefault();
+    emailForm.dataset.submitted = "true";
+    validateForm(true);
+}, true);
+
+emailForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    emailForm.dataset.submitted = "true";
+    validateForm(true);
+    if (!emailForm.checkValidity()) {
+        return;
+    }
+    authMessage.textContent = currentMode === "signup"
+        ? "הפרטים נראים תקינים. כדי ליצור חשבון יש לחבר את האתר לשירות אימות."
+        : "הפרטים נראים תקינים. כדי להתחבר יש לחבר את האתר לשירות אימות.";
+});
+
+authDialog.addEventListener("click", (event) => {
+    if (event.target === authDialog) {
+        authDialog.close();
+    }
+});

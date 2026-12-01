@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Environment variables - NEVER commit these!
+.env
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
+
+# Build output
+dist/
+build/
+
+# Test results
+test-results/
+playwright-report/
+
+# Uploads
+public/uploads/
+
+# MySQL dump files (may contain sensitive data)
+*.sql.bak
