@@ -141,16 +141,45 @@ emailForm.addEventListener("invalid", (event) => {
     validateForm(true);
 }, true);
 
-emailForm.addEventListener("submit", (event) => {
+emailForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     emailForm.dataset.submitted = "true";
     validateForm(true);
     if (!emailForm.checkValidity()) {
         return;
     }
-    authMessage.textContent = currentMode === "signup"
-        ? "הפרטים נראים תקינים. כדי ליצור חשבון יש לחבר את האתר לשירות אימות."
-        : "הפרטים נראים תקינים. כדי להתחבר יש לחבר את האתר לשירות אימות.";
+
+    const signingUp = currentMode === "signup";
+    const submitButton = emailForm.querySelector(".form-submit");
+    const body = signingUp
+        ? { name: nameInput.value.trim(), email: emailInput.value.trim(), password: passwordField.value }
+        : { email: emailInput.value.trim(), password: passwordField.value };
+
+    submitButton.disabled = true;
+    authMessage.textContent = "";
+    try {
+        const response = await fetch(signingUp ? "/api/signup" : "/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            authMessage.textContent = data.error || "אירעה שגיאה. נסו שוב.";
+            return;
+        }
+        if (signingUp) {
+            // Sessions are not implemented, so signup does not log in: send the user to the sign-in form.
+            showAuth("signin");
+            authMessage.textContent = "החשבון נוצר בהצלחה. אפשר להתחבר.";
+        } else {
+            authMessage.textContent = "התחברתם בהצלחה.";
+        }
+    } catch {
+        authMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב מאוחר יותר.";
+    } finally {
+        submitButton.disabled = false;
+    }
 });
 
 authDialog.addEventListener("click", (event) => {
