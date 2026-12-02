@@ -72,12 +72,14 @@ ALTER SEQUENCE public.age_age_id_seq OWNED BY public.age.age_id;
 -- Name: app_sessions; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.app_sessions (
-    token_hash text NOT NULL,
-    user_id bigint NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
+-- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
+-- login sessions do not work yet. See docs/SESSIONS.md.
+-- CREATE TABLE public.app_sessions (
+--     token_hash text NOT NULL,
+--     user_id bigint NOT NULL,
+--     expires_at timestamp with time zone NOT NULL,
+--     created_at timestamp with time zone DEFAULT now() NOT NULL
+-- );
 
 
 --
@@ -561,15 +563,16 @@ ALTER SEQUENCE public.userperson_usper_id_seq OWNED BY public.userperson.usper_i
 
 CREATE TABLE public.users (
     user_id integer NOT NULL,
-    user_firstname character varying(15) NOT NULL,
-    user_lastname character varying(15) NOT NULL,
-    user_phone character varying(10) NOT NULL,
+    user_name character varying(50) NOT NULL,
+    user_phone character varying(10),
     user_email character varying(50) NOT NULL,
-    user_msg smallint NOT NULL,
-    user_profile integer NOT NULL,
-    user_person integer NOT NULL,
+    user_msg smallint DEFAULT 0 NOT NULL,
+    user_profile integer,
+    user_person integer,
     user_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     id bigint NOT NULL,
+    user_password_hash character varying(128),
+    user_password_salt character varying(64),
     CONSTRAINT users_user_msg_check CHECK ((user_msg = ANY (ARRAY[0, 1])))
 );
 
@@ -786,8 +789,10 @@ COPY public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_
 -- Data for Name: app_sessions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.app_sessions (token_hash, user_id, expires_at, created_at) FROM stdin;
-\.
+-- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
+-- login sessions do not work yet. See docs/SESSIONS.md.
+-- COPY public.app_sessions (token_hash, user_id, expires_at, created_at) FROM stdin;
+-- \.
 
 
 --
@@ -1033,8 +1038,8 @@ COPY public.userperson (usper_id, usper_user, usper_person, usper_updatedt) FROM
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.users (user_id, user_firstname, user_lastname, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, id) FROM stdin;
-1	╫₧╫ש╫¢╫£	╫ש╫⌐╫¿╫נ╫£╫ש	0502225555	Michal@gmai.com	1	2	3	2026-11-15 20:02:44.966449	1
+COPY public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, id, user_password_hash, user_password_salt) FROM stdin;
+1	╫₧╫ש╫¢╫£ ╫ש╫⌐╫¿╫נ╫£╫ש	0502225555	Michal@gmai.com	1	2	3	2026-11-15 20:02:44.966449	1	d2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8	9394f9b59dac16ea0600980a4bdfe9f2
 \.
 
 
@@ -1187,8 +1192,10 @@ ALTER TABLE ONLY public.age
 -- Name: app_sessions app_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.app_sessions
-    ADD CONSTRAINT app_sessions_pkey PRIMARY KEY (token_hash);
+-- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
+-- login sessions do not work yet. See docs/SESSIONS.md.
+-- ALTER TABLE ONLY public.app_sessions
+--     ADD CONSTRAINT app_sessions_pkey PRIMARY KEY (token_hash);
 
 
 --
@@ -1371,8 +1378,10 @@ ALTER TABLE ONLY public.weight
 -- Name: app_sessions app_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.app_sessions
-    ADD CONSTRAINT app_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+-- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
+-- login sessions do not work yet. See docs/SESSIONS.md.
+-- ALTER TABLE ONLY public.app_sessions
+--     ADD CONSTRAINT app_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --

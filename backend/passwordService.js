@@ -1,0 +1,90 @@
+'use strict';
+
+const crypto = require('crypto');
+const { promisify } = require('util');
+const { Pool } = require('pg');
+
+const scrypt = promisify(crypto.scrypt);
+
+const SALT_BYTES = 16;  // 32 hex chars
+const KEY_BYTES = 64;   // 128 hex chars -> fits varchar(128)
+const MIN_PASSWORD_LENGTH = 8;
+const DUMMY_SALT = '00000000000000000000000000000000';
+
+// Connection settings come from PG* env vars (PGHOST, PGUSER, PGPASSWORD, PGDATABASE, PGPORT).
+const pool = new Pool();
+
+/** Generate a random salt and hash the password with scrypt. Returns hex strings. */
+async function hashPassword(password) {
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+        throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+    }
+    const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
+    const derived = await scrypt(password, salt, KEY_BYTES);
+    return { hash: derived.toString('hex'), salt };
+}
+
+/** Constant-time check of a password against a stored hash + salt. */
+async function verifyPassword(password, hash, salt) {
+    const derived = await scrypt(password, salt, KEY_BYTES);
+    const stored = Buffer.from(hash, 'hex');
+    return stored.length === derived.length && crypto.timingSafeEqual(stored, derived);
+}
+
+/** Hash the password and insert a new user with hash + salt (plain password is never stored). */
+async function createUser({ name, email, password, phone = null, profile = null, person = null, msg = 0 }) {
+    if (typeof name !== 'string' || name.trim() === '') {
+        throw new Error('Name is required');
+    }
+    const { hash, salt } = await hashPassword(password);
+    const { rows } = await pool.query(
+        `INSERT INTO public.users
+             (user_name, user_phone, user_email, user_msg,
+              user_profile, user_person, id, user_password_hash, user_password_salt)
+         VALUES ($1, $2, $3, $4, $5, $6,
+                 nextval('public.users_id_seq'), $7, $8)
+         RETURNING user_id, id, user_email`,
+        [name.trim(), phone, email, msg, profile, person, hash, salt]
+    );
+    return rows[0];
+}
+
+/** True if an account with this email exists (case-insensitive). */
+async function emailExists(email) {
+    const { rowCount } = await pool.query(
+        'SELECT 1 FROM public.users WHERE lower(user_email) = lower($1)',
+        [email]
+    );
+    return rowCount > 0;
+}
+
+/** Set/replace the password of an existing user (e.g. the seeded user with no password). */
+async function setUserPassword(email, password) {
+    const { hash, salt } = await hashPassword(password);
+    const { rowCount } = await pool.query(
+        `UPDATE public.users
+            SET user_password_hash = $1, user_password_salt = $2, user_updatedt = now()
+          WHERE user_email = $3`,
+        [hash, salt, email]
+    );
+    return rowCount === 1;
+}
+
+/** Returns the user row (without secrets) if email/password match, otherwise null. */
+async function authenticate(email, password) {
+    const { rows } = await pool.query(
+        `SELECT user_id, id, user_email, user_password_hash, user_password_salt
+           FROM public.users WHERE lower(user_email) = lower($1)`,
+        [email]
+    );
+    const user = rows[0];
+    if (!user || !user.user_password_hash || !user.user_password_salt) {
+        // Spend the same time as a real check so response time doesn't reveal whether the email exists.
+        await scrypt(password, DUMMY_SALT, KEY_BYTES);
+        return null;
+    }
+    const ok = await verifyPassword(password, user.user_password_hash, user.user_password_salt);
+    return ok ? { user_id: user.user_id, id: user.id, user_email: user.user_email } : null;
+}
+
+module.exports = { hashPassword, verifyPassword, createUser, emailExists, setUserPassword, authenticate, pool };
