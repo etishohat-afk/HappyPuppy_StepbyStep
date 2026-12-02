@@ -1,8 +1,11 @@
 'use strict';
 
 const crypto = require('crypto');
+const path = require('path');
 const { promisify } = require('util');
 const { Pool } = require('pg');
+
+require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 
 const scrypt = promisify(crypto.scrypt);
 
@@ -11,8 +14,10 @@ const KEY_BYTES = 64;   // 128 hex chars -> fits varchar(128)
 const MIN_PASSWORD_LENGTH = 8;
 const DUMMY_SALT = '00000000000000000000000000000000';
 
-// Connection settings come from PG* env vars (PGHOST, PGUSER, PGPASSWORD, PGDATABASE, PGPORT).
-const pool = new Pool();
+// Prefer the configured connection URL; fall back to the standard PG* environment variables.
+const pool = new Pool(process.env.DATABASE_URL
+    ? { connectionString: process.env.DATABASE_URL }
+    : {});
 
 /** Generate a random salt and hash the password with scrypt. Returns hex strings. */
 async function hashPassword(password) {
