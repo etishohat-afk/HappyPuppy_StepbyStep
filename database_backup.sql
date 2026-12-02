@@ -1,8 +1,12 @@
-﻿--
+-- HappyPuppy full database for Neon (SQL Editor).
+-- Generated from database_backup.sql: COPY blocks converted to INSERTs,
+-- psql-only lines removed, Hebrew text repaired (was saved in the wrong encoding).
+-- Run on an EMPTY database.
+
+--
 -- PostgreSQL database dump
 --
 
-\restrict BxciwBcnemXFGgKtRC2qfcj9xyKWqMuWWVrQkfmIcGjHMDw8fc0WcApRi6QNFIC
 
 -- Dumped from database version 18.7 (3190d2f)
 -- Dumped by pg_dump version 18.7 (Debian 18.7-1.pgdg13+5)
@@ -24,8 +28,8 @@ SET row_security = off;
 --
 
 CREATE TYPE public.special_condition_category AS ENUM (
-    '╫¬╫צ╫ץ╫á╫¬╫ש',
-    '╫¿╫ñ╫ץ╫נ╫ש'
+    'תזונתי',
+    'רפואי'
 );
 
 
@@ -778,11 +782,10 @@ ALTER TABLE ONLY public.weight ALTER COLUMN wgt_id SET DEFAULT nextval('public.w
 -- Data for Name: age; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_toagecalc, age_updatedt) FROM stdin;
-1	╫ע╫ץ╫¿ 1-17 ╫ק╫ץ╫ף╫⌐╫ש╫¥	1	17	0.08	1.42	2026-11-15 19:28:54.718474
-2	╫ס╫ץ╫ע╫¿ 1.5 ╫ó╫ף 8 ╫⌐╫á╫ש╫¥	18	96	1.50	8.00	2026-11-15 19:28:54.891589
-3	╫₧╫ס╫ץ╫ע╫¿ 8 ╫⌐╫á╫ש╫¥ ╫ץ╫₧╫ó╫£╫פ	97	300	8.08	25.00	2026-11-15 19:28:55.06138
-\.
+-- 3 row(s) for public.age
+INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_toagecalc, age_updatedt) VALUES ('1', 'גור 1-17 חודשים', '1', '17', '0.08', '1.42', '2026-11-15 19:28:54.718474');
+INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_toagecalc, age_updatedt) VALUES ('2', 'בוגר 1.5 עד 8 שנים', '18', '96', '1.50', '8.00', '2026-11-15 19:28:54.891589');
+INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_toagecalc, age_updatedt) VALUES ('3', 'מבוגר 8 שנים ומעלה', '97', '300', '8.08', '25.00', '2026-11-15 19:28:55.06138');
 
 
 --
@@ -799,259 +802,243 @@ COPY public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_
 -- Data for Name: conditionrecommendations; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) FROM stdin;
-1	1	╫ף╫ץ╫¿╫⌐ ╫₧╫צ╫ץ╫ƒ ╫פ╫ש╫ñ╫ץ╫נ╫£╫¿╫ע╫á╫ש ╫á╫ר╫ץ╫£ ╫ó╫ץ╫ú	\N	2026-11-15 19:48:58.01298
-2	2	╫ף╫ץ╫¿╫⌐ ╫ñ╫ץ╫¿╫₧╫ץ╫£╫¬ Grain-Free	\N	2026-11-15 19:48:58.18507
-3	3	╫פ╫ץ╫í╫ñ╫¬ ╫¬╫ץ╫í╫ñ╫ש ╫¬╫צ╫ץ╫á╫פ ╫£╫₧╫ñ╫¿╫º╫ש╫¥ ╫¢╫₧╫ץ Glucosamine	╫ף╫ץ╫¿╫⌐ ╫פ╫ע╫ס╫£╫פ ╫ס╫ñ╫ó╫ש╫£╫ץ╫¬ ╫ע╫ץ╫ñ╫á╫ש╫¬ ╫ץ╫פ╫ש╫₧╫á╫ó╫ץ╫¬ ╫₧╫º╫ñ╫ש╫ª╫ץ╫¬	2026-11-15 19:48:58.351978
-4	4	╫₧╫צ╫ץ╫ƒ ╫ó╫⌐╫ש╫¿ ╫ס╫נ╫ץ╫₧╫ע╫פ 3	╫ף╫ץ╫¿╫⌐ ╫ñ╫ó╫ש╫£╫ץ╫¬ ╫₧╫ץ╫¬╫נ╫₧╫¬ ╫פ╫£╫ש╫¢╫ץ╫¬ ╫º╫ª╫¿╫ץ╫¬	2026-11-15 19:48:58.530941
-5	5	╫₧╫ק╫ש╫ש╫ס ╫פ╫º╫ñ╫ף╫פ ╫ó╫£ ╫⌐╫ó╫ץ╫¬ ╫פ╫נ╫¢╫£╫פ ╫º╫ס╫ץ╫ó╫ץ╫¬ ╫ץ╫נ╫ש╫צ╫ץ╫ƒ ╫ñ╫ק╫₧╫ש╫₧╫ץ╫¬	\N	2026-11-15 19:48:58.73011
-\.
+-- 5 row(s) for public.conditionrecommendations
+INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('1', '1', 'דורש מזון היפואלרגני נטול עוף', NULL, '2026-11-15 19:48:58.01298');
+INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('2', '2', 'דורש פורמולת Grain-Free', NULL, '2026-11-15 19:48:58.18507');
+INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('3', '3', 'הוספת תוספי תזונה למפרקים כמו Glucosamine', 'דורש הגבלה בפעילות גופנית והימנעות מקפיצות', '2026-11-15 19:48:58.351978');
+INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('4', '4', 'מזון עשיר באומגה 3', 'דורש פעילות מותאמת הליכות קצרות', '2026-11-15 19:48:58.530941');
+INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('5', '5', 'מחייב הקפדה על שעות האכלה קבועות ואיזון פחמימות', NULL, '2026-11-15 19:48:58.73011');
 
 
 --
 -- Data for Name: dogmedications; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.dogmedications (dogmed_id, dogmed_dogid, dogmed_conditionid, dogmed_medication, dogmed_frequency, dogmed_updatedt) FROM stdin;
-1	1	3	Glucosamine	4 ╫ñ╫ó╫₧╫ש╫¥ ╫ס╫ש╫ץ╫¥	2026-11-15 20:02:46.505437
-\.
+-- 1 row(s) for public.dogmedications
+INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_conditionid, dogmed_medication, dogmed_frequency, dogmed_updatedt) VALUES ('1', '1', '3', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437');
 
 
 --
 -- Data for Name: dogrecommendation; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, dogrec_foodid, dogrec_weightrec, dogrec_specilcoid, dogrec_spcfoodrec, dogrec_spcactiverec, dogrec_updatedt) FROM stdin;
-1	1	35.00	3	╫ש╫⌐ ╫£╫פ╫¬╫ק╫ש╫£ ╫פ╫נ╫¢╫£╫פ ╫ס╫₧╫צ╫ץ╫ƒ ╫₧╫ץ╫ñ╫ק╫¬ ╫⌐╫ץ╫₧╫ƒ	\N	\N	\N	2026-11-15 20:02:45.910481
-2	1	\N	\N	\N	3	╫פ╫ץ╫í╫ñ╫¬ ╫¬╫ץ╫í╫ñ╫ש ╫¬╫צ╫ץ╫á╫פ ╫£╫₧╫ñ╫¿╫º╫ש╫¥ ╫¢╫₧╫ץ Glucosamine	╫ף╫ץ╫¿╫⌐ ╫פ╫ע╫ס╫£╫פ ╫ס╫ñ╫ó╫ש╫£╫ץ╫¬ ╫ע╫ץ╫ñ╫á╫ש╫¬ ╫ץ╫פ╫ש╫₧╫á╫ó╫ץ╫¬ ╫₧╫º╫ñ╫ש╫ª╫ץ╫¬	2026-11-15 20:02:46.084936
-3	1	\N	\N	\N	1	╫ף╫ץ╫¿╫⌐ ╫₧╫צ╫ץ╫ƒ ╫פ╫ש╫ñ╫ץ╫נ╫£╫¿╫ע╫á╫ש ╫á╫ר╫ץ╫£ ╫ó╫ץ╫ú	\N	2026-11-15 20:02:46.255002
-\.
+-- 3 row(s) for public.dogrecommendation
+INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, dogrec_foodid, dogrec_weightrec, dogrec_specilcoid, dogrec_spcfoodrec, dogrec_spcactiverec, dogrec_updatedt) VALUES ('1', '1', '35.00', '3', 'יש להתחיל האכלה במזון מופחת שומן', NULL, NULL, NULL, '2026-11-15 20:02:45.910481');
+INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, dogrec_foodid, dogrec_weightrec, dogrec_specilcoid, dogrec_spcfoodrec, dogrec_spcactiverec, dogrec_updatedt) VALUES ('2', '1', NULL, NULL, NULL, '3', 'הוספת תוספי תזונה למפרקים כמו Glucosamine', 'דורש הגבלה בפעילות גופנית והימנעות מקפיצות', '2026-11-15 20:02:46.084936');
+INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, dogrec_foodid, dogrec_weightrec, dogrec_specilcoid, dogrec_spcfoodrec, dogrec_spcactiverec, dogrec_updatedt) VALUES ('3', '1', NULL, NULL, NULL, '1', 'דורש מזון היפואלרגני נטול עוף', NULL, '2026-11-15 20:02:46.255002');
 
 
 --
 -- Data for Name: dogs; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt) FROM stdin;
-1	1	╫£╫נ╫º╫ש	4	35.00	2018-01-01	0	1	1	2026-11-15 20:02:45.370755
-\.
+-- 1 row(s) for public.dogs
+INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755');
 
 
 --
 -- Data for Name: dogsparams; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) FROM stdin;
-1	╫ñ╫ץ╫ף╫£	╫ר╫ץ╫ש	2.00	4.00	╫צ╫ó╫ש╫¿
-2	╫ñ╫ץ╫ף╫£	╫á╫á╫í╫ש	4.00	8.00	╫º╫ר╫ƒ
-3	╫ñ╫ץ╫ף╫£	╫ס╫ש╫á╫ץ╫á╫ש	8.00	15.00	╫ס╫ש╫á╫ץ╫á╫ש
-4	╫ñ╫ץ╫ף╫£	╫ó╫á╫º ╫í╫ר╫á╫ף╫¿╫ר╫ש	18.00	32.00	╫ע╫ף╫ץ╫£
-5	╫⌐╫á╫נ╫ץ╫ª╫¿	╫á╫á╫í╫ש	5.00	9.00	╫º╫ר╫ƒ
-6	╫⌐╫á╫נ╫ץ╫ª╫¿	╫ס╫ש╫á╫ץ╫á╫ש	14.00	20.00	╫ס╫ש╫á╫ץ╫á╫ש
-7	╫⌐╫á╫נ╫ץ╫ª╫¿	╫ó╫á╫º	25.00	47.00	╫ע╫ף╫ץ╫£
-8	╫¬╫ק╫⌐	╫á╫á╫í╫ש	3.50	5.00	╫º╫ר╫ƒ
-9	╫¬╫ק╫⌐	╫í╫ר╫á╫ף╫¿╫ר╫ש	7.00	14.00	╫ס╫ש╫á╫ץ╫á╫ש
-10	╫ª'╫ש╫ץ╫ץ╫נ╫ץ╫ץ╫פ	╫º╫ª╫¿ ╫⌐╫ש╫ó╫¿	1.50	3.00	╫צ╫ó╫ש╫¿
-11	╫ª'╫ש╫ץ╫ץ╫נ╫ץ╫ץ╫פ	╫נ╫¿╫ץ╫ת ╫⌐╫ש╫ó╫¿	1.50	3.00	╫צ╫ó╫ש╫¿
-12	╫ס╫ש╫ע╫£	╫º╫ר╫ƒ ╫ó╫ף 13 ╫נ╫ש╫á╫Ñ	7.00	11.00	╫º╫ר╫ƒ
-13	╫ס╫ש╫ע╫£	13-15 ╫נ╫ש╫á╫Ñ	9.00	15.00	╫ס╫ש╫á╫ץ╫á╫ש
-14	╫⌐╫ñ╫ש╫Ñ ╫ע╫¿╫₧╫á╫ש	╫º╫ר╫ƒ Klein	3.00	5.00	╫º╫ר╫ƒ
-15	╫⌐╫ñ╫ש╫Ñ ╫ע╫¿╫₧╫á╫ש	╫ס╫ש╫á╫ץ╫á╫ש Mittel	7.00	11.00	╫º╫ר╫ƒ
-16	╫⌐╫ñ╫ש╫Ñ ╫ע╫¿╫₧╫á╫ש	╫ע╫ף╫ץ╫£ Gross	15.00	22.00	╫ס╫ש╫á╫ץ╫á╫ש
-17	╫£╫ס╫¿╫ף╫ץ╫¿ ╫¿╫ר╫¿╫ש╫ס╫¿	╫£╫£╫נ ╫¬╫¬-╫í╫ץ╫ע ╫¿╫⌐╫₧╫ש	25.00	36.00	╫ע╫ף╫ץ╫£
-18	╫ע╫ץ╫£╫ף╫ƒ ╫¿╫ר╫¿╫ש╫ס╫¿	╫£╫£╫נ ╫¬╫¬-╫í╫ץ╫ע ╫¿╫⌐╫₧╫ש	25.00	34.00	╫ע╫ף╫ץ╫£
-19	╫¿╫ץ╫ó╫פ ╫ע╫¿╫₧╫á╫ש	╫ñ╫¿╫ץ╫ץ╫פ ╫º╫ª╫¿╫פ ╫¿╫ע╫ש╫£╫פ	22.00	40.00	╫ע╫ף╫ץ╫£
-20	╫¿╫ץ╫ó╫פ ╫ע╫¿╫₧╫á╫ש	╫ñ╫¿╫ץ╫ץ╫פ ╫נ╫¿╫ץ╫¢╫פ	22.00	40.00	╫ע╫ף╫ץ╫£
-21	╫ס╫ץ╫¿╫ף╫¿ ╫º╫ץ╫£╫ש	╫ñ╫¿╫ץ╫ץ╫פ ╫ק╫£╫º╫פ	12.00	20.00	╫ס╫ש╫á╫ץ╫á╫ש
-22	╫ס╫ץ╫¿╫ף╫¿ ╫º╫ץ╫£╫ש	╫ñ╫¿╫ץ╫ץ╫פ ╫נ╫¿╫ץ╫¢╫פ	12.00	20.00	╫ס╫ש╫á╫ץ╫á╫ש
-\.
+-- 22 row(s) for public.dogsparams
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('1', 'פודל', 'טוי', '2.00', '4.00', 'זעיר');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('2', 'פודל', 'ננסי', '4.00', '8.00', 'קטן');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('3', 'פודל', 'בינוני', '8.00', '15.00', 'בינוני');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('4', 'פודל', 'ענק סטנדרטי', '18.00', '32.00', 'גדול');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('5', 'שנאוצר', 'ננסי', '5.00', '9.00', 'קטן');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('6', 'שנאוצר', 'בינוני', '14.00', '20.00', 'בינוני');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('7', 'שנאוצר', 'ענק', '25.00', '47.00', 'גדול');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('8', 'תחש', 'ננסי', '3.50', '5.00', 'קטן');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('9', 'תחש', 'סטנדרטי', '7.00', '14.00', 'בינוני');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('10', 'צ''יוואווה', 'קצר שיער', '1.50', '3.00', 'זעיר');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('11', 'צ''יוואווה', 'ארוך שיער', '1.50', '3.00', 'זעיר');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('12', 'ביגל', 'קטן עד 13 אינץ', '7.00', '11.00', 'קטן');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('13', 'ביגל', '13-15 אינץ', '9.00', '15.00', 'בינוני');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('14', 'שפיץ גרמני', 'קטן Klein', '3.00', '5.00', 'קטן');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('15', 'שפיץ גרמני', 'בינוני Mittel', '7.00', '11.00', 'קטן');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('16', 'שפיץ גרמני', 'גדול Gross', '15.00', '22.00', 'בינוני');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('17', 'לברדור רטריבר', 'ללא תת-סוג רשמי', '25.00', '36.00', 'גדול');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('18', 'גולדן רטריבר', 'ללא תת-סוג רשמי', '25.00', '34.00', 'גדול');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('19', 'רועה גרמני', 'פרווה קצרה רגילה', '22.00', '40.00', 'גדול');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('20', 'רועה גרמני', 'פרווה ארוכה', '22.00', '40.00', 'גדול');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('21', 'בורדר קולי', 'פרווה חלקה', '12.00', '20.00', 'בינוני');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('22', 'בורדר קולי', 'פרווה ארוכה', '12.00', '20.00', 'בינוני');
 
 
 --
 -- Data for Name: dogspecialneeds; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) FROM stdin;
-1	1	3	2026-10-30 00:00:00	2026-11-15 20:02:45.54867
-2	1	1	2026-10-31 00:00:00	2026-11-15 20:02:45.732587
-\.
+-- 2 row(s) for public.dogspecialneeds
+INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('1', '1', '3', '2026-10-30 00:00:00', '2026-11-15 20:02:45.54867');
+INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('2', '1', '1', '2026-10-31 00:00:00', '2026-11-15 20:02:45.732587');
 
 
 --
 -- Data for Name: foodrecommendation; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.foodrecommendation (forec_id, forec_weightstid, forec_recommend, forec_updatedt) FROM stdin;
-1	1	╫ש╫⌐ ╫£╫פ╫¬╫ק╫ש╫£ ╫פ╫נ╫¢╫£╫פ ╫ס╫₧╫צ╫ץ╫ƒ ╫ó╫¬╫ש╫¿ ╫⌐╫ץ╫₧╫ƒ	2026-11-15 19:48:56.648937
-2	2	╫פ╫₧╫⌐╫ת/╫ש ╫ס╫פ╫נ╫¢╫£╫פ ╫¢╫ñ╫ש ╫⌐╫ó╫⌐╫ש╫¬ ╫ó╫ף ╫פ╫ש╫ץ╫¥	2026-11-15 19:48:56.819968
-3	3	╫ש╫⌐ ╫£╫פ╫¬╫ק╫ש╫£ ╫פ╫נ╫¢╫£╫פ ╫ס╫₧╫צ╫ץ╫ƒ ╫₧╫ץ╫ñ╫ק╫¬ ╫⌐╫ץ╫₧╫ƒ	2026-11-15 19:48:56.990961
-\.
+-- 3 row(s) for public.foodrecommendation
+INSERT INTO public.foodrecommendation (forec_id, forec_weightstid, forec_recommend, forec_updatedt) VALUES ('1', '1', 'יש להתחיל האכלה במזון עתיר שומן', '2026-11-15 19:48:56.648937');
+INSERT INTO public.foodrecommendation (forec_id, forec_weightstid, forec_recommend, forec_updatedt) VALUES ('2', '2', 'המשך/י בהאכלה כפי שעשית עד היום', '2026-11-15 19:48:56.819968');
+INSERT INTO public.foodrecommendation (forec_id, forec_weightstid, forec_recommend, forec_updatedt) VALUES ('3', '3', 'יש להתחיל האכלה במזון מופחת שומן', '2026-11-15 19:48:56.990961');
 
 
 --
 -- Data for Name: objects; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) FROM stdin;
-1	╫¬╫ñ╫¿╫ש╫ר	Menu	╫¬╫ñ╫¿╫ש╫ר	2026-11-15 19:28:53.177417
-2	╫₧╫í╫ת	Screen	╫₧╫í╫ת	2026-11-15 19:28:53.35336
-3	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	Text Box	╫º╫£╫ר ╫º╫ª╫¿ ╫ץ╫₧╫₧╫ץ╫º╫ף	2026-11-15 19:28:53.521148
-4	╫¿╫⌐╫ש╫₧╫פ	Drop Down List	╫¿╫⌐╫ש╫₧╫פ ╫á╫ñ╫¬╫ק╫¬	2026-11-15 19:28:53.690322
-5	╫¢╫ñ╫¬╫ץ╫¿ ╫ס╫ק╫ש╫¿╫פ ╫ש╫ק╫ש╫ף╫פ	Radio Button	╫ס╫ק╫ש╫¿╫פ ╫ש╫ק╫ש╫ף╫פ ╫⌐╫£ ╫נ╫ñ╫⌐╫¿╫ץ╫¬	2026-11-15 19:28:53.857464
-6	╫¬╫ש╫ס╫ץ╫¬ ╫ס╫ק╫ש╫¿╫פ ╫₧╫¿╫ץ╫ס╫פ	Checkbox Group	╫ס╫ק╫ש╫¿╫פ ╫₧╫¿╫ץ╫ס╫פ ╫⌐╫£ ╫נ╫ñ╫⌐╫¿╫ץ╫ש╫ץ╫¬	2026-11-15 19:28:54.029391
-7	╫ñ╫º╫ף	UI Control	╫¢╫ñ╫¬╫ץ╫¿ ╫£╫£╫ק╫ש╫ª╫פ ╫פ╫₧╫ס╫ª╫ó ╫ñ╫ó╫ץ╫£╫פ	2026-11-15 19:28:54.201511
-8	╫¬╫ñ╫¿╫ש╫ר ╫פ╫₧╫ס╫ץ╫¿╫ע╫¿	Hamburger Menu	╫¬╫ñ╫¿╫ש╫ר ╫ª╫ף ╫£╫ס╫ק╫ש╫¿╫¬ ╫ñ╫ó╫ץ╫£╫ץ╫¬ ╫á╫ץ╫í╫ñ╫ץ╫¬	2026-11-15 19:28:54.376764
-9	╫¬╫נ╫¿╫ש╫ת	Date	╫פ╫¢╫á╫í╫¬ ╫¬╫נ╫¿╫ש╫ת ╫₧╫£╫ץ╫ק ╫⌐╫á╫פ	2026-11-15 19:28:54.553109
-\.
+-- 9 row(s) for public.objects
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('1', 'תפריט', 'Menu', 'תפריט', '2026-11-15 19:28:53.177417');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('2', 'מסך', 'Screen', 'מסך', '2026-11-15 19:28:53.35336');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('3', 'תיבת טקסט', 'Text Box', 'קלט קצר וממוקד', '2026-11-15 19:28:53.521148');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('4', 'רשימה', 'Drop Down List', 'רשימה נפתחת', '2026-11-15 19:28:53.690322');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('5', 'כפתור בחירה יחידה', 'Radio Button', 'בחירה יחידה של אפשרות', '2026-11-15 19:28:53.857464');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('6', 'תיבות בחירה מרובה', 'Checkbox Group', 'בחירה מרובה של אפשרויות', '2026-11-15 19:28:54.029391');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('7', 'פקד', 'UI Control', 'כפתור ללחיצה המבצע פעולה', '2026-11-15 19:28:54.201511');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('8', 'תפריט המבורגר', 'Hamburger Menu', 'תפריט צד לבחירת פעולות נוספות', '2026-11-15 19:28:54.376764');
+INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_updatedt) VALUES ('9', 'תאריך', 'Date', 'הכנסת תאריך מלוח שנה', '2026-11-15 19:28:54.553109');
 
 
 --
 -- Data for Name: permissions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) FROM stdin;
-1	╫₧╫í╫ת ╫¿╫נ╫⌐╫ש	╫₧╫í╫ת	2	\N	2026-11-15 19:48:58.905938
-2	╫¬╫ñ╫¿╫ש╫ר ╫¿╫נ╫⌐╫ש	╫¬╫ñ╫¿╫ש╫ר	1	\N	2026-11-15 19:48:59.0759
-3	╫פ╫¢╫á╫í ╫¢╫נ╫ץ╫¿╫ק	╫₧╫í╫ת	2	\N	2026-11-15 19:48:59.248
-4	╫פ╫¿╫⌐╫¥	╫₧╫í╫ת	2	\N	2026-11-15 19:48:59.411183
-5	╫פ╫¢╫á╫í ╫£╫ק╫⌐╫ס╫ץ╫ƒ	╫₧╫í╫ת	2	\N	2026-11-15 19:48:59.585007
-6	╫נ╫ץ╫ף╫ץ╫¬	╫₧╫í╫ת	2	\N	2026-11-15 19:49:00.143027
-7	╫¬╫₧╫ש╫¢╫פ	╫₧╫í╫ת	2	\N	2026-11-15 19:49:00.314086
-8	╫⌐╫¥ ╫ñ╫¿╫ר╫ש	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	3	1	2026-11-15 19:49:00.545034
-9	╫⌐╫¥ ╫₧╫⌐╫ñ╫ק╫פ	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	3	1	2026-11-15 19:49:00.718903
-10	╫₧╫í╫ñ╫¿ ╫ר╫£╫ñ╫ץ╫ƒ	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	3	1	2026-11-15 19:49:00.891017
-11	╫ף╫ץ╫נ╫£	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	3	1	2026-11-15 19:49:01.072085
-12	╫⌐╫¥ ╫¢╫£╫ס	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	3	1	2026-11-15 19:49:01.237027
-13	╫í╫ץ╫ע ╫¢╫£╫ס	╫¿╫⌐╫ש╫₧╫פ	4	1	2026-11-15 19:49:01.405174
-14	╫¬╫¬ ╫í╫ץ╫ע ╫פ╫¢╫£╫ס	╫¿╫⌐╫ש╫₧╫פ	4	1	2026-11-15 19:49:01.579065
-15	╫ע╫ש╫£ ╫פ╫¢╫£╫ס	╫¬╫נ╫¿╫ש╫ת	9	1	2026-11-15 19:49:01.747932
-16	╫₧╫⌐╫º╫£ ╫פ╫¢╫£╫ס	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	3	1	2026-11-15 19:49:01.915973
-17	╫¢╫£╫ס ╫¿╫נ╫⌐╫ץ╫ƒ	╫¢╫ñ╫¬╫ץ╫¿ ╫ס╫ק╫ש╫¿╫פ ╫ש╫ק╫ש╫ף╫פ	5	1	2026-11-15 19:49:02.088195
-18	╫פ╫נ╫¥ ╫¿╫ע╫ש╫⌐╫ץ╫ש╫ץ╫¬ ╫ץ╫ª╫¿╫¢╫ש╫¥ ╫₧╫ש╫ץ╫ק╫ף╫ש╫¥	╫¢╫ñ╫¬╫ץ╫¿ ╫ס╫ק╫ש╫¿╫פ ╫ש╫ק╫ש╫ף╫פ	5	1	2026-11-15 19:49:02.255697
-19	╫¿╫ע╫ש╫⌐╫ץ╫ש╫ץ╫¬ ╫ץ╫ª╫¿╫¢╫ש╫¥ ╫₧╫ש╫ץ╫ק╫ף╫ש╫¥	╫¬╫ש╫ס╫ץ╫¬ ╫ס╫ק╫ש╫¿╫פ ╫₧╫¿╫ץ╫ס╫פ	6	0	2026-11-15 19:49:02.425578
-20	╫º╫ס╫£╫¬ ╫פ╫ץ╫ף╫ó╫ץ╫¬	╫¢╫ñ╫¬╫ץ╫¿ ╫ס╫ק╫ש╫¿╫פ ╫ש╫ק╫ש╫ף╫פ	5	1	2026-11-15 19:49:02.594991
-21	╫ó╫ף╫¢╫ץ╫ƒ ╫ñ╫¿╫ץ╫ñ╫ש╫£	╫₧╫í╫ת	2	0	2026-11-15 19:49:02.764966
-22	╫ó╫ף╫¢╫ץ╫ƒ ╫⌐╫¥ ╫¬╫¿╫ץ╫ñ╫פ	╫¬╫ש╫ס╫¬ ╫ר╫º╫í╫ר	3	0	2026-11-15 19:49:02.936856
-23	╫ó╫ף╫¢╫ץ╫ƒ ╫₧╫ש╫á╫ץ╫ƒ ╫¬╫¿╫ץ╫ñ╫פ	╫¿╫⌐╫ש╫₧╫פ	4	0	2026-11-15 19:49:03.106629
-\.
+-- 23 row(s) for public.permissions
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('1', 'מסך ראשי', 'מסך', '2', NULL, '2026-11-15 19:48:58.905938');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('2', 'תפריט ראשי', 'תפריט', '1', NULL, '2026-11-15 19:48:59.0759');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('3', 'הכנס כאורח', 'מסך', '2', NULL, '2026-11-15 19:48:59.248');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('4', 'הרשם', 'מסך', '2', NULL, '2026-11-15 19:48:59.411183');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('5', 'הכנס לחשבון', 'מסך', '2', NULL, '2026-11-15 19:48:59.585007');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('6', 'אודות', 'מסך', '2', NULL, '2026-11-15 19:49:00.143027');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('7', 'תמיכה', 'מסך', '2', NULL, '2026-11-15 19:49:00.314086');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('8', 'שם פרטי', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.545034');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('9', 'שם משפחה', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.718903');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('10', 'מספר טלפון', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.891017');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('11', 'דואל', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.072085');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('12', 'שם כלב', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.237027');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('13', 'סוג כלב', 'רשימה', '4', '1', '2026-11-15 19:49:01.405174');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('14', 'תת סוג הכלב', 'רשימה', '4', '1', '2026-11-15 19:49:01.579065');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('15', 'גיל הכלב', 'תאריך', '9', '1', '2026-11-15 19:49:01.747932');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('16', 'משקל הכלב', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.915973');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('17', 'כלב ראשון', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.088195');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('18', 'האם רגישויות וצרכים מיוחדים', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.255697');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('19', 'רגישויות וצרכים מיוחדים', 'תיבות בחירה מרובה', '6', '0', '2026-11-15 19:49:02.425578');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('20', 'קבלת הודעות', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.594991');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('21', 'עדכון פרופיל', 'מסך', '2', '0', '2026-11-15 19:49:02.764966');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('22', 'עדכון שם תרופה', 'תיבת טקסט', '3', '0', '2026-11-15 19:49:02.936856');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('23', 'עדכון מינון תרופה', 'רשימה', '4', '0', '2026-11-15 19:49:03.106629');
 
 
 --
 -- Data for Name: person; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.person (prs_id, prs_name, prs_description, prs_updatedt) FROM stdin;
-1	╫ע╫ץ╫¿	╫ס╫ó╫£╫ש╫¥ ╫£╫ע╫ץ╫¿ ╫ק╫ף╫⌐	2026-11-15 19:28:52.481397
-2	╫ó╫í╫ץ╫º	╫ס╫ó╫£╫ש╫¥ ╫ó╫í╫ץ╫º ╫£╫¢╫£╫ס	2026-11-15 19:28:52.667643
-3	╫₧╫á╫ץ╫í╫פ	╫ס╫ó╫£╫ש╫¥ ╫₧╫á╫ץ╫í╫פ ╫£╫¢╫£╫ס	2026-11-15 19:28:52.841664
-4	╫₧╫ש╫ץ╫ק╫ף	╫ס╫ó╫£╫ש╫¥ ╫⌐╫£ ╫¢╫£╫ס ╫ó╫¥ ╫ª╫ץ╫¿╫ת ╫₧╫ש╫ץ╫ק╫ף	2026-11-15 19:28:53.009245
-\.
+-- 4 row(s) for public.person
+INSERT INTO public.person (prs_id, prs_name, prs_description, prs_updatedt) VALUES ('1', 'גור', 'בעלים לגור חדש', '2026-11-15 19:28:52.481397');
+INSERT INTO public.person (prs_id, prs_name, prs_description, prs_updatedt) VALUES ('2', 'עסוק', 'בעלים עסוק לכלב', '2026-11-15 19:28:52.667643');
+INSERT INTO public.person (prs_id, prs_name, prs_description, prs_updatedt) VALUES ('3', 'מנוסה', 'בעלים מנוסה לכלב', '2026-11-15 19:28:52.841664');
+INSERT INTO public.person (prs_id, prs_name, prs_description, prs_updatedt) VALUES ('4', 'מיוחד', 'בעלים של כלב עם צורך מיוחד', '2026-11-15 19:28:53.009245');
 
 
 --
 -- Data for Name: profile; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.profile (prf_id, prf_name, prf_desc, prf_updatedt) FROM stdin;
-1	╫ק╫ף╫⌐	╫₧╫⌐╫¬╫₧╫⌐ ╫ק╫ף╫⌐	2026-11-15 19:28:52.12643
-2	╫¿╫⌐╫ץ╫¥	╫₧╫⌐╫¬╫₧╫⌐ ╫¿╫⌐╫ץ╫¥	2026-11-15 19:28:52.298502
-\.
+-- 2 row(s) for public.profile
+INSERT INTO public.profile (prf_id, prf_name, prf_desc, prf_updatedt) VALUES ('1', 'חדש', 'משתמש חדש', '2026-11-15 19:28:52.12643');
+INSERT INTO public.profile (prf_id, prf_name, prf_desc, prf_updatedt) VALUES ('2', 'רשום', 'משתמש רשום', '2026-11-15 19:28:52.298502');
 
 
 --
 -- Data for Name: profilepermissions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) FROM stdin;
-1	1	1	1	1	2026-11-15 19:49:03.276929
-2	1	2	1	1	2026-11-15 19:49:03.446621
-3	1	3	1	1	2026-11-15 19:49:03.616926
-4	1	4	1	1	2026-11-15 19:49:03.787945
-5	1	5	1	1	2026-11-15 19:49:03.957103
-6	1	6	1	1	2026-11-15 19:49:04.127963
-7	1	7	1	1	2026-11-15 19:49:04.304937
-8	1	8	1	1	2026-11-15 19:49:04.476074
-9	1	9	1	1	2026-11-15 19:49:04.649952
-10	1	10	1	1	2026-11-15 19:49:04.819017
-11	1	11	1	1	2026-11-15 19:49:04.990976
-12	1	12	1	1	2026-11-15 19:49:05.164172
-13	1	13	1	1	2026-11-15 19:49:05.332136
-14	1	14	1	1	2026-11-15 19:49:05.5026
-15	1	15	1	1	2026-11-15 19:49:05.672615
-16	1	16	1	1	2026-11-15 19:49:05.838172
-17	1	17	1	1	2026-11-15 19:49:06.009915
-18	1	18	1	1	2026-11-15 19:49:06.186028
-19	1	19	1	1	2026-11-15 19:49:06.351001
-20	1	20	1	1	2026-11-15 19:49:06.521362
-21	1	21	0	1	2026-11-15 19:49:06.691015
-22	1	22	0	1	2026-11-15 19:49:06.862059
-23	1	23	0	1	2026-11-15 19:49:07.027138
-24	2	1	1	1	2026-11-15 19:49:07.195957
-25	2	2	1	1	2026-11-15 19:49:07.362967
-26	2	3	1	1	2026-11-15 19:49:07.531204
-27	2	4	1	1	2026-11-15 19:49:07.705012
-28	2	5	1	1	2026-11-15 19:49:07.873137
-29	2	6	1	1	2026-11-15 19:49:08.044059
-30	2	7	1	1	2026-11-15 19:49:08.212043
-31	2	8	1	1	2026-11-15 19:49:08.387095
-32	2	9	1	1	2026-11-15 19:49:08.566945
-33	2	10	1	1	2026-11-15 19:49:08.733971
-34	2	11	1	1	2026-11-15 19:49:08.901975
-35	2	12	1	1	2026-11-15 19:49:09.073947
-36	2	13	1	1	2026-11-15 19:49:09.244126
-37	2	14	1	1	2026-11-15 19:49:09.412917
-38	2	15	1	1	2026-11-15 19:49:09.585086
-39	2	16	1	1	2026-11-15 19:49:09.75504
-40	2	17	1	1	2026-11-15 19:49:09.926121
-41	2	18	1	1	2026-11-15 19:49:10.099944
-42	2	19	1	1	2026-11-15 19:49:10.264142
-43	2	20	1	1	2026-11-15 19:49:10.433183
-44	2	21	1	1	2026-11-15 19:49:10.602021
-45	2	22	1	1	2026-11-15 19:49:10.777936
-46	2	23	1	1	2026-11-15 19:49:10.946989
-\.
+-- 46 row(s) for public.profilepermissions
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('1', '1', '1', '1', '1', '2026-11-15 19:49:03.276929');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('2', '1', '2', '1', '1', '2026-11-15 19:49:03.446621');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('3', '1', '3', '1', '1', '2026-11-15 19:49:03.616926');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('4', '1', '4', '1', '1', '2026-11-15 19:49:03.787945');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('5', '1', '5', '1', '1', '2026-11-15 19:49:03.957103');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('6', '1', '6', '1', '1', '2026-11-15 19:49:04.127963');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('7', '1', '7', '1', '1', '2026-11-15 19:49:04.304937');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('8', '1', '8', '1', '1', '2026-11-15 19:49:04.476074');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('9', '1', '9', '1', '1', '2026-11-15 19:49:04.649952');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('10', '1', '10', '1', '1', '2026-11-15 19:49:04.819017');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('11', '1', '11', '1', '1', '2026-11-15 19:49:04.990976');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('12', '1', '12', '1', '1', '2026-11-15 19:49:05.164172');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('13', '1', '13', '1', '1', '2026-11-15 19:49:05.332136');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('14', '1', '14', '1', '1', '2026-11-15 19:49:05.5026');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('15', '1', '15', '1', '1', '2026-11-15 19:49:05.672615');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('16', '1', '16', '1', '1', '2026-11-15 19:49:05.838172');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('17', '1', '17', '1', '1', '2026-11-15 19:49:06.009915');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('18', '1', '18', '1', '1', '2026-11-15 19:49:06.186028');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('19', '1', '19', '1', '1', '2026-11-15 19:49:06.351001');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('20', '1', '20', '1', '1', '2026-11-15 19:49:06.521362');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('21', '1', '21', '0', '1', '2026-11-15 19:49:06.691015');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('22', '1', '22', '0', '1', '2026-11-15 19:49:06.862059');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('23', '1', '23', '0', '1', '2026-11-15 19:49:07.027138');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('24', '2', '1', '1', '1', '2026-11-15 19:49:07.195957');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('25', '2', '2', '1', '1', '2026-11-15 19:49:07.362967');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('26', '2', '3', '1', '1', '2026-11-15 19:49:07.531204');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('27', '2', '4', '1', '1', '2026-11-15 19:49:07.705012');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('28', '2', '5', '1', '1', '2026-11-15 19:49:07.873137');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('29', '2', '6', '1', '1', '2026-11-15 19:49:08.044059');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('30', '2', '7', '1', '1', '2026-11-15 19:49:08.212043');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('31', '2', '8', '1', '1', '2026-11-15 19:49:08.387095');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('32', '2', '9', '1', '1', '2026-11-15 19:49:08.566945');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('33', '2', '10', '1', '1', '2026-11-15 19:49:08.733971');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('34', '2', '11', '1', '1', '2026-11-15 19:49:08.901975');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('35', '2', '12', '1', '1', '2026-11-15 19:49:09.073947');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('36', '2', '13', '1', '1', '2026-11-15 19:49:09.244126');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('37', '2', '14', '1', '1', '2026-11-15 19:49:09.412917');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('38', '2', '15', '1', '1', '2026-11-15 19:49:09.585086');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('39', '2', '16', '1', '1', '2026-11-15 19:49:09.75504');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('40', '2', '17', '1', '1', '2026-11-15 19:49:09.926121');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('41', '2', '18', '1', '1', '2026-11-15 19:49:10.099944');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('42', '2', '19', '1', '1', '2026-11-15 19:49:10.264142');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('43', '2', '20', '1', '1', '2026-11-15 19:49:10.433183');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('44', '2', '21', '1', '1', '2026-11-15 19:49:10.602021');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('45', '2', '22', '1', '1', '2026-11-15 19:49:10.777936');
+INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_type, prp_active, prp_updatedt) VALUES ('46', '2', '23', '1', '1', '2026-11-15 19:49:10.946989');
 
 
 --
 -- Data for Name: specialconditions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) FROM stdin;
-1	╫נ╫£╫¿╫ע╫ש╫פ ╫£╫ó╫ץ╫ú	╫¬╫צ╫ץ╫á╫¬╫ש	2026-11-15 19:48:57.161997
-2	╫¿╫ע╫ש╫⌐╫ץ╫¬ ╫£╫ף╫ע╫á╫ש╫¥ Grain Intolerance	╫¬╫צ╫ץ╫á╫¬╫ש	2026-11-15 19:48:57.330902
-3	╫⌐╫ס╫¿ ╫ס╫נ╫ע╫ƒ ╫נ╫ץ ╫⌐╫ש╫º╫ץ╫¥ ╫נ╫ץ╫¿╫ר╫ץ╫ñ╫ף╫ש	╫¿╫ñ╫ץ╫נ╫ש	2026-11-15 19:48:57.503911
-4	╫ף╫£╫º╫¬ ╫ñ╫¿╫º╫ש╫¥ Arthritis Hip Dysplasia	╫¿╫ñ╫ץ╫נ╫ש	2026-11-15 19:48:57.672992
-5	╫í╫ץ╫¢╫¿╫¬ ╫¢╫£╫ס╫ש╫¥ Canine Diabetes	╫¿╫ñ╫ץ╫נ╫ש	2026-11-15 19:48:57.840904
-\.
+-- 5 row(s) for public.specialconditions
+INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('1', 'אלרגיה לעוף', 'תזונתי', '2026-11-15 19:48:57.161997');
+INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('2', 'רגישות לדגנים Grain Intolerance', 'תזונתי', '2026-11-15 19:48:57.330902');
+INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('3', 'שבר באגן או שיקום אורטופדי', 'רפואי', '2026-11-15 19:48:57.503911');
+INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('4', 'דלקת פרקים Arthritis Hip Dysplasia', 'רפואי', '2026-11-15 19:48:57.672992');
+INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('5', 'סוכרת כלבים Canine Diabetes', 'רפואי', '2026-11-15 19:48:57.840904');
 
 
 --
 -- Data for Name: userperson; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.userperson (usper_id, usper_user, usper_person, usper_updatedt) FROM stdin;
-1	1	3	2026-11-01 00:00:00
-\.
+-- 1 row(s) for public.userperson
+INSERT INTO public.userperson (usper_id, usper_user, usper_person, usper_updatedt) VALUES ('1', '1', '3', '2026-11-01 00:00:00');
 
 
 --
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, id, user_password_hash, user_password_salt) FROM stdin;
-1	╫₧╫ש╫¢╫£ ╫ש╫⌐╫¿╫נ╫£╫ש	0502225555	Michal@gmai.com	1	2	3	2026-11-15 20:02:44.966449	1	d2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8	9394f9b59dac16ea0600980a4bdfe9f2
-\.
+-- 1 row(s) for public.users
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, id, user_password_hash, user_password_salt) VALUES ('1', 'מיכל ישראלי', '0502225555', 'Michal@gmai.com', '1', '2', '3', '2026-11-15 20:02:44.966449', '1', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
 
 
 --
 -- Data for Name: weight; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.weight (wgt_id, wgt_status, wgt_updatedt, wgt_updateuser) FROM stdin;
-1	╫¬╫¬ ╫₧╫⌐╫º╫£	2026-11-15 19:48:56.12963	system
-2	╫₧╫⌐╫º╫£ ╫¬╫º╫ש╫ƒ	2026-11-15 19:48:56.301635	system
-3	╫₧╫⌐╫º╫£ ╫ó╫ץ╫ף╫ú	2026-11-15 19:48:56.485953	system
-\.
+-- 3 row(s) for public.weight
+INSERT INTO public.weight (wgt_id, wgt_status, wgt_updatedt, wgt_updateuser) VALUES ('1', 'תת משקל', '2026-11-15 19:48:56.12963', 'system');
+INSERT INTO public.weight (wgt_id, wgt_status, wgt_updatedt, wgt_updateuser) VALUES ('2', 'משקל תקין', '2026-11-15 19:48:56.301635', 'system');
+INSERT INTO public.weight (wgt_id, wgt_status, wgt_updatedt, wgt_updateuser) VALUES ('3', 'משקל עודף', '2026-11-15 19:48:56.485953', 'system');
 
 
 --
@@ -1532,5 +1519,4 @@ ALTER TABLE ONLY public.users
 -- PostgreSQL database dump complete
 --
 
-\unrestrict BxciwBcnemXFGgKtRC2qfcj9xyKWqMuWWVrQkfmIcGjHMDw8fc0WcApRi6QNFIC
 
