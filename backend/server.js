@@ -25,6 +25,8 @@ const MAX_NAME = 50;   // users.user_name varchar(50)
 const MAX_EMAIL = 50;  // users.user_email varchar(50)
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128; // caps scrypt work per request
+// Version of the consent text shown at signup. Bump it when the wording changes and keep the old text.
+const CONSENT_VERSION = 'v1';
 
 const isString = (v) => typeof v === 'string';
 
@@ -40,7 +42,7 @@ function validateEmailAndPassword(email, password) {
 
 app.post('/api/signup', async (req, res, next) => {
     try {
-        const { name, email, password } = req.body || {};
+        const { name, email, password, consent } = req.body || {};
         const cleanName = isString(name) ? name.trim() : '';
         if (!cleanName || cleanName.length > MAX_NAME || !NAME_RE.test(cleanName)) {
             return res.status(400).json({ error: 'יש להזין שם בעברית בלבד (עד 50 תווים).' });
@@ -48,11 +50,27 @@ app.post('/api/signup', async (req, res, next) => {
         const problem = validateEmailAndPassword(email, password);
         if (problem) return res.status(400).json({ error: problem });
 
+        // Spec 7.3: explicit consent to data collection is required; notifications are optional.
+        if (!consent || typeof consent !== 'object' || consent.data_collection !== true) {
+            return res.status(400).json({ error: 'כדי ליצור חשבון יש לאשר את איסוף ועיבוד המידע.' });
+        }
+        const wantsNotifications = consent.notifications === true;
+
         const cleanEmail = email.trim().toLowerCase();
         if (await emailExists(cleanEmail)) {
             return res.status(409).json({ error: 'כתובת הדוא״ל כבר רשומה.' });
         }
-        await createUser({ name: cleanName, email: cleanEmail, password });
+        await createUser({
+            name: cleanName,
+            email: cleanEmail,
+            password,
+            msg: wantsNotifications ? 1 : 0,
+            consents: [
+                { type: 'data_collection', granted: true },
+                { type: 'notifications', granted: wantsNotifications },
+            ],
+            consentVersion: CONSENT_VERSION,
+        });
         res.status(201).json({ ok: true });
     } catch (err) {
         // 23505 = unique_violation: two signups with the same email raced past the check above.
