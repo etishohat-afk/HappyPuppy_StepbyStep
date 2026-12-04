@@ -1787,6 +1787,55 @@ SELECT d.dog_id,
 
 
 --
+-- Period filter and export source (spec 5.3.2, 5.3.5, 5.3.6)
+--
+
+-- One journal of everything that happened to a dog: activity entries, weighings and medication doses.
+-- dj_source says where the row came from. dj_detail is a short free text for display and export.
+CREATE VIEW public.dogjournal AS
+SELECT a.actlog_dogid AS dj_dogid,
+       a.actlog_date AS dj_date,
+       'activity'::text AS dj_source,
+       t.acttype_name AS dj_event,
+       concat_ws(' | ', a.actlog_notes,
+                 CASE WHEN a.actlog_completed = 0 THEN 'לא בוצע' END) AS dj_detail
+  FROM public.dogactivitylog a
+  JOIN public.activitytype t ON t.acttype_id = a.actlog_type
+UNION ALL
+SELECT w.wl_dogid, w.wl_date, 'weight', 'משקל', w.wl_weight::text || ' ק"ג'
+  FROM public.dogweightlog w
+UNION ALL
+SELECT m.dogmed_dogid, l.medlog_givendt, 'medication', m.dogmed_medication,
+       concat_ws(' ', m.dogmed_dosage::text, m.dogmed_unit)
+  FROM public.dogmedicationlog l
+  JOIN public.dogmedications m ON m.dogmed_id = l.medlog_medid;
+
+-- The journal of one dog for the last 'week' (7 days), 'month' (1 month) or 'year' (1 year),
+-- newest first. Any other period name is an error. The backend can turn the result into a
+-- CSV or PDF file for export.
+CREATE FUNCTION public.dogjournal_period(p_dogid integer, p_period text)
+RETURNS SETOF public.dogjournal
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    v_since timestamp;
+BEGIN
+    v_since := CASE p_period
+                   WHEN 'week'  THEN now() - interval '7 days'
+                   WHEN 'month' THEN now() - interval '1 month'
+                   WHEN 'year'  THEN now() - interval '1 year'
+               END;
+    IF v_since IS NULL THEN
+        RAISE EXCEPTION 'Unknown period %, use week, month or year', p_period;
+    END IF;
+    RETURN QUERY
+        SELECT * FROM public.dogjournal
+         WHERE dj_dogid = p_dogid AND dj_date >= v_since
+         ORDER BY dj_date DESC;
+END;
+$$;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
