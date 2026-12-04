@@ -30,12 +30,9 @@ logged-in browser session. Its definition is kept, commented out, in
 | Column       | Type                                   | Meaning                                              |
 |--------------|----------------------------------------|------------------------------------------------------|
 | `token_hash` | `text NOT NULL`, primary key           | SHA-256 hash of the session token (never the token). |
-| `user_id`    | `bigint NOT NULL`                      | Owner. References `users(id)`, `ON DELETE CASCADE`.  |
+| `user_id`    | `integer NOT NULL`                     | Owner. References `users(user_id)`, `ON DELETE CASCADE`. |
 | `expires_at` | `timestamptz NOT NULL`                 | When the session stops being valid.                  |
 | `created_at` | `timestamptz NOT NULL`, default `now()`| When the session was created.                        |
-
-Note: the foreign key points at `users.id` (the `bigint` column), not
-`users.user_id`.
 
 ## Why we need it
 

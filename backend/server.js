@@ -2,7 +2,9 @@
 
 const path = require('path');
 const express = require('express');
-const { createUser, emailExists, authenticate } = require('./passwordService');
+const {
+    createUser, emailExists, authenticate, eraseAccount,
+} = require('./passwordService');
 
 const ROOT = path.join(__dirname, '..');
 const app = express();
@@ -90,6 +92,23 @@ app.post('/api/login', async (req, res, next) => {
         // Sessions are not implemented: this only checks the credentials, nothing is remembered afterwards.
         const user = await authenticate(email.trim(), password);
         if (!user) return res.status(401).json({ error: 'הדוא״ל או הסיסמה שגויים.' });
+        res.json({ ok: true });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// Right to be forgotten (spec 7.3). The account and all of its data are deleted immediately and can't be
+// restored. Sessions don't exist yet, so the password is sent again with this request: it proves the
+// caller owns the account. The page shows a "delete forever" warning before it calls this endpoint.
+app.post('/api/delete-account', async (req, res, next) => {
+    try {
+        const { email, password } = req.body || {};
+        if (!isString(email) || !isString(password) || email.length > MAX_EMAIL || password.length > MAX_PASSWORD) {
+            return res.status(401).json({ error: 'הדוא״ל או הסיסמה שגויים.' });
+        }
+        const erased = await eraseAccount(email.trim(), password);
+        if (!erased) return res.status(401).json({ error: 'הדוא״ל או הסיסמה שגויים.' });
         res.json({ ok: true });
     } catch (err) {
         next(err);

@@ -21,14 +21,19 @@ let currentAudience = "new-owner";
 function showAuth(mode, audience = currentAudience) {
     currentMode = mode;
     const signingUp = mode === "signup";
+    const deleting = mode === "delete";
     if (signingUp) {
         currentAudience = audience;
     }
 
     document.querySelector("#dialog-title").textContent = signingUp
         ? "יצירת חשבון"
-        : "שמחים שחזרתם";
-    document.querySelector("#dialog-description").textContent = signingUp
+        : deleting
+            ? "מחיקת חשבון"
+            : "שמחים שחזרתם";
+    document.querySelector("#dialog-description").textContent = deleting
+        ? "הזינו את הדוא״ל והסיסמה כדי לאשר. לאחר מכן תתבקשו לאשר שוב, כי המחיקה סופית."
+        : signingUp
         ? currentAudience === "experienced"
             ? "הצטרפו ל-Happy Puppy וקבלו כלים וטיפים להמשך הדרך שלכם עם הכלב."
             : "הצטרפו למשפחת Happy Puppy והתחילו את המסע שלכם עם הכלב."
@@ -41,10 +46,15 @@ function showAuth(mode, audience = currentAudience) {
     passwordField.placeholder = signingUp ? "לפחות 8 תווים" : "הסיסמה שלכם";
     emailForm.querySelector(".form-submit").textContent = signingUp
         ? "יצירת חשבון"
-        : "התחברות";
+        : deleting
+            ? "מחיקת החשבון"
+            : "התחברות";
     authSwitch.innerHTML = signingUp
         ? 'כבר יש לכם חשבון? <button type="button" data-switch="signin">התחברות</button>'
-        : 'חדשים ב-Happy Puppy? <button type="button" data-switch="signup">יצירת חשבון</button>';
+        : deleting
+            ? '<button type="button" data-switch="signin">חזרה להתחברות</button>'
+            : 'חדשים ב-Happy Puppy? <button type="button" data-switch="signup">יצירת חשבון</button>'
+                + ' · <button type="button" data-switch="delete">מחיקת חשבון</button>';
     authMessage.textContent = "";
     emailForm.reset();
     delete emailForm.dataset.submitted;
@@ -189,6 +199,7 @@ emailForm.addEventListener("submit", async (event) => {
     submitButton.disabled = true;
     authMessage.textContent = "";
     try {
+        // In delete mode this call only checks the password; nothing is deleted until the user confirms.
         const response = await fetch(signingUp ? "/api/signup" : "/api/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -199,7 +210,11 @@ emailForm.addEventListener("submit", async (event) => {
             authMessage.textContent = data.error || "אירעה שגיאה. נסו שוב.";
             return;
         }
-        if (signingUp) {
+        if (currentMode === "delete") {
+            pendingDeletion = body;
+            deleteMessage.textContent = "";
+            deleteDialog.showModal();
+        } else if (signingUp) {
             // Sessions are not implemented, so signup does not log in: send the user to the sign-in form.
             showAuth("signin");
             authMessage.textContent = "החשבון נוצר בהצלחה. אפשר להתחבר.";
@@ -210,6 +225,46 @@ emailForm.addEventListener("submit", async (event) => {
         authMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב מאוחר יותר.";
     } finally {
         submitButton.disabled = false;
+    }
+});
+
+// Second step of account deletion: a warning window that appears only after the password was accepted.
+const deleteDialog = document.querySelector(".delete-dialog");
+const deleteMessage = document.querySelector(".delete-message");
+const deleteConfirm = document.querySelector(".delete-confirm");
+let pendingDeletion = null;
+
+document.querySelector(".delete-cancel").addEventListener("click", () => {
+    pendingDeletion = null;
+    deleteDialog.close();
+});
+
+deleteDialog.addEventListener("close", () => {
+    pendingDeletion = null;
+});
+
+deleteConfirm.addEventListener("click", async () => {
+    if (!pendingDeletion) return;
+    deleteConfirm.disabled = true;
+    deleteMessage.textContent = "";
+    try {
+        const response = await fetch("/api/delete-account", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(pendingDeletion),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            deleteMessage.textContent = data.error || "אירעה שגיאה. נסו שוב.";
+            return;
+        }
+        deleteDialog.close();
+        emailForm.reset();
+        authMessage.textContent = "החשבון וכל המידע נמחקו לצמיתות.";
+    } catch {
+        deleteMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב מאוחר יותר.";
+    } finally {
+        deleteConfirm.disabled = false;
     }
 });
 

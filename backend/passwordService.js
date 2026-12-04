@@ -56,10 +56,9 @@ async function createUser({
         const { rows } = await client.query(
             `INSERT INTO public.users
                  (user_name, user_phone, user_email, user_msg,
-                  user_profile, user_person, id, user_password_hash, user_password_salt)
-             VALUES ($1, $2, $3, $4, $5, $6,
-                     nextval('public.users_id_seq'), $7, $8)
-             RETURNING user_id, id, user_email`,
+                  user_profile, user_person, user_password_hash, user_password_salt)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             RETURNING user_id, user_email`,
             [name.trim(), phone, email, msg, profile, person, hash, salt]
         );
         const user = rows[0];
@@ -104,7 +103,7 @@ async function setUserPassword(email, password) {
 /** Returns the user row (without secrets) if email/password match, otherwise null. */
 async function authenticate(email, password) {
     const { rows } = await pool.query(
-        `SELECT user_id, id, user_email, user_password_hash, user_password_salt
+        `SELECT user_id, user_email, user_password_hash, user_password_salt
            FROM public.users WHERE lower(user_email) = lower($1)`,
         [email]
     );
@@ -115,7 +114,21 @@ async function authenticate(email, password) {
         return null;
     }
     const ok = await verifyPassword(password, user.user_password_hash, user.user_password_salt);
-    return ok ? { user_id: user.user_id, id: user.id, user_email: user.user_email } : null;
+    return ok ? { user_id: user.user_id, user_email: user.user_email } : null;
 }
 
-module.exports = { hashPassword, verifyPassword, createUser, emailExists, setUserPassword, authenticate, pool };
+/**
+ * Right to be forgotten (spec 7.3). Re-checks the password, then deletes the user and all of their
+ * data immediately. Returns true if the account was deleted, false if the credentials are wrong.
+ */
+async function eraseAccount(email, password) {
+    const user = await authenticate(email, password);
+    if (!user) return false;
+    const { rows } = await pool.query('SELECT public.erase_user($1) AS erased', [user.user_id]);
+    return rows[0].erased;
+}
+
+module.exports = {
+    hashPassword, verifyPassword, createUser, emailExists, setUserPassword, authenticate,
+    eraseAccount, pool,
+};
