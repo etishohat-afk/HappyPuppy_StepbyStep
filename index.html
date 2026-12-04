@@ -112,9 +112,10 @@
 
         <form class="email-form">
             <label class="name-field" hidden>
-                שם מלא
-                <input name="name" type="text" autocomplete="name" placeholder="ישראל ישראלי" pattern="[א-ת]+( [א-ת]+)*"
-                    title="יש להזין אותיות בעברית בלבד" aria-describedby="name-error">
+                שם משתמש
+                <input name="name" type="text" autocomplete="name" placeholder="HappyPuppy" pattern="\S+"
+                    maxlength="50" title="יש להזין שם משתמש ללא רווחים (עד 50 תווים)"
+                    aria-describedby="name-error">
                 <span class="field-error" id="name-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>
                     <span class="field-error-text"></span>
