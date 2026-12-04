@@ -100,6 +100,8 @@ CREATE TABLE public.conditionrecommendations (
     corec_updatedt timestamp without time zone DEFAULT now() NOT NULL
 );
 
+CREATE INDEX conditionrecommendations_condition_idx ON public.conditionrecommendations (corec_conditionid);
+
 
 --
 -- Name: conditionrecommendations_corec_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -140,6 +142,9 @@ CREATE TABLE public.dogmedications (
     CONSTRAINT dogmedications_dates_check CHECK (((dogmed_enddt IS NULL) OR (dogmed_startdt IS NULL) OR (dogmed_enddt >= dogmed_startdt)))
 );
 
+CREATE INDEX dogmedications_dog_idx ON public.dogmedications (dogmed_dogid);
+CREATE INDEX dogmedications_condition_idx ON public.dogmedications (dogmed_conditionid);
+
 
 --
 -- Name: dogmedications_dogmed_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -176,6 +181,10 @@ CREATE TABLE public.dogrecommendation (
     dogrec_spcactiverec text,
     dogrec_updatedt timestamp without time zone DEFAULT now() NOT NULL
 );
+
+CREATE INDEX dogrecommendation_dog_idx ON public.dogrecommendation (dogrec_dogid);
+CREATE INDEX dogrecommendation_food_idx ON public.dogrecommendation (dogrec_foodid);
+CREATE INDEX dogrecommendation_condition_idx ON public.dogrecommendation (dogrec_specialconditionid);
 
 
 --
@@ -219,6 +228,9 @@ CREATE TABLE public.dogs (
     CONSTRAINT dogs_dog_isfirst_check CHECK ((dog_isfirst = ANY (ARRAY[0, 1]))),
     CONSTRAINT dogs_dog_isspecialneeds_check CHECK ((dog_isspecialneeds = ANY (ARRAY[0, 1])))
 );
+
+CREATE INDEX dogs_owner_idx ON public.dogs (dog_owner);
+CREATE INDEX dogs_type_idx ON public.dogs (dog_type);
 
 
 --
@@ -287,6 +299,8 @@ CREATE TABLE public.dogspecialneeds (
     dogspneed_updatedt timestamp without time zone DEFAULT now() NOT NULL
 );
 
+CREATE INDEX dogspecialneeds_condition_idx ON public.dogspecialneeds (dogspneed_conditionid);
+
 
 --
 -- Name: dogspecialneeds_dogspneed_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -318,6 +332,8 @@ CREATE TABLE public.foodrecommendation (
     forec_recommend character varying(100) NOT NULL,
     forec_updatedt timestamp without time zone DEFAULT now() NOT NULL
 );
+
+CREATE INDEX foodrecommendation_weight_idx ON public.foodrecommendation (forec_weightstid);
 
 
 --
@@ -385,6 +401,8 @@ CREATE TABLE public.permissions (
     per_mandatory smallint,
     per_updatedt timestamp without time zone DEFAULT now() NOT NULL
 );
+
+CREATE INDEX permissions_objtype_idx ON public.permissions (per_objtype);
 
 
 --
@@ -486,6 +504,8 @@ CREATE TABLE public.profilepermissions (
     CONSTRAINT profilepermissions_prp_type_check CHECK ((prp_type = ANY (ARRAY[0, 1])))
 );
 
+CREATE INDEX profilepermissions_permission_idx ON public.profilepermissions (prp_permission);
+
 
 --
 -- Name: profilepermissions_prp_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -550,6 +570,8 @@ CREATE TABLE public.userperson (
     usper_updatedt timestamp without time zone DEFAULT now() NOT NULL
 );
 
+CREATE INDEX userperson_person_idx ON public.userperson (usper_person);
+
 
 --
 -- Name: userperson_usper_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -588,6 +610,9 @@ CREATE TABLE public.users (
     user_password_salt character varying(64),
     CONSTRAINT users_user_msg_check CHECK ((user_msg = ANY (ARRAY[0, 1])))
 );
+
+CREATE INDEX users_person_idx ON public.users (user_person);
+CREATE INDEX users_profile_idx ON public.users (user_profile);
 
 
 --
@@ -668,6 +693,9 @@ CREATE TABLE public.dogactivitylog (
     CONSTRAINT dogactivitylog_actlog_completed_check CHECK ((actlog_completed = ANY (ARRAY[0, 1])))
 );
 
+CREATE INDEX dogactivitylog_dog_date_idx ON public.dogactivitylog (actlog_dogid, actlog_date);
+CREATE INDEX dogactivitylog_type_idx ON public.dogactivitylog (actlog_type);
+
 
 --
 -- Name: dogmedicationlog; Type: TABLE; Schema: public; Owner: -
@@ -680,6 +708,8 @@ CREATE TABLE public.dogmedicationlog (
     medlog_notes text,
     medlog_updatedt timestamp without time zone DEFAULT now() NOT NULL
 );
+
+CREATE INDEX dogmedicationlog_med_date_idx ON public.dogmedicationlog (medlog_medid, medlog_givendt);
 
 
 --
@@ -694,6 +724,8 @@ CREATE TABLE public.dogweightlog (
     wl_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     CONSTRAINT dogweightlog_wl_weight_check CHECK ((wl_weight > (0)::numeric))
 );
+
+CREATE INDEX dogweightlog_dog_date_idx ON public.dogweightlog (wl_dogid, wl_date);
 
 
 --
@@ -713,6 +745,8 @@ CREATE TABLE public.userconsent (
     CONSTRAINT userconsent_cns_type_check CHECK (((cns_type)::text = ANY (ARRAY['data_collection'::text, 'location'::text, 'notifications'::text]))),
     CONSTRAINT userconsent_cns_granted_check CHECK ((cns_granted = ANY (ARRAY[0, 1])))
 );
+
+CREATE INDEX userconsent_user_type_dt_idx ON public.userconsent (cns_userid, cns_type, cns_dt);
 
 
 --
@@ -1655,17 +1689,6 @@ ALTER TABLE ONLY public.dogweightlog
 
 ALTER TABLE ONLY public.userconsent
     ADD CONSTRAINT userconsent_cns_userid_fkey FOREIGN KEY (cns_userid) REFERENCES public.users(user_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
-
---
--- Name: indexes for the history tables; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX dogweightlog_dog_date_idx ON public.dogweightlog (wl_dogid, wl_date);
-CREATE INDEX dogactivitylog_dog_date_idx ON public.dogactivitylog (actlog_dogid, actlog_date);
-CREATE INDEX dogmedicationlog_med_date_idx ON public.dogmedicationlog (medlog_medid, medlog_givendt);
-CREATE INDEX dogmedications_dog_idx ON public.dogmedications (dogmed_dogid);
-CREATE INDEX userconsent_user_type_dt_idx ON public.userconsent (cns_userid, cns_type, cns_dt);
 
 
 --
