@@ -140,12 +140,34 @@
                     <span class="field-error-text"></span>
                 </span>
             </label>
+            <div class="consent-field" hidden>
+                <label class="consent-check">
+                    <input name="consent_data" type="checkbox" aria-describedby="consent-error">
+                    <span>אני מסכים/ה ל<button type="button" class="link-button" data-privacy>מדיניות הפרטיות</button> ולאיסוף ולעיבוד המידע שלי ושל הכלב שלי (הדגמה בלבד).</span>
+                </label>
+                <span class="field-error" id="consent-error" aria-live="polite" hidden>
+                    <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                    <span class="field-error-text"></span>
+                </span>
+                <label class="consent-check">
+                    <input name="consent_notifications" type="checkbox">
+                    <span>אני מסכים/ה לקבל התראות ותזכורות (לא חובה).</span>
+                </label>
+            </div>
             <button class="primary-button form-submit" type="submit"></button>
         </form>
 
         <p class="form-message" role="status" aria-live="polite"></p>
         <p class="auth-switch"></p>
-        <p class="demo-note">כדי להתחבר או ליצור חשבון צריך לחבר את האתר לשרת אימות. זהו ממשק לדוגמה בלבד.</p>
+        <p class="demo-note">זהו אתר הדגמה לצורכי לימוד בלבד. אין להזין פרטים אישיים אמיתיים.</p>
+    </dialog>
+
+    <dialog class="auth-dialog privacy-dialog" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">מדיניות פרטיות</h2>
+        <p class="dialog-description">זהו אתר הדגמה לצורכי לימוד. אין כאן מדיניות פרטיות אמיתית, ואין להזין פרטים אישיים אמיתיים.</p>
+        <form method="dialog">
+            <button class="primary-button form-submit" type="submit">סגירה</button>
+        </form>
     </dialog>
 </body>
 

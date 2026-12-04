@@ -4,6 +4,10 @@ const nameField = document.querySelector(".name-field");
 const nameInput = emailForm.elements.name;
 const emailInput = emailForm.elements.email;
 const passwordField = emailForm.elements.password;
+const consentField = document.querySelector(".consent-field");
+const consentData = emailForm.elements.consent_data;
+const consentNotifications = emailForm.elements.consent_notifications;
+const consentError = document.querySelector("#consent-error");
 const fieldErrors = {
     name: document.querySelector("#name-error"),
     email: document.querySelector("#email-error"),
@@ -31,6 +35,8 @@ function showAuth(mode, audience = currentAudience) {
         : "התחברו כדי להמשיך במסע שלכם עם החבר הכי טוב.";
     nameField.hidden = !signingUp;
     nameInput.required = signingUp;
+    consentField.hidden = !signingUp;
+    consentData.required = signingUp;
     passwordField.autocomplete = signingUp ? "new-password" : "current-password";
     passwordField.placeholder = signingUp ? "לפחות 8 תווים" : "הסיסמה שלכם";
     emailForm.querySelector(".form-submit").textContent = signingUp
@@ -52,6 +58,9 @@ function showAuth(mode, audience = currentAudience) {
         error.hidden = true;
         error.querySelector(".field-error-text").textContent = "";
     });
+    consentData.removeAttribute("aria-invalid");
+    consentError.hidden = true;
+    consentError.querySelector(".field-error-text").textContent = "";
     authDialog.showModal();
 }
 
@@ -61,6 +70,11 @@ document.querySelectorAll("[data-auth]").forEach((button) => {
 
 document.querySelector(".close-button").addEventListener("click", () => {
     authDialog.close();
+});
+
+const privacyDialog = document.querySelector(".privacy-dialog");
+document.querySelectorAll("[data-privacy]").forEach((button) => {
+    button.addEventListener("click", () => privacyDialog.showModal());
 });
 
 authSwitch.addEventListener("click", (event) => {
@@ -120,11 +134,23 @@ function validateField(input, showError) {
     error.querySelector(".field-error-text").textContent = showError ? message : "";
 }
 
+function validateConsent(showError) {
+    const missing = consentData.required && !consentData.checked;
+    consentData.setCustomValidity(missing ? "יש לאשר את איסוף המידע." : "");
+    consentData.setAttribute("aria-invalid", showError && missing ? "true" : "false");
+    consentError.hidden = !showError || !missing;
+    consentError.querySelector(".field-error-text").textContent =
+        showError && missing ? "כדי ליצור חשבון יש לאשר את איסוף ועיבוד המידע." : "";
+}
+
 function validateForm(showErrors) {
     validateField(nameInput, showErrors && nameInput.required);
     validateField(emailInput, showErrors);
     validateField(passwordField, showErrors);
+    validateConsent(showErrors);
 }
+
+consentData.addEventListener("change", () => validateConsent(true));
 
 [nameInput, emailInput, passwordField].forEach((input) => {
     input.addEventListener("input", () => {
@@ -152,7 +178,12 @@ emailForm.addEventListener("submit", async (event) => {
     const signingUp = currentMode === "signup";
     const submitButton = emailForm.querySelector(".form-submit");
     const body = signingUp
-        ? { name: nameInput.value.trim(), email: emailInput.value.trim(), password: passwordField.value }
+        ? {
+            name: nameInput.value.trim(),
+            email: emailInput.value.trim(),
+            password: passwordField.value,
+            consent: { data_collection: consentData.checked, notifications: consentNotifications.checked },
+        }
         : { email: emailInput.value.trim(), password: passwordField.value };
 
     submitButton.disabled = true;

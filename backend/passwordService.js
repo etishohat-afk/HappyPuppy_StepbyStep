@@ -37,21 +37,47 @@ async function verifyPassword(password, hash, salt) {
 }
 
 /** Hash the password and insert a new user with hash + salt (plain password is never stored). */
-async function createUser({ name, email, password, phone = null, profile = null, person = null, msg = 0 }) {
+async function createUser({
+    name, email, password, phone = null, profile = null, person = null, msg = 0,
+    consents = [], consentVersion = null,
+}) {
     if (typeof name !== 'string' || name.trim() === '') {
         throw new Error('Name is required');
     }
+    if (consents.length > 0 && !consentVersion) {
+        throw new Error('A consent version is required when recording consents');
+    }
     const { hash, salt } = await hashPassword(password);
-    const { rows } = await pool.query(
-        `INSERT INTO public.users
-             (user_name, user_phone, user_email, user_msg,
-              user_profile, user_person, id, user_password_hash, user_password_salt)
-         VALUES ($1, $2, $3, $4, $5, $6,
-                 nextval('public.users_id_seq'), $7, $8)
-         RETURNING user_id, id, user_email`,
-        [name.trim(), phone, email, msg, profile, person, hash, salt]
-    );
-    return rows[0];
+
+    // The user row and its consent rows are saved together: a user must never exist without them.
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(
+            `INSERT INTO public.users
+                 (user_name, user_phone, user_email, user_msg,
+                  user_profile, user_person, id, user_password_hash, user_password_salt)
+             VALUES ($1, $2, $3, $4, $5, $6,
+                     nextval('public.users_id_seq'), $7, $8)
+             RETURNING user_id, id, user_email`,
+            [name.trim(), phone, email, msg, profile, person, hash, salt]
+        );
+        const user = rows[0];
+        for (const consent of consents) {
+            await client.query(
+                `INSERT INTO public.userconsent (cns_userid, cns_type, cns_granted, cns_version)
+                 VALUES ($1, $2, $3, $4)`,
+                [user.user_id, consent.type, consent.granted ? 1 : 0, consentVersion]
+            );
+        }
+        await client.query('COMMIT');
+        return user;
+    } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+    } finally {
+        client.release();
+    }
 }
 
 /** True if an account with this email exists (case-insensitive). */

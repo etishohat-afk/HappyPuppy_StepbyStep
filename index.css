@@ -541,6 +541,31 @@ input:focus-visible {
     box-shadow: 0 0 0 1px rgba(201, 77, 77, 0.12);
 }
 
+.consent-field {
+    display: grid;
+    gap: 8px;
+}
+
+.consent-field[hidden] {
+    display: none;
+}
+
+.email-form .consent-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.email-form .consent-check input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 1px 0 0;
+    padding: 0;
+}
+
 .field-error {
     display: flex;
     align-items: flex-start;
@@ -589,6 +614,18 @@ input:focus-visible {
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 2px;
+}
+
+.link-button {
+    padding: 0;
+    border: 0;
+    color: var(--green-dark);
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
 }
 
 .demo-note {
