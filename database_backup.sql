@@ -871,7 +871,7 @@ INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_
 --
 
 -- 1 row(s) for public.dogmedications
-INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_conditionid, dogmed_medication, dogmed_frequency, dogmed_updatedt) VALUES ('1', '1', '3', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437');
+INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_conditionid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', '3', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'mg', '2026-10-30');
 
 
 --
@@ -889,7 +889,7 @@ INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, do
 --
 
 -- 1 row(s) for public.dogs
-INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755');
+INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_activitylevel) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755', '2');
 
 
 --
@@ -1081,7 +1081,7 @@ INSERT INTO public.userperson (usper_id, usper_user, usper_person, usper_updated
 --
 
 -- 1 row(s) for public.users
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכל ישראלי', '0502225555', 'Michal@gmai.com', '1', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכל ישראלי', '0502225555', 'Michal@gmail.com', '1', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
 
 
 --
@@ -1110,8 +1110,59 @@ INSERT INTO public.activitytype (acttype_name) VALUES ('חיסון');
 -- Data for Name: dogweightlog; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- 1 row(s) for public.dogweightlog (each dog's history starts with its current weight)
-INSERT INTO public.dogweightlog (wl_dogid, wl_weight, wl_date) VALUES ('1', '35.00', '2026-11-15 20:02:45.370755');
+-- 11 row(s) for public.dogweightlog: demo history for Lucky (invented values), weekly weighings
+-- from 2026-09-06 down to the current 35.00 kg
+INSERT INTO public.dogweightlog (wl_dogid, wl_weight, wl_date) VALUES
+    (1, 37.80, '2026-09-06 09:00'), (1, 37.60, '2026-09-13 09:00'), (1, 37.30, '2026-09-20 09:00'),
+    (1, 37.10, '2026-09-27 09:00'), (1, 36.80, '2026-10-04 09:00'), (1, 36.50, '2026-10-11 09:00'),
+    (1, 36.20, '2026-10-18 09:00'), (1, 35.80, '2026-10-25 09:00'), (1, 35.40, '2026-11-01 09:00'),
+    (1, 35.20, '2026-11-08 09:00'),
+    (1, 35.00, '2026-11-15 20:02:45.370755');
+
+
+--
+-- Data for Name: dogmedicationlog; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+-- Doses given 2026-11-27 .. 2026-12-03 at 08:00, 12:00, 16:00 and 20:00 (about one in ten skipped)
+INSERT INTO public.dogmedicationlog (medlog_medid, medlog_givendt, medlog_notes)
+SELECT 1, d + make_interval(hours => h), NULL
+  FROM generate_series('2026-11-27'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d,
+       unnest(ARRAY[8, 12, 16, 20]) AS h
+ WHERE (extract(day FROM d)::int + h) % 10 <> 0;
+
+
+--
+-- Data for Name: dogactivitylog; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+-- Activity journal 2026-11-20 .. 2026-12-03: two feedings and a walk a day, a weighing on Sundays,
+-- one treatment note and one vaccination. Some walks are marked as not done.
+INSERT INTO public.dogactivitylog (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
+SELECT 1, t.acttype_id, d + make_interval(hours => 8), NULL, 1
+  FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
+  JOIN public.activitytype t ON t.acttype_name = 'האכלה'
+UNION ALL
+SELECT 1, t.acttype_id, d + make_interval(hours => 19), NULL, 1
+  FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
+  JOIN public.activitytype t ON t.acttype_name = 'האכלה'
+UNION ALL
+SELECT 1, t.acttype_id, d + make_interval(hours => 17),
+       CASE WHEN extract(day FROM d)::int % 5 = 0 THEN 'גשם, דילגנו על הטיול' END,
+       CASE WHEN extract(day FROM d)::int % 5 = 0 THEN 0 ELSE 1 END
+  FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
+  JOIN public.activitytype t ON t.acttype_name = 'הליכה'
+UNION ALL
+SELECT 1, t.acttype_id, d + make_interval(hours => 9), NULL, 1
+  FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
+  JOIN public.activitytype t ON t.acttype_name = 'שקילה'
+ WHERE extract(dow FROM d) = 0
+UNION ALL
+SELECT 1, t.acttype_id, '2026-11-25 10:30', 'בדיקה אצל הווטרינר, המפרקים במעקב', 1
+  FROM public.activitytype t WHERE t.acttype_name = 'טיפול'
+UNION ALL
+SELECT 1, t.acttype_id, '2026-11-28 11:00', 'חיסון שנתי', 1
+  FROM public.activitytype t WHERE t.acttype_name = 'חיסון';
 
 
 --
@@ -1663,6 +1714,53 @@ BEGIN
     RETURN v_count;
 END;
 $$;
+
+
+--
+-- Activity level and plan matching (spec 5.1.2)
+-- dogs.dog_activitylevel: 1 = low, 2 = medium, 3 = high.
+-- The age band is not stored. It is worked out from dog_birthdate (view dogplan below).
+-- The texts are general placeholders and may be replaced later.
+--
+
+CREATE TABLE public.planrecommendation (
+    plan_ageid integer NOT NULL REFERENCES public.age(age_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    plan_activitylevel smallint NOT NULL,
+    plan_text text NOT NULL,
+    plan_updatedt timestamp without time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY (plan_ageid, plan_activitylevel),
+    CONSTRAINT planrecommendation_plan_activitylevel_check CHECK (plan_activitylevel BETWEEN 1 AND 3)
+);
+
+INSERT INTO public.planrecommendation (plan_ageid, plan_activitylevel, plan_text) VALUES
+    (1, 1, 'גור פעיל מעט: 3-4 ארוחות קטנות ביום של מזון גורים, טיולים קצרים ומשחק עדין. אל תעמיסו על המפרקים בגיל הצמיחה.'),
+    (1, 2, 'גור בפעילות בינונית: 3 ארוחות ביום של מזון גורים, טיולים יומיים קצרים ומשחק. עקבו אחר המשקל מדי שבוע.'),
+    (1, 3, 'גור פעיל מאוד: 3-4 ארוחות ביום של מזון גורים עתיר אנרגיה ומים זמינים תמיד. הקפידו על מנוחה בין פעילויות ועל אימון עדין, בלי ריצה ממושכת.'),
+    (2, 1, 'בוגר פעיל מעט: 2 ארוחות ביום במנה מדודה, מזון בקלוריות מתונות. הוסיפו טיול יומי כדי למנוע עלייה במשקל.'),
+    (2, 2, 'בוגר בפעילות בינונית: 2 ארוחות ביום של מזון בוגרים מאוזן וטיול יומי של 30-60 דקות.'),
+    (2, 3, 'בוגר פעיל מאוד: 2 ארוחות ביום של מזון עתיר חלבון ואנרגיה, מים בשפע וטיולים ארוכים או ריצה. התאימו את המנה לעומס.'),
+    (3, 1, 'מבוגר פעיל מעט: 2 ארוחות קטנות ביום של מזון למבוגרים בקלוריות מופחתות, וטיולים קצרים ורגועים. עקבו אחר המשקל.'),
+    (3, 2, 'מבוגר בפעילות בינונית: 2 ארוחות ביום של מזון למבוגרים עם תמיכה במפרקים, וטיולים קצרים עד בינוניים. מומלצת בדיקה אצל וטרינר פעמיים בשנה.'),
+    (3, 3, 'מבוגר פעיל: 2 ארוחות ביום של מזון איכותי עם תמיכה במפרקים, פעילות מתונה עם הפסקות מנוחה והימנעות מקפיצות. מומלץ להתייעץ עם וטרינר על העומס.');
+
+-- One row per dog: its age in months, its age band, its activity level and the matching plan text.
+-- age_id and plan_text are NULL if the dog is under 1 month old or has no activity level yet.
+CREATE VIEW public.dogplan AS
+SELECT d.dog_id,
+       d.dog_activitylevel,
+       m.age_months,
+       a.age_id,
+       a.age_name,
+       p.plan_text
+  FROM public.dogs d
+ CROSS JOIN LATERAL (
+       SELECT (date_part('year', age(current_date, d.dog_birthdate)) * 12
+             + date_part('month', age(current_date, d.dog_birthdate)))::integer AS age_months
+ ) m
+  LEFT JOIN public.age a
+    ON m.age_months BETWEEN a.age_fromage AND a.age_toage
+  LEFT JOIN public.planrecommendation p
+    ON p.plan_ageid = a.age_id AND p.plan_activitylevel = d.dog_activitylevel;
 
 
 --
