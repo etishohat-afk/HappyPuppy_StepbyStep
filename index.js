@@ -106,11 +106,14 @@ function getFieldError(input) {
             return "";
         }
         if (!input.value) {
-            return "יש להזין שם מלא בעברית.";
+            return "יש להזין שם משתמש.";
         }
-        return /^[א-ת]+( [א-ת]+)*$/.test(input.value)
+        if (input.value.length > 50) {
+            return "שם המשתמש יכול להכיל עד 50 תווים.";
+        }
+        return /^\S+$/.test(input.value)
             ? ""
-            : "יש להזין אותיות בעברית בלבד, עם רווח בין שמות.";
+            : "יש להזין שם משתמש ללא רווחים.";
     }
 
     if (input === emailInput) {
@@ -189,7 +192,7 @@ emailForm.addEventListener("submit", async (event) => {
     const submitButton = emailForm.querySelector(".form-submit");
     const body = signingUp
         ? {
-            name: nameInput.value.trim(),
+            name: nameInput.value,
             email: emailInput.value.trim(),
             password: passwordField.value,
             consent: { data_collection: consentData.checked, notifications: consentNotifications.checked },

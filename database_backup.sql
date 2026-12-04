@@ -968,7 +968,7 @@ INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mand
 INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('5', 'הכנס לחשבון', 'מסך', '2', NULL, '2026-11-15 19:48:59.585007');
 INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('6', 'אודות', 'מסך', '2', NULL, '2026-11-15 19:49:00.143027');
 INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('7', 'תמיכה', 'מסך', '2', NULL, '2026-11-15 19:49:00.314086');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('8', 'שם מלא', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.545034');
+INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('8', 'שם משתמש', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.545034');
 INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('10', 'מספר טלפון', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.891017');
 INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('11', 'דואל', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.072085');
 INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('12', 'שם כלב', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.237027');

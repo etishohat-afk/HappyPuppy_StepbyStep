@@ -21,7 +21,7 @@ for (const file of ['index.html', 'index.css', 'index.js', 'Puf1.png']) {
 }
 
 // Same rules as the form in index.js, enforced again here because the browser can't be trusted.
-const NAME_RE = /^[א-ת]+( [א-ת]+)*$/;
+const NAME_RE = /^\S+$/;
 const EMAIL_RE = /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/i;
 const MAX_NAME = 50;   // users.user_name varchar(50)
 const MAX_EMAIL = 50;  // users.user_email varchar(50)
@@ -45,9 +45,9 @@ function validateEmailAndPassword(email, password) {
 app.post('/api/signup', async (req, res, next) => {
     try {
         const { name, email, password, consent } = req.body || {};
-        const cleanName = isString(name) ? name.trim() : '';
+        const cleanName = isString(name) ? name : '';
         if (!cleanName || cleanName.length > MAX_NAME || !NAME_RE.test(cleanName)) {
-            return res.status(400).json({ error: 'יש להזין שם בעברית בלבד (עד 50 תווים).' });
+            return res.status(400).json({ error: 'יש להזין שם משתמש ללא רווחים ועד 50 תווים.' });
         }
         const problem = validateEmailAndPassword(email, password);
         if (problem) return res.status(400).json({ error: problem });
