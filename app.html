@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f8f6ef">
+    <title>Happy Puppy | האפליקציה</title>
+    <link rel="stylesheet" href="index.css">
+    <script src="app.js" defer></script>
+</head>
+
+<body>
+    <main class="page-shell">
+        <header class="site-header">
+            <a class="brand" href="/app" aria-label="Happy Puppy">
+                <span class="brand-mark" aria-hidden="true">
+                    <img src="Puf1.png" alt="">
+                </span>
+                <span>happy puppy</span>
+            </a>
+            <button class="secondary-button app-logout" id="logout-button" type="button">יציאה</button>
+        </header>
+
+        <section class="welcome app-welcome" aria-labelledby="welcome-title">
+            <div class="welcome-copy">
+                <p class="eyebrow">ברוכים הבאים ל-Happy Puppy</p>
+                <h1 id="welcome-title">שלום,<br><span id="user-name">חבר/ה</span></h1>
+                <p class="intro">החשבון שלכם מוכן. בהמשך תוכלו להשלים פרטים נוספים עליכם ועל הכלב שלכם.</p>
+            </div>
+            <div class="dog-art" aria-hidden="true">
+                <img class="dog-face" src="Puf1.png" alt="">
+            </div>
+        </section>
+
+        <section class="choice-section" aria-labelledby="profile-title">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">השלב הבא</p>
+                    <h2 id="profile-title">הפרופיל שלכם עדיין לא הושלם</h2>
+                </div>
+            </div>
+            <p class="intro">אפשר להמשיך להשתמש בחשבון, ולהוסיף את הפרטים הנדרשים בהמשך.</p>
+            <p class="privacy-note app-message" id="app-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <footer class="site-footer">
+            <span>נוצר באהבה לכלבים <span aria-hidden="true">♥</span></span>
+            <span>Happy Puppy</span>
+        </footer>
+    </main>
+</body>
+
+</html>
