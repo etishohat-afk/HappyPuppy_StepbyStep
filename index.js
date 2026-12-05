@@ -4,6 +4,9 @@ const nameField = document.querySelector(".name-field");
 const nameInput = emailForm.elements.name;
 const emailInput = emailForm.elements.email;
 const passwordField = emailForm.elements.password;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
+const PASSWORD_SYMBOL_RE = /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
 const consentField = document.querySelector(".consent-field");
 const consentData = emailForm.elements.consent_data;
 const consentNotifications = emailForm.elements.consent_notifications;
@@ -16,15 +19,11 @@ const fieldErrors = {
 const authMessage = document.querySelector(".form-message");
 const authSwitch = document.querySelector(".auth-switch");
 let currentMode = "signup";
-let currentAudience = "new-owner";
 
-function showAuth(mode, audience = currentAudience) {
+function showAuth(mode) {
     currentMode = mode;
     const signingUp = mode === "signup";
     const deleting = mode === "delete";
-    if (signingUp) {
-        currentAudience = audience;
-    }
 
     document.querySelector("#dialog-title").textContent = signingUp
         ? "יצירת חשבון"
@@ -34,9 +33,7 @@ function showAuth(mode, audience = currentAudience) {
     document.querySelector("#dialog-description").textContent = deleting
         ? "הזינו את הדוא״ל והסיסמה כדי לאשר. לאחר מכן תתבקשו לאשר שוב, כי המחיקה סופית."
         : signingUp
-        ? currentAudience === "experienced"
-            ? "הצטרפו ל-Happy Puppy וקבלו כלים וטיפים להמשך הדרך שלכם עם הכלב."
-            : "הצטרפו למשפחת Happy Puppy והתחילו את המסע שלכם עם הכלב."
+            ? "הצטרפו למשפחת Happy Puppy והתחילו את המסע שלכם עם הכלב."
         : "התחברו כדי להמשיך במסע שלכם עם החבר הכי טוב.";
     nameField.hidden = !signingUp;
     nameInput.required = signingUp;
@@ -44,6 +41,7 @@ function showAuth(mode, audience = currentAudience) {
     consentData.required = signingUp;
     passwordField.autocomplete = signingUp ? "new-password" : "current-password";
     passwordField.placeholder = signingUp ? "לפחות 8 תווים" : "הסיסמה שלכם";
+    passwordField.title = "יש להזין לפחות 8 תווים, כולל אות באנגלית, מספר וסימן מיוחד.";
     emailForm.querySelector(".form-submit").textContent = signingUp
         ? "יצירת חשבון"
         : deleting
@@ -75,7 +73,7 @@ function showAuth(mode, audience = currentAudience) {
 }
 
 document.querySelectorAll("[data-auth]").forEach((button) => {
-    button.addEventListener("click", () => showAuth(button.dataset.auth, button.dataset.audience));
+    button.addEventListener("click", () => showAuth(button.dataset.auth));
 });
 
 document.querySelector(".close-button").addEventListener("click", () => {
@@ -133,9 +131,22 @@ function getFieldError(input) {
     if (!input.value) {
         return "יש להזין סיסמה.";
     }
-    return input.value.length < 8
-        ? "הסיסמה צריכה להכיל לפחות 8 תווים."
-        : "";
+    if (input.value.length < MIN_PASSWORD_LENGTH) {
+        return `הסיסמה צריכה להכיל לפחות ${MIN_PASSWORD_LENGTH} תווים.`;
+    }
+    if (input.value.length > MAX_PASSWORD_LENGTH) {
+        return `הסיסמה יכולה להכיל עד ${MAX_PASSWORD_LENGTH} תווים.`;
+    }
+    if (!/[A-Za-z]/.test(input.value)) {
+        return "הסיסמה חייבת לכלול לפחות אות אחת באנגלית.";
+    }
+    if (!/[0-9]/.test(input.value)) {
+        return "הסיסמה חייבת לכלול לפחות מספר אחד.";
+    }
+    if (!PASSWORD_SYMBOL_RE.test(input.value)) {
+        return "הסיסמה חייבת לכלול לפחות סימן מיוחד אחד.";
+    }
+    return "";
 }
 
 function validateField(input, showError) {
@@ -217,12 +228,8 @@ emailForm.addEventListener("submit", async (event) => {
             pendingDeletion = body;
             deleteMessage.textContent = "";
             deleteDialog.showModal();
-        } else if (signingUp) {
-            // Sessions are not implemented, so signup does not log in: send the user to the sign-in form.
-            showAuth("signin");
-            authMessage.textContent = "החשבון נוצר בהצלחה. אפשר להתחבר.";
         } else {
-            authMessage.textContent = "התחברתם בהצלחה.";
+            window.location.assign("/app");
         }
     } catch {
         authMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב מאוחר יותר.";

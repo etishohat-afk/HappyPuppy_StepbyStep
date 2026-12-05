@@ -3,7 +3,8 @@
 const path = require('path');
 const express = require('express');
 const {
-    createUser, emailExists, authenticate, eraseAccount,
+    createUser, emailExists, authenticate, eraseAccount, getPasswordValidationError,
+    createSession, getSessionUser, deleteSession, SESSION_LIFETIME_MS,
 } = require('./passwordService');
 
 const ROOT = path.join(__dirname, '..');
@@ -12,13 +13,64 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '10kb' }));
 
-// Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
-// which must never be public, so there is no blanket express.static(ROOT).
-for (const file of ['index.html', 'index.css', 'index.js', 'Puf1.png']) {
-    app.get(file === 'index.html' ? ['/', '/index.html'] : `/${file}`, (req, res) => {
-        res.sendFile(path.join(ROOT, file));
+const SESSION_COOKIE = 'happy_puppy_session';
+const sessionCookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+};
+
+function getSessionToken(req) {
+    const cookiePrefix = `${SESSION_COOKIE}=`;
+    const cookie = (req.headers.cookie || '')
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(cookiePrefix));
+    return cookie ? cookie.slice(cookiePrefix.length) : null;
+}
+
+function setSessionCookie(res, token) {
+    res.cookie(SESSION_COOKIE, token, {
+        ...sessionCookieOptions,
+        maxAge: SESSION_LIFETIME_MS,
     });
 }
+
+function clearSessionCookie(res) {
+    res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+}
+
+// Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
+// which must never be public, so there is no blanket express.static(ROOT).
+for (const file of ['index.css', 'index.js', 'app.js', 'Puf1.png']) {
+    app.get(`/${file}`, (req, res) => res.sendFile(path.join(ROOT, file)));
+}
+
+app.get(['/', '/index.html'], async (req, res, next) => {
+    try {
+        if (await getSessionUser(getSessionToken(req))) {
+            return res.redirect('/app');
+        }
+        res.sendFile(path.join(ROOT, 'index.html'));
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/app', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        if (!await getSessionUser(token)) {
+            if (token) clearSessionCookie(res);
+            return res.redirect('/');
+        }
+        res.set('Cache-Control', 'no-store');
+        res.sendFile(path.join(ROOT, 'app.html'));
+    } catch (err) {
+        next(err);
+    }
+});
 
 // Same rules as the form in index.js, enforced again here because the browser can't be trusted.
 const NAME_RE = /^\S+$/;
@@ -36,11 +88,43 @@ function validateEmailAndPassword(email, password) {
     if (!isString(email) || !email || email.length > MAX_EMAIL || !EMAIL_RE.test(email)) {
         return 'כתובת הדוא״ל אינה תקינה.';
     }
-    if (!isString(password) || password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
+    return getPasswordErrorMessage(getPasswordValidationError(password));
+}
+
+function getPasswordErrorMessage(passwordProblem) {
+    if (passwordProblem === 'length') {
         return `הסיסמה צריכה להכיל בין ${MIN_PASSWORD} ל-${MAX_PASSWORD} תווים.`;
     }
+    if (passwordProblem === 'english') return 'הסיסמה חייבת לכלול לפחות אות אחת באנגלית.';
+    if (passwordProblem === 'number') return 'הסיסמה חייבת לכלול לפחות מספר אחד.';
+    if (passwordProblem === 'special') return 'הסיסמה חייבת לכלול לפחות סימן מיוחד אחד.';
     return null;
 }
+
+app.get('/api/me', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        const user = await getSessionUser(token);
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (token) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        res.json({ user: { name: user.user_name } });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/logout', async (req, res, next) => {
+    try {
+        await deleteSession(getSessionToken(req));
+        clearSessionCookie(res);
+        res.json({ ok: true });
+    } catch (err) {
+        next(err);
+    }
+});
 
 app.post('/api/signup', async (req, res, next) => {
     try {
@@ -62,7 +146,7 @@ app.post('/api/signup', async (req, res, next) => {
         if (await emailExists(cleanEmail)) {
             return res.status(409).json({ error: 'כתובת הדוא״ל כבר רשומה.' });
         }
-        await createUser({
+        const user = await createUser({
             name: cleanName,
             email: cleanEmail,
             password,
@@ -73,6 +157,7 @@ app.post('/api/signup', async (req, res, next) => {
             ],
             consentVersion: CONSENT_VERSION,
         });
+        setSessionCookie(res, user.sessionToken);
         res.status(201).json({ ok: true });
     } catch (err) {
         // 23505 = unique_violation: two signups with the same email raced past the check above.
@@ -89,9 +174,11 @@ app.post('/api/login', async (req, res, next) => {
         if (!isString(email) || !isString(password) || email.length > MAX_EMAIL || password.length > MAX_PASSWORD) {
             return res.status(401).json({ error: 'הדוא״ל או הסיסמה שגויים.' });
         }
-        // Sessions are not implemented: this only checks the credentials, nothing is remembered afterwards.
+        const passwordError = getPasswordErrorMessage(getPasswordValidationError(password));
+        if (passwordError) return res.status(400).json({ error: passwordError });
         const user = await authenticate(email.trim(), password);
         if (!user) return res.status(401).json({ error: 'הדוא״ל או הסיסמה שגויים.' });
+        setSessionCookie(res, await createSession(user.user_id));
         res.json({ ok: true });
     } catch (err) {
         next(err);
@@ -109,6 +196,7 @@ app.post('/api/delete-account', async (req, res, next) => {
         }
         const erased = await eraseAccount(email.trim(), password);
         if (!erased) return res.status(401).json({ error: 'הדוא״ל או הסיסמה שגויים.' });
+        clearSessionCookie(res);
         res.json({ ok: true });
     } catch (err) {
         next(err);

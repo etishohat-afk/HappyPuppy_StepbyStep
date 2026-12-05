@@ -78,14 +78,15 @@ ALTER SEQUENCE public.age_age_id_seq OWNED BY public.age.age_id;
 -- Name: app_sessions; Type: TABLE; Schema: public; Owner: -
 --
 
--- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
--- login sessions do not work yet. See docs/SESSIONS.md.
--- CREATE TABLE public.app_sessions (
---     token_hash text NOT NULL,
---     user_id integer NOT NULL,
---     expires_at timestamp with time zone NOT NULL,
---     created_at timestamp with time zone DEFAULT now() NOT NULL
--- );
+CREATE TABLE public.app_sessions (
+    token_hash text NOT NULL,
+    user_id integer NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX app_sessions_user_id_idx ON public.app_sessions (user_id);
+CREATE INDEX app_sessions_expires_at_idx ON public.app_sessions (expires_at);
 
 
 --
@@ -882,10 +883,8 @@ INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecal
 -- Data for Name: app_sessions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
--- login sessions do not work yet. See docs/SESSIONS.md.
--- COPY public.app_sessions (token_hash, user_id, expires_at, created_at) FROM stdin;
--- \.
+COPY public.app_sessions (token_hash, user_id, expires_at, created_at) FROM stdin;
+\.
 
 
 --
@@ -1115,7 +1114,7 @@ INSERT INTO public.userperson (usper_id, usper_user, usper_person, usper_updated
 --
 
 -- 1 row(s) for public.users
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכל ישראלי', '0502225555', 'Michal@gmail.com', '1', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכלישראלי', '0502225555', 'Michal@gmail.com', '1', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
 
 
 --
@@ -1338,10 +1337,8 @@ ALTER TABLE ONLY public.age
 -- Name: app_sessions app_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
--- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
--- login sessions do not work yet. See docs/SESSIONS.md.
--- ALTER TABLE ONLY public.app_sessions
---     ADD CONSTRAINT app_sessions_pkey PRIMARY KEY (token_hash);
+ALTER TABLE ONLY public.app_sessions
+    ADD CONSTRAINT app_sessions_pkey PRIMARY KEY (token_hash);
 
 
 --
@@ -1516,10 +1513,8 @@ ALTER TABLE ONLY public.weight
 -- Name: app_sessions app_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
--- NOT IMPLEMENTED: the app_sessions table is commented out. No code uses it;
--- login sessions do not work yet. See docs/SESSIONS.md.
--- ALTER TABLE ONLY public.app_sessions
---     ADD CONSTRAINT app_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.app_sessions
+    ADD CONSTRAINT app_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
 
 
 --

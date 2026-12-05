@@ -236,7 +236,7 @@ h1 span {
 
 .choice-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
 }
 
@@ -274,10 +274,6 @@ h1 span {
 
 .returning-owner .card-icon {
     background: #f5eee4;
-}
-
-.experienced-owner .card-icon {
-    background: #edf0e7;
 }
 
 .card-label {
@@ -335,6 +331,10 @@ h1 span {
 .secondary-button {
     color: white;
     background: var(--green);
+}
+
+.app-logout {
+    margin-top: 0;
 }
 
 .secondary-button:hover {
@@ -785,7 +785,7 @@ input:focus-visible {
 
 @media (min-width: 701px) and (max-width: 960px) {
     .choice-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
     }
 

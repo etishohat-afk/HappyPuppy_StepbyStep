@@ -48,24 +48,12 @@
             </div>
 
             <div class="choice-grid">
-                <article class="choice-card new-owner">
+                <article class="choice-card">
                     <div class="card-icon" aria-hidden="true">
                         <img src="Puf1.png" alt="">
                     </div>
-                    <h3>אני בתחילת הדרך עם כלב</h3>
-                    <button class="primary-button" type="button" data-auth="signup" data-audience="new-owner"
-                        aria-label="הרשמה למי שבתחילת הדרך עם כלב">
-                        הרשמה <span aria-hidden="true">←</span>
-                    </button>
-                </article>
-
-                <article class="choice-card experienced-owner">
-                    <div class="card-icon" aria-hidden="true">
-                        <img src="Puf1.png" alt="">
-                    </div>
-                    <h3>יש לי ניסיון עם כלבים</h3>
-                    <button class="primary-button" type="button" data-auth="signup" data-audience="experienced"
-                        aria-label="הרשמה למשתמשים מנוסים עם כלבים">
+                    <h3>אין לי חשבון ב-Happy Puppy</h3>
+                    <button class="primary-button" type="button" data-auth="signup" aria-label="יצירת חשבון">
                         הרשמה <span aria-hidden="true">←</span>
                     </button>
                 </article>
@@ -132,9 +120,9 @@
             </label>
             <label>
                 סיסמה
-                <input name="password" type="password" autocomplete="current-password" minlength="8"
+                <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128"
                     placeholder="לפחות 8 תווים"
-                    title="יש להזין לפחות 8 תווים. אפשר להשתמש באותיות, במספרים ובתווים מיוחדים."
+                    title="יש להזין לפחות 8 תווים, כולל אות באנגלית, מספר וסימן מיוחד."
                     aria-describedby="password-error" required>
                 <span class="field-error" id="password-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>

@@ -12,17 +12,48 @@ const scrypt = promisify(crypto.scrypt);
 const SALT_BYTES = 16;  // 32 hex chars
 const KEY_BYTES = 64;   // 128 hex chars -> fits varchar(128)
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
+const PASSWORD_SYMBOL_RE = /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
 const DUMMY_SALT = '00000000000000000000000000000000';
+const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+const SESSION_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 // Prefer the configured connection URL; fall back to the standard PG* environment variables.
 const pool = new Pool(process.env.DATABASE_URL
     ? { connectionString: process.env.DATABASE_URL }
     : {});
 
+function getPasswordValidationError(password) {
+    if (typeof password !== 'string'
+        || password.length < MIN_PASSWORD_LENGTH
+        || password.length > MAX_PASSWORD_LENGTH) {
+        return 'length';
+    }
+    if (!/[A-Za-z]/.test(password)) return 'english';
+    if (!/[0-9]/.test(password)) return 'number';
+    if (!PASSWORD_SYMBOL_RE.test(password)) return 'special';
+    return null;
+}
+
+function hashSessionToken(token) {
+    return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+async function insertSession(client, userId, token) {
+    const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS);
+    await client.query('DELETE FROM public.app_sessions WHERE expires_at <= now()');
+    await client.query(
+        `INSERT INTO public.app_sessions (token_hash, user_id, expires_at)
+         VALUES ($1, $2, $3)`,
+        [hashSessionToken(token), userId, expiresAt]
+    );
+}
+
 /** Generate a random salt and hash the password with scrypt. Returns hex strings. */
 async function hashPassword(password) {
-    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-        throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+    const problem = getPasswordValidationError(password);
+    if (problem) {
+        throw new Error(`Password does not meet requirements: ${problem}`);
     }
     const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
     const derived = await scrypt(password, salt, KEY_BYTES);
@@ -48,8 +79,9 @@ async function createUser({
         throw new Error('A consent version is required when recording consents');
     }
     const { hash, salt } = await hashPassword(password);
+    const sessionToken = crypto.randomBytes(32).toString('base64url');
 
-    // The user row and its consent rows are saved together: a user must never exist without them.
+    // The user, consents, and initial session are saved together.
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
@@ -69,14 +101,56 @@ async function createUser({
                 [user.user_id, consent.type, consent.granted ? 1 : 0, consentVersion]
             );
         }
+        await insertSession(client, user.user_id, sessionToken);
         await client.query('COMMIT');
-        return user;
+        return { ...user, sessionToken };
     } catch (err) {
         await client.query('ROLLBACK').catch(() => {});
         throw err;
     } finally {
         client.release();
     }
+}
+
+async function createSession(userId) {
+    const sessionToken = crypto.randomBytes(32).toString('base64url');
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await insertSession(client, userId, sessionToken);
+        await client.query('COMMIT');
+        return sessionToken;
+    } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+async function getSessionUser(sessionToken) {
+    if (typeof sessionToken !== 'string' || !SESSION_TOKEN_RE.test(sessionToken)) {
+        return null;
+    }
+    const { rows } = await pool.query(
+        `SELECT u.user_id, u.user_name
+           FROM public.app_sessions AS s
+           JOIN public.users AS u ON u.user_id = s.user_id
+          WHERE s.token_hash = $1 AND s.expires_at > now()`,
+        [hashSessionToken(sessionToken)]
+    );
+    return rows[0] || null;
+}
+
+async function deleteSession(sessionToken) {
+    if (typeof sessionToken !== 'string' || !SESSION_TOKEN_RE.test(sessionToken)) {
+        return false;
+    }
+    const { rowCount } = await pool.query(
+        'DELETE FROM public.app_sessions WHERE token_hash = $1',
+        [hashSessionToken(sessionToken)]
+    );
+    return rowCount === 1;
 }
 
 /** True if an account with this email exists (case-insensitive). */
@@ -130,5 +204,6 @@ async function eraseAccount(email, password) {
 
 module.exports = {
     hashPassword, verifyPassword, createUser, emailExists, setUserPassword, authenticate,
-    eraseAccount, pool,
+    eraseAccount, getPasswordValidationError, createSession, getSessionUser, deleteSession,
+    SESSION_LIFETIME_MS, pool,
 };
