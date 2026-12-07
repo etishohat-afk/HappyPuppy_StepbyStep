@@ -3,17 +3,20 @@ const emailForm = document.querySelector(".email-form");
 const nameField = document.querySelector(".name-field");
 const nameInput = emailForm.elements.name;
 const emailInput = emailForm.elements.email;
+const phoneField = document.querySelector(".phone-field");
+const phoneInput = emailForm.elements.phone;
 const passwordField = emailForm.elements.password;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 const PASSWORD_SYMBOL_RE = /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
 const consentField = document.querySelector(".consent-field");
 const consentData = emailForm.elements.consent_data;
-const consentNotifications = emailForm.elements.consent_notifications;
+const consentMarketing = emailForm.elements.consent_marketing;
 const consentError = document.querySelector("#consent-error");
 const fieldErrors = {
     name: document.querySelector("#name-error"),
     email: document.querySelector("#email-error"),
+    phone: document.querySelector("#phone-error"),
     password: document.querySelector("#password-error"),
 };
 const authMessage = document.querySelector(".form-message");
@@ -37,6 +40,8 @@ function showAuth(mode) {
         : "התחברו כדי להמשיך במסע שלכם עם החבר הכי טוב.";
     nameField.hidden = !signingUp;
     nameInput.required = signingUp;
+    phoneField.hidden = !signingUp;
+    phoneInput.required = signingUp;
     consentField.hidden = !signingUp;
     consentData.required = signingUp;
     passwordField.autocomplete = signingUp ? "new-password" : "current-password";
@@ -58,8 +63,9 @@ function showAuth(mode) {
     delete emailForm.dataset.submitted;
     nameInput.setCustomValidity("");
     emailInput.setCustomValidity("");
+    phoneInput.setCustomValidity("");
     passwordField.setCustomValidity("");
-    [nameInput, emailInput, passwordField].forEach((input) => {
+    [nameInput, emailInput, phoneInput, passwordField].forEach((input) => {
         input.removeAttribute("aria-invalid");
     });
     Object.values(fieldErrors).forEach((error) => {
@@ -128,6 +134,18 @@ function getFieldError(input) {
             : "יש להזין סיומת דוא״ל תקינה, למשל ‎.com או ‎.co.il";
     }
 
+    if (input === phoneInput) {
+        if (!input.required) {
+            return "";
+        }
+        if (!input.value) {
+            return "יש להזין מספר טלפון.";
+        }
+        return /^05\d{8}$/.test(input.value)
+            ? ""
+            : "יש להזין מספר טלפון נייד בן 10 ספרות, למשל 0501234567.";
+    }
+
     if (!input.value) {
         return "יש להזין סיסמה.";
     }
@@ -170,18 +188,20 @@ function validateConsent(showError) {
 function validateForm(showErrors) {
     validateField(nameInput, showErrors && nameInput.required);
     validateField(emailInput, showErrors);
+    validateField(phoneInput, showErrors && phoneInput.required);
     validateField(passwordField, showErrors);
     validateConsent(showErrors);
 }
 
 consentData.addEventListener("change", () => validateConsent(true));
 
-[nameInput, emailInput, passwordField].forEach((input) => {
+[nameInput, emailInput, phoneInput, passwordField].forEach((input) => {
+    const showsError = () => (input === nameInput || input === phoneInput ? input.required : true);
     input.addEventListener("input", () => {
-        validateField(input, input === nameInput ? nameInput.required : true);
+        validateField(input, showsError());
     });
     input.addEventListener("blur", () => {
-        validateField(input, input === nameInput ? nameInput.required : true);
+        validateField(input, showsError());
     });
 });
 
@@ -205,8 +225,9 @@ emailForm.addEventListener("submit", async (event) => {
         ? {
             name: nameInput.value,
             email: emailInput.value.trim(),
+            phone: phoneInput.value.trim(),
             password: passwordField.value,
-            consent: { data_collection: consentData.checked, notifications: consentNotifications.checked },
+            consent: { privacy: consentData.checked, marketing: consentMarketing.checked },
         }
         : { email: emailInput.value.trim(), password: passwordField.value };
 

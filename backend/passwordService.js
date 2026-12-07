@@ -162,6 +162,15 @@ async function emailExists(email) {
     return rowCount > 0;
 }
 
+/** True if an account with this phone number exists. */
+async function phoneExists(phone) {
+    const { rowCount } = await pool.query(
+        'SELECT 1 FROM public.users WHERE user_phone = $1',
+        [phone]
+    );
+    return rowCount > 0;
+}
+
 /** Set/replace the password of an existing user (e.g. the seeded user with no password). */
 async function setUserPassword(email, password) {
     const { hash, salt } = await hashPassword(password);
@@ -203,7 +212,7 @@ async function eraseAccount(email, password) {
 }
 
 module.exports = {
-    hashPassword, verifyPassword, createUser, emailExists, setUserPassword, authenticate,
+    hashPassword, verifyPassword, createUser, emailExists, phoneExists, setUserPassword, authenticate,
     eraseAccount, getPasswordValidationError, createSession, getSessionUser, deleteSession,
     SESSION_LIFETIME_MS, pool,
 };

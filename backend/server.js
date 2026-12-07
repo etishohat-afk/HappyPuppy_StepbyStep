@@ -3,7 +3,7 @@
 const path = require('path');
 const express = require('express');
 const {
-    createUser, emailExists, authenticate, eraseAccount, getPasswordValidationError,
+    createUser, emailExists, phoneExists, authenticate, eraseAccount, getPasswordValidationError,
     createSession, getSessionUser, deleteSession, SESSION_LIFETIME_MS,
 } = require('./passwordService');
 
@@ -75,6 +75,7 @@ app.get('/app', async (req, res, next) => {
 // Same rules as the form in index.js, enforced again here because the browser can't be trusted.
 const NAME_RE = /^\S+$/;
 const EMAIL_RE = /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/i;
+const PHONE_RE = /^05\d{8}$/; // Israeli mobile, 10 digits (users.user_phone varchar(10))
 const MAX_NAME = 50;   // users.user_name varchar(50)
 const MAX_EMAIL = 50;  // users.user_email varchar(50)
 const MIN_PASSWORD = 8;
@@ -128,41 +129,48 @@ app.post('/api/logout', async (req, res, next) => {
 
 app.post('/api/signup', async (req, res, next) => {
     try {
-        const { name, email, password, consent } = req.body || {};
+        const { name, email, phone, password, consent } = req.body || {};
         const cleanName = isString(name) ? name : '';
         if (!cleanName || cleanName.length > MAX_NAME || !NAME_RE.test(cleanName)) {
             return res.status(400).json({ error: 'יש להזין שם משתמש ללא רווחים ועד 50 תווים.' });
         }
         const problem = validateEmailAndPassword(email, password);
         if (problem) return res.status(400).json({ error: problem });
+        if (!isString(phone) || !PHONE_RE.test(phone)) {
+            return res.status(400).json({ error: 'יש להזין מספר טלפון נייד תקין (10 ספרות, למשל 0501234567).' });
+        }
 
-        // Spec 7.3: explicit consent to data collection is required; notifications are optional.
-        if (!consent || typeof consent !== 'object' || consent.data_collection !== true) {
+        // The privacy policy must be accepted to register (not stored). Marketing consent is optional.
+        if (!consent || typeof consent !== 'object' || consent.privacy !== true) {
             return res.status(400).json({ error: 'כדי ליצור חשבון יש לאשר את איסוף ועיבוד המידע.' });
         }
-        const wantsNotifications = consent.notifications === true;
+        const wantsMarketing = consent.marketing === true;
 
         const cleanEmail = email.trim().toLowerCase();
         if (await emailExists(cleanEmail)) {
             return res.status(409).json({ error: 'כתובת הדוא״ל כבר רשומה.' });
         }
+        if (await phoneExists(phone)) {
+            return res.status(409).json({ error: 'מספר הטלפון כבר רשום.' });
+        }
         const user = await createUser({
             name: cleanName,
             email: cleanEmail,
+            phone,
             password,
-            msg: wantsNotifications ? 1 : 0,
+            msg: wantsMarketing ? 1 : 0,
             consents: [
-                { type: 'data_collection', granted: true },
-                { type: 'notifications', granted: wantsNotifications },
+                { type: 'marketing', granted: wantsMarketing },
             ],
             consentVersion: CONSENT_VERSION,
         });
         setSessionCookie(res, user.sessionToken);
         res.status(201).json({ ok: true });
     } catch (err) {
-        // 23505 = unique_violation: two signups with the same email raced past the check above.
+        // 23505 = unique_violation: two signups with the same email or phone raced past the checks above.
         if (err && err.code === '23505') {
-            return res.status(409).json({ error: 'כתובת הדוא״ל כבר רשומה.' });
+            const phoneTaken = err.constraint === 'users_user_phone_key';
+            return res.status(409).json({ error: phoneTaken ? 'מספר הטלפון כבר רשום.' : 'כתובת הדוא״ל כבר רשומה.' });
         }
         next(err);
     }
