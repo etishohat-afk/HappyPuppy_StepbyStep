@@ -118,6 +118,16 @@
                     <span class="field-error-text"></span>
                 </span>
             </label>
+            <label class="phone-field" hidden>
+                טלפון נייד
+                <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0501234567"
+                    pattern="05[0-9]{8}" maxlength="10" title="יש להזין מספר טלפון נייד בן 10 ספרות, למשל 0501234567"
+                    aria-describedby="phone-error">
+                <span class="field-error" id="phone-error" aria-live="polite" hidden>
+                    <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                    <span class="field-error-text"></span>
+                </span>
+            </label>
             <label>
                 סיסמה
                 <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128"
@@ -139,8 +149,8 @@
                     <span class="field-error-text"></span>
                 </span>
                 <label class="consent-check">
-                    <input name="consent_notifications" type="checkbox">
-                    <span>אני מסכים/ה לקבל התראות ותזכורות (לא חובה).</span>
+                    <input name="consent_marketing" type="checkbox">
+                    <span>אני מסכים/ה לקבל הודעות שיווקיות (לא חובה).</span>
                 </label>
             </div>
             <button class="primary-button form-submit" type="submit"></button>
