@@ -117,10 +117,15 @@ CREATE TABLE public.dogs (
     dog_isactive smallint NOT NULL,
     dog_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     dog_activitylevel smallint,
+    -- dog_ismale: 1 = male, 0 = female. dog_isspayed: 1 = spayed/neutered, 0 = not.
+    dog_ismale smallint NOT NULL,
+    dog_isspayed smallint NOT NULL,
     CONSTRAINT dogs_dog_activitylevel_check CHECK (((dog_activitylevel >= 1) AND (dog_activitylevel <= 3))),
     CONSTRAINT dogs_dog_isactive_check CHECK ((dog_isactive = ANY (ARRAY[0, 1]))),
     CONSTRAINT dogs_dog_isfirst_check CHECK ((dog_isfirst = ANY (ARRAY[0, 1]))),
-    CONSTRAINT dogs_dog_isspecialneeds_check CHECK ((dog_isspecialneeds = ANY (ARRAY[0, 1])))
+    CONSTRAINT dogs_dog_isspecialneeds_check CHECK ((dog_isspecialneeds = ANY (ARRAY[0, 1]))),
+    CONSTRAINT dogs_dog_ismale_check CHECK ((dog_ismale = ANY (ARRAY[0, 1]))),
+    CONSTRAINT dogs_dog_isspayed_check CHECK ((dog_isspayed = ANY (ARRAY[0, 1])))
 );
 
 CREATE INDEX dogs_owner_idx ON public.dogs (dog_owner);
@@ -714,7 +719,7 @@ INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_conditionid, 
 --
 
 -- 1 row(s) for public.dogs
-INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_activitylevel) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755', '2');
+INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_activitylevel, dog_ismale, dog_isspayed) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755', '2', '1', '1');
 
 
 --
