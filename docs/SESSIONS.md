@@ -17,13 +17,8 @@ by the current screen.
 
 ## Database setup
 
-`database_backup.sql` includes the `app_sessions` table. For a database that
-has already been created, apply the migration once using the configured
-PostgreSQL connection:
-
-```sh
-psql -f migrations/001_app_sessions.sql
-```
+`database_backup.sql` includes the `app_sessions` table. Load it into a clean
+database; there is no separate migration.
 
 The session token itself is never stored in the database. Sessions are removed
 when users log out or are deleted. Expired sessions are cleaned up when a new

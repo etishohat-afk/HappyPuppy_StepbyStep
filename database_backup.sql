@@ -880,14 +880,6 @@ INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecal
 
 
 --
--- Data for Name: app_sessions; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.app_sessions (token_hash, user_id, expires_at, created_at) FROM stdin;
-\.
-
-
---
 -- Data for Name: conditionrecommendations; Type: TABLE DATA; Schema: public; Owner: -
 --
 
