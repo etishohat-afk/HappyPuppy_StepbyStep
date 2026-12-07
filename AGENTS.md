@@ -1,5 +1,17 @@
 # HappyPuppy – Notes for AI assistants
 
+## About this project
+
+This is a **course project**, not a real production app. It will be presented in
+class, so the data does not need to be accurate or complete.
+
+- Mock or placeholder data (breed weights, recommendation texts, demo rows) is
+  fine and **preferred over empty tables**. Fill tables with plausible demo values
+  instead of leaving them empty.
+- Don't spend effort on medical, veterinary or nutritional accuracy. Mark made-up
+  values as mock/placeholder in a comment.
+- Keep things simple and easy to explain in a presentation.
+
 ## database_backup.sql
 
 This file is the single source of truth for the database schema and seed data.
@@ -29,6 +41,8 @@ Rules:
   references.
 - **Keep everything in sync.** When you change a table or column, update the
   backend code that uses it and the related docs in `docs/` in the same change.
+- Features that are not part of the presentation can be written as a SQL comment
+  (marked `NOT IMPLEMENTED`, as was done for special conditions) instead of created.
 - Do not paste real credentials or personal data into this file.
 
 ## Git
