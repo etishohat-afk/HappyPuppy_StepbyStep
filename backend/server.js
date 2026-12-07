@@ -158,7 +158,6 @@ app.post('/api/signup', async (req, res, next) => {
             email: cleanEmail,
             phone,
             password,
-            msg: wantsMarketing ? 1 : 0,
             consents: [
                 { type: 'marketing', granted: wantsMarketing },
             ],
