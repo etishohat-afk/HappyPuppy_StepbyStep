@@ -69,7 +69,7 @@ async function verifyPassword(password, hash, salt) {
 
 /** Hash the password and insert a new user with hash + salt (plain password is never stored). */
 async function createUser({
-    name, email, password, phone = null, profile = null, person = null, msg = 0,
+    name, email, password, phone = null, profile = null, person = null,
     consents = [], consentVersion = null,
 }) {
     if (typeof name !== 'string' || name.trim() === '') {
@@ -87,11 +87,11 @@ async function createUser({
         await client.query('BEGIN');
         const { rows } = await client.query(
             `INSERT INTO public.users
-                 (user_name, user_phone, user_email, user_msg,
+                 (user_name, user_phone, user_email,
                   user_profile, user_person, user_password_hash, user_password_salt)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING user_id, user_email`,
-            [name.trim(), phone, email, msg, profile, person, hash, salt]
+            [name.trim(), phone, email, profile, person, hash, salt]
         );
         const user = rows[0];
         for (const consent of consents) {

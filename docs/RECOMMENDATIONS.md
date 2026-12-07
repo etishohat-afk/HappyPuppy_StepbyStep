@@ -13,7 +13,7 @@ separate `age` or `weight` tables; the levels are defined per breed.
 | `dogsparams`          | One row per breed/sub-type. Holds the age boundaries (`doprm_puppytomonths`, `doprm_adulttomonths`, in months) and the normal weight range for each age level (`doprm_puppy_*`, `doprm_adult_*`, `doprm_senior_*`). Below the range = underweight, above = overweight. |
 | `foodrecommendation`  | The 9 food texts, one per (`forec_agelevel`, `forec_weightlevel`). Shared by all breeds. |
 | `dogstatus` (view)    | Per dog: age in months, age level and weight level, worked out from `dog_birthdate`, `dog_weight` and the dog's breed. Nothing is stored, so it stays correct when the weight changes. |
-| `specialconditions`   | **Future work, commented out** in `database_backup.sql` (not created): special conditions with their diet/activity advice. The foreign keys that point at it are commented out too. |
+| `specialconditions`   | **Future work, commented out** in `database_backup.sql` (not created): special conditions with their diet/activity advice. `dogspecialneeds` is commented out with it. |
 
 All values are mock data for a course project: the puppy range is 30%-70% of the
 adult range, the senior range is 90%-105% of the adult range, and larger breeds
@@ -24,30 +24,32 @@ texts are general placeholders. All of these can be replaced in `database_backup
 
 Each dog has an activity level in `dogs.dog_activitylevel` (1 low, 2 medium, 3 high).
 
-| Table              | Purpose |
-|--------------------|---------|
-| `dailyactivity`    | The recommended daily activities for each activity level (`dact_activitylevel`). |
-| `dogdailyactivity` | One row = this dog did this activity on this date. Primary key is dog + activity + date. |
+| Table / column                | Purpose |
+|-------------------------------|---------|
+| `dailyactivity`               | The recommended daily activities for each activity level (`dact_activitylevel`). `dact_type` is the kind of activity (`activitytype`). |
+| `dogactivitylog.actlog_dailyid` | The done marks live in the normal activity log. A log row with `actlog_dailyid` set means "this dog did this checklist item" at `actlog_date`, so it also shows in the activity journal. |
 
 The list starts clean every day with no cleanup job. A day's list is the recommended
-activities of the dog's level, and an activity is "done" only if it has a row for
-that day's date. Old rows stay as history.
+activities of the dog's level, and an item is "done" only if it has a completed log row
+dated today. Old rows stay as history.
 
 Today's checklist for a dog (`$1` = dog id):
 
 ```sql
-SELECT a.dact_id, a.dact_name, (d.ddact_dogid IS NOT NULL) AS done
+SELECT a.dact_id, a.dact_name,
+       EXISTS (SELECT 1 FROM public.dogactivitylog l
+                WHERE l.actlog_dogid = g.dog_id AND l.actlog_dailyid = a.dact_id
+                  AND l.actlog_completed = 1
+                  AND l.actlog_date >= current_date AND l.actlog_date < current_date + 1) AS done
   FROM public.dogs g
   JOIN public.dailyactivity a ON a.dact_activitylevel = g.dog_activitylevel
-  LEFT JOIN public.dogdailyactivity d
-         ON d.ddact_actid = a.dact_id AND d.ddact_dogid = g.dog_id
-        AND d.ddact_date = current_date
  WHERE g.dog_id = $1
  ORDER BY a.dact_id;
 ```
 
-Mark as done: `INSERT INTO public.dogdailyactivity (ddact_dogid, ddact_actid) VALUES ($1, $2) ON CONFLICT DO NOTHING;`
-Undo: `DELETE FROM public.dogdailyactivity WHERE ddact_dogid = $1 AND ddact_actid = $2 AND ddact_date = current_date;`
+Mark as done (once per item, the app should check `done` first):
+`INSERT INTO public.dogactivitylog (actlog_dogid, actlog_type, actlog_notes, actlog_dailyid) SELECT $1, dact_type, dact_name, dact_id FROM public.dailyactivity WHERE dact_id = $2;`
+Undo: `DELETE FROM public.dogactivitylog WHERE actlog_dogid = $1 AND actlog_dailyid = $2 AND actlog_date >= current_date;`
 
 ## Training exercises
 

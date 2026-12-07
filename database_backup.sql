@@ -65,7 +65,6 @@ CREATE INDEX app_sessions_expires_at_idx ON public.app_sessions (expires_at);
 CREATE TABLE public.dogmedications (
     dogmed_id integer NOT NULL,
     dogmed_dogid integer NOT NULL,
-    dogmed_conditionid integer,
     dogmed_medication character varying(100),
     dogmed_frequency character varying(50),
     dogmed_updatedt timestamp without time zone DEFAULT now() NOT NULL,
@@ -78,7 +77,6 @@ CREATE TABLE public.dogmedications (
 );
 
 CREATE INDEX dogmedications_dog_idx ON public.dogmedications (dogmed_dogid);
-CREATE INDEX dogmedications_condition_idx ON public.dogmedications (dogmed_conditionid);
 
 
 --
@@ -207,36 +205,45 @@ ALTER SEQUENCE public.dogsparams_doprm_id_seq OWNED BY public.dogsparams.doprm_i
 --
 -- Name: dogspecialneeds; Type: TABLE; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-CREATE TABLE public.dogspecialneeds (
-    dogspneed_id integer NOT NULL,
-    dogspneed_dogid integer NOT NULL,
-    dogspneed_conditionid integer NOT NULL,
-    dogspneed_dignsdt timestamp without time zone,
-    dogspneed_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
+-- CREATE TABLE public.dogspecialneeds (
+--     dogspneed_id integer NOT NULL,
+--     dogspneed_dogid integer NOT NULL,
+--     dogspneed_conditionid integer NOT NULL,
+--     dogspneed_dignsdt timestamp without time zone,
+--     dogspneed_updatedt timestamp without time zone DEFAULT now() NOT NULL
+-- );
 
-CREATE INDEX dogspecialneeds_condition_idx ON public.dogspecialneeds (dogspneed_conditionid);
+-- CREATE INDEX dogspecialneeds_condition_idx ON public.dogspecialneeds (dogspneed_conditionid);
 
 
 --
 -- Name: dogspecialneeds_dogspneed_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-CREATE SEQUENCE public.dogspecialneeds_dogspneed_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
+-- CREATE SEQUENCE public.dogspecialneeds_dogspneed_id_seq
+--     AS integer
+--     START WITH 1
+--     INCREMENT BY 1
+--     NO MINVALUE
+--     NO MAXVALUE
+--     CACHE 1;
 
 
 --
 -- Name: dogspecialneeds_dogspneed_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER SEQUENCE public.dogspecialneeds_dogspneed_id_seq OWNED BY public.dogspecialneeds.dogspneed_id;
+-- ALTER SEQUENCE public.dogspecialneeds_dogspneed_id_seq OWNED BY public.dogspecialneeds.dogspneed_id;
 
 
 --
@@ -279,7 +286,6 @@ ALTER SEQUENCE public.objects_obj_id_seq OWNED BY public.objects.obj_id;
 CREATE TABLE public.permissions (
     per_id integer NOT NULL,
     per_name character varying(30) NOT NULL,
-    per_obj character varying(30) NOT NULL,
     per_objtype integer NOT NULL,
     per_mandatory smallint,
     per_updatedt timestamp without time zone DEFAULT now() NOT NULL
@@ -421,6 +427,8 @@ ALTER SEQUENCE public.profilepermissions_prp_id_seq OWNED BY public.profilepermi
 -- app yet and are not part of the class presentation. They were merged into this
 -- one table (they used to be in conditionrecommendations and dogrecommendation).
 -- spcon_dietaryrestriction / spcon_activityrestriction: general advice for a condition.
+-- dogspecialneeds (which dog has which condition) is commented out with it, and the column
+-- dogmedications.dogmed_conditionid was removed. Add both back when this feature is built.
 -- CREATE TABLE public.specialconditions (
 --     spcon_id integer NOT NULL,
 --     spcon_name character varying(50) NOT NULL,
@@ -458,40 +466,6 @@ ALTER SEQUENCE public.profilepermissions_prp_id_seq OWNED BY public.profilepermi
 
 
 --
--- Name: userperson; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.userperson (
-    usper_id integer NOT NULL,
-    usper_user integer NOT NULL,
-    usper_person integer NOT NULL,
-    usper_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
-
-CREATE INDEX userperson_person_idx ON public.userperson (usper_person);
-
-
---
--- Name: userperson_usper_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.userperson_usper_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: userperson_usper_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.userperson_usper_id_seq OWNED BY public.userperson.usper_id;
-
-
---
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -500,13 +474,11 @@ CREATE TABLE public.users (
     user_name character varying(50) NOT NULL,
     user_phone character varying(10) NOT NULL,
     user_email character varying(50) NOT NULL,
-    user_msg smallint DEFAULT 0 NOT NULL,
     user_profile integer,
     user_person integer,
     user_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     user_password_hash character varying(128),
-    user_password_salt character varying(64),
-    CONSTRAINT users_user_msg_check CHECK ((user_msg = ANY (ARRAY[0, 1])))
+    user_password_salt character varying(64)
 );
 
 CREATE INDEX users_person_idx ON public.users (user_person);
@@ -555,6 +527,7 @@ CREATE TABLE public.dogactivitylog (
     actlog_date timestamp without time zone DEFAULT now() NOT NULL,
     actlog_notes text,
     actlog_completed smallint DEFAULT 1 NOT NULL,
+    actlog_dailyid integer,
     actlog_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     CONSTRAINT dogactivitylog_actlog_completed_check CHECK ((actlog_completed = ANY (ARRAY[0, 1])))
 );
@@ -643,8 +616,11 @@ ALTER TABLE ONLY public.dogsparams ALTER COLUMN doprm_id SET DEFAULT nextval('pu
 --
 -- Name: dogspecialneeds dogspneed_id; Type: DEFAULT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds ALTER COLUMN dogspneed_id SET DEFAULT nextval('public.dogspecialneeds_dogspneed_id_seq'::regclass);
+-- ALTER TABLE ONLY public.dogspecialneeds ALTER COLUMN dogspneed_id SET DEFAULT nextval('public.dogspecialneeds_dogspneed_id_seq'::regclass);
 
 
 --
@@ -693,13 +669,6 @@ ALTER TABLE ONLY public.profilepermissions ALTER COLUMN prp_id SET DEFAULT nextv
 
 
 --
--- Name: userperson usper_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson ALTER COLUMN usper_id SET DEFAULT nextval('public.userperson_usper_id_seq'::regclass);
-
-
---
 -- Name: users user_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -711,7 +680,7 @@ ALTER TABLE ONLY public.users ALTER COLUMN user_id SET DEFAULT nextval('public.u
 --
 
 -- 1 row(s) for public.dogmedications
-INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_conditionid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', '3', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'mg', '2026-10-30');
+INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'mg', '2026-10-30');
 
 
 --
@@ -754,10 +723,13 @@ INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, 
 --
 -- Data for Name: dogspecialneeds; Type: TABLE DATA; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
 -- 2 row(s) for public.dogspecialneeds
-INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('1', '1', '3', '2026-10-30 00:00:00', '2026-11-15 20:02:45.54867');
-INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('2', '1', '1', '2026-10-31 00:00:00', '2026-11-15 20:02:45.732587');
+-- INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('1', '1', '3', '2026-10-30 00:00:00', '2026-11-15 20:02:45.54867');
+-- INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('2', '1', '1', '2026-10-31 00:00:00', '2026-11-15 20:02:45.732587');
 
 
 --
@@ -781,28 +753,28 @@ INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_up
 --
 
 -- 22 row(s) for public.permissions
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('1', 'מסך ראשי', 'מסך', '2', NULL, '2026-11-15 19:48:58.905938');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('2', 'תפריט ראשי', 'תפריט', '1', NULL, '2026-11-15 19:48:59.0759');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('3', 'הכנס כאורח', 'מסך', '2', NULL, '2026-11-15 19:48:59.248');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('4', 'הרשם', 'מסך', '2', NULL, '2026-11-15 19:48:59.411183');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('5', 'הכנס לחשבון', 'מסך', '2', NULL, '2026-11-15 19:48:59.585007');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('6', 'אודות', 'מסך', '2', NULL, '2026-11-15 19:49:00.143027');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('7', 'תמיכה', 'מסך', '2', NULL, '2026-11-15 19:49:00.314086');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('8', 'שם משתמש', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.545034');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('10', 'מספר טלפון', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.891017');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('11', 'דואל', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.072085');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('12', 'שם כלב', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.237027');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('13', 'סוג כלב', 'רשימה', '4', '1', '2026-11-15 19:49:01.405174');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('14', 'תת סוג הכלב', 'רשימה', '4', '1', '2026-11-15 19:49:01.579065');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('15', 'גיל הכלב', 'תאריך', '9', '1', '2026-11-15 19:49:01.747932');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('16', 'משקל הכלב', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.915973');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('17', 'כלב ראשון', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.088195');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('18', 'האם רגישויות וצרכים מיוחדים', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.255697');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('19', 'רגישויות וצרכים מיוחדים', 'תיבות בחירה מרובה', '6', '0', '2026-11-15 19:49:02.425578');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('20', 'קבלת הודעות', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.594991');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('21', 'עדכון פרופיל', 'מסך', '2', '0', '2026-11-15 19:49:02.764966');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('22', 'עדכון שם תרופה', 'תיבת טקסט', '3', '0', '2026-11-15 19:49:02.936856');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('23', 'עדכון מינון תרופה', 'רשימה', '4', '0', '2026-11-15 19:49:03.106629');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('1', 'מסך ראשי', '2', NULL, '2026-11-15 19:48:58.905938');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('2', 'תפריט ראשי', '1', NULL, '2026-11-15 19:48:59.0759');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('3', 'הכנס כאורח', '2', NULL, '2026-11-15 19:48:59.248');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('4', 'הרשם', '2', NULL, '2026-11-15 19:48:59.411183');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('5', 'הכנס לחשבון', '2', NULL, '2026-11-15 19:48:59.585007');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('6', 'אודות', '2', NULL, '2026-11-15 19:49:00.143027');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('7', 'תמיכה', '2', NULL, '2026-11-15 19:49:00.314086');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('8', 'שם משתמש', '3', '1', '2026-11-15 19:49:00.545034');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('10', 'מספר טלפון', '3', '1', '2026-11-15 19:49:00.891017');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('11', 'דואל', '3', '1', '2026-11-15 19:49:01.072085');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('12', 'שם כלב', '3', '1', '2026-11-15 19:49:01.237027');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('13', 'סוג כלב', '4', '1', '2026-11-15 19:49:01.405174');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('14', 'תת סוג הכלב', '4', '1', '2026-11-15 19:49:01.579065');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('15', 'גיל הכלב', '9', '1', '2026-11-15 19:49:01.747932');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('16', 'משקל הכלב', '3', '1', '2026-11-15 19:49:01.915973');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('17', 'כלב ראשון', '5', '1', '2026-11-15 19:49:02.088195');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('18', 'האם רגישויות וצרכים מיוחדים', '5', '1', '2026-11-15 19:49:02.255697');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('19', 'רגישויות וצרכים מיוחדים', '6', '0', '2026-11-15 19:49:02.425578');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('20', 'קבלת הודעות', '5', '1', '2026-11-15 19:49:02.594991');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('21', 'עדכון פרופיל', '2', '0', '2026-11-15 19:49:02.764966');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('22', 'עדכון שם תרופה', '3', '0', '2026-11-15 19:49:02.936856');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('23', 'עדכון מינון תרופה', '4', '0', '2026-11-15 19:49:03.106629');
 
 
 --
@@ -892,29 +864,22 @@ INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_
 
 
 --
--- Data for Name: userperson; Type: TABLE DATA; Schema: public; Owner: -
---
-
--- 1 row(s) for public.userperson
-INSERT INTO public.userperson (usper_id, usper_user, usper_person, usper_updatedt) VALUES ('1', '1', '3', '2026-11-01 00:00:00');
-
-
---
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 -- 1 row(s) for public.users
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכלישראלי', '0502225555', 'Michal@gmail.com', '1', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכלישראלי', '0502225555', 'Michal@gmail.com', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
 
 
 --
 -- Data for Name: activitytype; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- 5 row(s) for public.activitytype
+-- 6 row(s) for public.activitytype
 INSERT INTO public.activitytype (acttype_name) VALUES ('האכלה');
 INSERT INTO public.activitytype (acttype_name) VALUES ('הליכה');
-INSERT INTO public.activitytype (acttype_name) VALUES ('שקילה');
+INSERT INTO public.activitytype (acttype_name) VALUES ('משחק');
+INSERT INTO public.activitytype (acttype_name) VALUES ('אימון');
 INSERT INTO public.activitytype (acttype_name) VALUES ('טיפול');
 INSERT INTO public.activitytype (acttype_name) VALUES ('חיסון');
 
@@ -949,7 +914,7 @@ SELECT 1, d + make_interval(hours => h), NULL
 -- Data for Name: dogactivitylog; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- Activity journal 2026-11-20 .. 2026-12-03: two feedings and a walk a day, a weighing on Sundays,
+-- Activity journal 2026-11-20 .. 2026-12-03: two feedings and a walk a day,
 -- one treatment note and one vaccination. Some walks are marked as not done.
 INSERT INTO public.dogactivitylog (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
 SELECT 1, t.acttype_id, d + make_interval(hours => 8), NULL, 1
@@ -966,11 +931,6 @@ SELECT 1, t.acttype_id, d + make_interval(hours => 17),
   FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
   JOIN public.activitytype t ON t.acttype_name = 'הליכה'
 UNION ALL
-SELECT 1, t.acttype_id, d + make_interval(hours => 9), NULL, 1
-  FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
-  JOIN public.activitytype t ON t.acttype_name = 'שקילה'
- WHERE extract(dow FROM d) = 0
-UNION ALL
 SELECT 1, t.acttype_id, '2026-11-25 10:30', 'בדיקה אצל הווטרינר, המפרקים במעקב', 1
   FROM public.activitytype t WHERE t.acttype_name = 'טיפול'
 UNION ALL
@@ -982,7 +942,7 @@ SELECT 1, t.acttype_id, '2026-11-28 11:00', 'חיסון שנתי', 1
 -- Data for Name: userconsent; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- 1 row(s) for public.userconsent (Michal has user_msg = 1, so she opted in to marketing)
+-- 1 row(s) for public.userconsent (Michal opted in to marketing)
 INSERT INTO public.userconsent (cns_userid, cns_type, cns_granted, cns_version, cns_dt) VALUES ('1', 'marketing', '1', 'v1', '2026-11-15 20:02:44.966449');
 
 
@@ -1010,8 +970,11 @@ SELECT pg_catalog.setval('public.dogsparams_doprm_id_seq', 22, true);
 --
 -- Name: dogspecialneeds_dogspneed_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-SELECT pg_catalog.setval('public.dogspecialneeds_dogspneed_id_seq', 2, true);
+-- SELECT pg_catalog.setval('public.dogspecialneeds_dogspneed_id_seq', 2, true);
 
 
 --
@@ -1060,13 +1023,6 @@ SELECT pg_catalog.setval('public.profilepermissions_prp_id_seq', 46, true);
 
 
 --
--- Name: userperson_usper_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.userperson_usper_id_seq', 1, true);
-
-
---
 -- Name: users_user_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
@@ -1108,17 +1064,23 @@ ALTER TABLE ONLY public.dogsparams
 --
 -- Name: dogspecialneeds dogspecialneeds_dogspneed_dogid_dogspneed_conditionid_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds
-    ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_dogspneed_conditionid_key UNIQUE (dogspneed_dogid, dogspneed_conditionid);
+-- ALTER TABLE ONLY public.dogspecialneeds
+--     ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_dogspneed_conditionid_key UNIQUE (dogspneed_dogid, dogspneed_conditionid);
 
 
 --
 -- Name: dogspecialneeds dogspecialneeds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds
-    ADD CONSTRAINT dogspecialneeds_pkey PRIMARY KEY (dogspneed_id);
+-- ALTER TABLE ONLY public.dogspecialneeds
+--     ADD CONSTRAINT dogspecialneeds_pkey PRIMARY KEY (dogspneed_id);
 
 
 --
@@ -1181,22 +1143,6 @@ ALTER TABLE ONLY public.profilepermissions
 
 
 --
--- Name: userperson userperson_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_pkey PRIMARY KEY (usper_id);
-
-
---
--- Name: userperson userperson_usper_user_usper_person_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_usper_user_usper_person_key UNIQUE (usper_user, usper_person);
-
-
---
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1226,17 +1172,6 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.app_sessions
     ADD CONSTRAINT app_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
-
-
---
--- Name: dogmedications dogmedications_dogmed_conditionid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
--- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
--- Remove the leading '-- ' from the lines below (and from the matching lines of this table
--- in the other sections) to create it.
-
--- ALTER TABLE ONLY public.dogmedications
---     ADD CONSTRAINT dogmedications_dogmed_conditionid_fkey FOREIGN KEY (dogmed_conditionid) REFERENCES public.specialconditions(spcon_id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 
 --
@@ -1277,9 +1212,12 @@ ALTER TABLE ONLY public.dogs
 --
 -- Name: dogspecialneeds dogspecialneeds_dogspneed_dogid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds
-    ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_fkey FOREIGN KEY (dogspneed_dogid) REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE;
+-- ALTER TABLE ONLY public.dogspecialneeds
+--     ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_fkey FOREIGN KEY (dogspneed_dogid) REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
@@ -1304,22 +1242,6 @@ ALTER TABLE ONLY public.profilepermissions
 
 ALTER TABLE ONLY public.profilepermissions
     ADD CONSTRAINT profilepermissions_prp_profile_fkey FOREIGN KEY (prp_profile) REFERENCES public.profile(prf_id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: userperson userperson_usper_person_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_usper_person_fkey FOREIGN KEY (usper_person) REFERENCES public.person(prs_id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: userperson userperson_usper_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_usper_user_fkey FOREIGN KEY (usper_user) REFERENCES public.users(user_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
@@ -1414,52 +1336,56 @@ $$;
 --
 -- Daily activity checklist (spec 5.1.2, 5.2.6)
 -- dogs.dog_activitylevel: 1 = low, 2 = medium, 3 = high.
--- dailyactivity: the recommended daily activities for each activity level.
--- dogdailyactivity: a row means "this dog did this activity on this day".
--- The list is clean every new day without any job: a day's list is the recommended
--- activities of the dog's level, and an activity counts as done only if it has a row
--- with that day's date. All texts and demo rows are mock data.
+-- dailyactivity: the recommended daily activities for each activity level. dact_type is the
+-- kind of activity (see activitytype).
+-- The done marks are kept in dogactivitylog: a row with actlog_dailyid = the checklist item
+-- means "this dog did this item" at actlog_date (so it also shows in the activity journal).
+-- The list is clean every new day without any job: an item counts as done only if it has a
+-- completed log row dated today. All texts and demo rows are mock data.
 --
 
 CREATE TABLE public.dailyactivity (
     dact_id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     dact_activitylevel smallint NOT NULL,
     dact_name text NOT NULL,
+    dact_type integer NOT NULL REFERENCES public.activitytype(acttype_id) ON UPDATE CASCADE ON DELETE RESTRICT,
     dact_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     CONSTRAINT dailyactivity_dact_activitylevel_check CHECK (dact_activitylevel BETWEEN 1 AND 3)
 );
 
 CREATE INDEX dailyactivity_level_idx ON public.dailyactivity (dact_activitylevel);
+CREATE INDEX dailyactivity_type_idx ON public.dailyactivity (dact_type);
 
-INSERT INTO public.dailyactivity (dact_activitylevel, dact_name) VALUES
-    (1, 'טיול קצר של 15 דקות בבוקר'),
-    (1, 'טיול קצר של 15 דקות בערב'),
-    (1, 'משחק עדין בבית, 10 דקות'),
-    (1, 'ליטוף והברשה, 5 דקות'),
-    (2, 'טיול של 30 דקות בבוקר'),
-    (2, 'טיול של 30 דקות בערב'),
-    (2, 'משחק הבאת כדור, 15 דקות'),
-    (2, 'אימון קצר, 5 דקות'),
-    (3, 'ריצה או טיול ארוך של 45 דקות בבוקר'),
-    (3, 'טיול של 30 דקות בערב'),
-    (3, 'משחק הבאת כדור או פריסבי, 20 דקות'),
-    (3, 'משחק חיפוש או אתגר חשיבה, 10 דקות');
+INSERT INTO public.dailyactivity (dact_activitylevel, dact_name, dact_type)
+SELECT v.lvl, v.name, t.acttype_id
+  FROM (VALUES
+    (1, 'טיול קצר של 15 דקות בבוקר', 'הליכה'),
+    (1, 'טיול קצר של 15 דקות בערב', 'הליכה'),
+    (1, 'משחק עדין בבית, 10 דקות', 'משחק'),
+    (1, 'ליטוף והברשה, 5 דקות', 'טיפול'),
+    (2, 'טיול של 30 דקות בבוקר', 'הליכה'),
+    (2, 'טיול של 30 דקות בערב', 'הליכה'),
+    (2, 'משחק הבאת כדור, 15 דקות', 'משחק'),
+    (2, 'אימון קצר, 5 דקות', 'אימון'),
+    (3, 'ריצה או טיול ארוך של 45 דקות בבוקר', 'הליכה'),
+    (3, 'טיול של 30 דקות בערב', 'הליכה'),
+    (3, 'משחק הבאת כדור או פריסבי, 20 דקות', 'משחק'),
+    (3, 'משחק חיפוש או אתגר חשיבה, 10 דקות', 'משחק')
+  ) AS v(lvl, name, type)
+  JOIN public.activitytype t ON t.acttype_name = v.type;
 
-CREATE TABLE public.dogdailyactivity (
-    ddact_dogid integer NOT NULL REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    ddact_actid integer NOT NULL REFERENCES public.dailyactivity(dact_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    ddact_date date DEFAULT current_date NOT NULL,
-    PRIMARY KEY (ddact_dogid, ddact_actid, ddact_date)
-);
+-- dogactivitylog is created earlier, so its link to dailyactivity is added here.
+ALTER TABLE public.dogactivitylog
+    ADD CONSTRAINT dogactivitylog_actlog_dailyid_fkey FOREIGN KEY (actlog_dailyid)
+    REFERENCES public.dailyactivity(dact_id) ON UPDATE CASCADE ON DELETE SET NULL;
+CREATE INDEX dogactivitylog_daily_idx ON public.dogactivitylog (actlog_dailyid);
 
-CREATE INDEX dogdailyactivity_act_idx ON public.dogdailyactivity (ddact_actid);
-
--- Demo: Lucky (activity level 2) did two activities today and three yesterday.
-INSERT INTO public.dogdailyactivity (ddact_dogid, ddact_actid, ddact_date)
-SELECT 1, dact_id, current_date FROM public.dailyactivity
+-- Demo: Lucky (activity level 2) did two items today and three yesterday.
+INSERT INTO public.dogactivitylog (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed, actlog_dailyid)
+SELECT 1, dact_type, current_date + time '07:30', dact_name, 1, dact_id FROM public.dailyactivity
  WHERE dact_activitylevel = 2 AND dact_name IN ('טיול של 30 דקות בבוקר', 'אימון קצר, 5 דקות')
 UNION ALL
-SELECT 1, dact_id, current_date - 1 FROM public.dailyactivity
+SELECT 1, dact_type, (current_date - 1) + time '07:30', dact_name, 1, dact_id FROM public.dailyactivity
  WHERE dact_activitylevel = 2 AND dact_name <> 'אימון קצר, 5 דקות';
 
 
