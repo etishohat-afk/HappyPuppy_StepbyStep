@@ -28,50 +28,19 @@ SET row_security = off;
 --
 -- Name: special_condition_category; Type: TYPE; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-CREATE TYPE public.special_condition_category AS ENUM (
-    'תזונתי',
-    'רפואי'
-);
+-- CREATE TYPE public.special_condition_category AS ENUM (
+--     'תזונתי',
+--     'רפואי'
+-- );
 
 
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
-
---
--- Name: age; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.age (
-    age_id integer NOT NULL,
-    age_name character varying(30) NOT NULL,
-    age_fromage integer NOT NULL,
-    age_toage integer NOT NULL,
-    age_fromagecalc numeric(5,2) NOT NULL,
-    age_toagecalc numeric(5,2) NOT NULL,
-    age_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: age_age_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.age_age_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: age_age_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.age_age_id_seq OWNED BY public.age.age_id;
 
 
 --
@@ -90,48 +59,12 @@ CREATE INDEX app_sessions_expires_at_idx ON public.app_sessions (expires_at);
 
 
 --
--- Name: conditionrecommendations; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.conditionrecommendations (
-    corec_id integer NOT NULL,
-    corec_conditionid integer NOT NULL,
-    corec_dietaryrestriction character varying(200),
-    corec_activityrestriction text,
-    corec_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
-
-CREATE INDEX conditionrecommendations_condition_idx ON public.conditionrecommendations (corec_conditionid);
-
-
---
--- Name: conditionrecommendations_corec_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.conditionrecommendations_corec_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: conditionrecommendations_corec_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.conditionrecommendations_corec_id_seq OWNED BY public.conditionrecommendations.corec_id;
-
-
---
 -- Name: dogmedications; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.dogmedications (
     dogmed_id integer NOT NULL,
     dogmed_dogid integer NOT NULL,
-    dogmed_conditionid integer,
     dogmed_medication character varying(100),
     dogmed_frequency character varying(50),
     dogmed_updatedt timestamp without time zone DEFAULT now() NOT NULL,
@@ -144,7 +77,6 @@ CREATE TABLE public.dogmedications (
 );
 
 CREATE INDEX dogmedications_dog_idx ON public.dogmedications (dogmed_dogid);
-CREATE INDEX dogmedications_condition_idx ON public.dogmedications (dogmed_conditionid);
 
 
 --
@@ -168,47 +100,6 @@ ALTER SEQUENCE public.dogmedications_dogmed_id_seq OWNED BY public.dogmedication
 
 
 --
--- Name: dogrecommendation; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.dogrecommendation (
-    dogrec_id integer NOT NULL,
-    dogrec_dogid integer NOT NULL,
-    dogrec_weight numeric(4,2),
-    dogrec_foodid integer,
-    dogrec_weightrec character varying(100),
-    dogrec_specialconditionid integer,
-    dogrec_spcfoodrec character varying(200),
-    dogrec_spcactiverec text,
-    dogrec_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
-
-CREATE INDEX dogrecommendation_dog_idx ON public.dogrecommendation (dogrec_dogid);
-CREATE INDEX dogrecommendation_food_idx ON public.dogrecommendation (dogrec_foodid);
-CREATE INDEX dogrecommendation_condition_idx ON public.dogrecommendation (dogrec_specialconditionid);
-
-
---
--- Name: dogrecommendation_dogrec_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.dogrecommendation_dogrec_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: dogrecommendation_dogrec_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.dogrecommendation_dogrec_id_seq OWNED BY public.dogrecommendation.dogrec_id;
-
-
---
 -- Name: dogs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -224,10 +115,15 @@ CREATE TABLE public.dogs (
     dog_isactive smallint NOT NULL,
     dog_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     dog_activitylevel smallint,
+    -- dog_ismale: 1 = male, 0 = female. dog_isspayed: 1 = spayed/neutered, 0 = not.
+    dog_ismale smallint NOT NULL,
+    dog_isspayed smallint NOT NULL,
     CONSTRAINT dogs_dog_activitylevel_check CHECK (((dog_activitylevel >= 1) AND (dog_activitylevel <= 3))),
     CONSTRAINT dogs_dog_isactive_check CHECK ((dog_isactive = ANY (ARRAY[0, 1]))),
     CONSTRAINT dogs_dog_isfirst_check CHECK ((dog_isfirst = ANY (ARRAY[0, 1]))),
-    CONSTRAINT dogs_dog_isspecialneeds_check CHECK ((dog_isspecialneeds = ANY (ARRAY[0, 1])))
+    CONSTRAINT dogs_dog_isspecialneeds_check CHECK ((dog_isspecialneeds = ANY (ARRAY[0, 1]))),
+    CONSTRAINT dogs_dog_ismale_check CHECK ((dog_ismale = ANY (ARRAY[0, 1]))),
+    CONSTRAINT dogs_dog_isspayed_check CHECK ((dog_isspayed = ANY (ARRAY[0, 1])))
 );
 
 CREATE INDEX dogs_owner_idx ON public.dogs (dog_owner);
@@ -258,13 +154,31 @@ ALTER SEQUENCE public.dogs_dog_id_seq OWNED BY public.dogs.dog_id;
 -- Name: dogsparams; Type: TABLE; Schema: public; Owner: -
 --
 
+-- One row per breed/sub-type. Besides the breed itself it holds the level boundaries
+-- used for the food and activity recommendations (the same for the whole breed):
+--   age levels   1 = puppy, 2 = adult, 3 = senior (boundaries in months of age)
+--   weight levels 1 = underweight, 2 = normal, 3 = overweight (per age level)
+-- A dog of age level L is underweight below doprm_<L>_weightfrom, normal from it up to
+-- doprm_<L>_weightto, and overweight above doprm_<L>_weightto.
+-- Course-project mock data (not exact): puppy range = 30% to 70% of the adult range,
+-- senior range = 90% to 105% of the adult range, and larger breeds become senior earlier.
 CREATE TABLE public.dogsparams (
     doprm_id integer NOT NULL,
     doprm_type character varying(50) NOT NULL,
     doprm_subtype character varying(50),
-    doprm_weightfrom numeric(4,2) NOT NULL,
-    doprm_weightto numeric(4,2) NOT NULL,
-    doprm_size character varying(20)
+    doprm_size character varying(20),
+    doprm_puppytomonths smallint DEFAULT 17 NOT NULL,
+    doprm_adulttomonths smallint DEFAULT 96 NOT NULL,
+    doprm_puppy_weightfrom numeric(4,2) NOT NULL,
+    doprm_puppy_weightto numeric(4,2) NOT NULL,
+    doprm_adult_weightfrom numeric(4,2) NOT NULL,
+    doprm_adult_weightto numeric(4,2) NOT NULL,
+    doprm_senior_weightfrom numeric(4,2) NOT NULL,
+    doprm_senior_weightto numeric(4,2) NOT NULL,
+    CONSTRAINT dogsparams_age_check CHECK (doprm_puppytomonths > 0 AND doprm_puppytomonths < doprm_adulttomonths),
+    CONSTRAINT dogsparams_puppy_weight_check CHECK (doprm_puppy_weightfrom > 0 AND doprm_puppy_weightfrom < doprm_puppy_weightto),
+    CONSTRAINT dogsparams_adult_weight_check CHECK (doprm_adult_weightfrom > 0 AND doprm_adult_weightfrom < doprm_adult_weightto),
+    CONSTRAINT dogsparams_senior_weight_check CHECK (doprm_senior_weightfrom > 0 AND doprm_senior_weightfrom < doprm_senior_weightto)
 );
 
 
@@ -291,70 +205,45 @@ ALTER SEQUENCE public.dogsparams_doprm_id_seq OWNED BY public.dogsparams.doprm_i
 --
 -- Name: dogspecialneeds; Type: TABLE; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-CREATE TABLE public.dogspecialneeds (
-    dogspneed_id integer NOT NULL,
-    dogspneed_dogid integer NOT NULL,
-    dogspneed_conditionid integer NOT NULL,
-    dogspneed_dignsdt timestamp without time zone,
-    dogspneed_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
+-- CREATE TABLE public.dogspecialneeds (
+--     dogspneed_id integer NOT NULL,
+--     dogspneed_dogid integer NOT NULL,
+--     dogspneed_conditionid integer NOT NULL,
+--     dogspneed_dignsdt timestamp without time zone,
+--     dogspneed_updatedt timestamp without time zone DEFAULT now() NOT NULL
+-- );
 
-CREATE INDEX dogspecialneeds_condition_idx ON public.dogspecialneeds (dogspneed_conditionid);
+-- CREATE INDEX dogspecialneeds_condition_idx ON public.dogspecialneeds (dogspneed_conditionid);
 
 
 --
 -- Name: dogspecialneeds_dogspneed_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-CREATE SEQUENCE public.dogspecialneeds_dogspneed_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
+-- CREATE SEQUENCE public.dogspecialneeds_dogspneed_id_seq
+--     AS integer
+--     START WITH 1
+--     INCREMENT BY 1
+--     NO MINVALUE
+--     NO MAXVALUE
+--     CACHE 1;
 
 
 --
 -- Name: dogspecialneeds_dogspneed_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER SEQUENCE public.dogspecialneeds_dogspneed_id_seq OWNED BY public.dogspecialneeds.dogspneed_id;
-
-
---
--- Name: foodrecommendation; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.foodrecommendation (
-    forec_id integer NOT NULL,
-    forec_weightstid integer NOT NULL,
-    forec_recommend character varying(100) NOT NULL,
-    forec_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
-
-CREATE INDEX foodrecommendation_weight_idx ON public.foodrecommendation (forec_weightstid);
-
-
---
--- Name: foodrecommendation_forec_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.foodrecommendation_forec_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: foodrecommendation_forec_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.foodrecommendation_forec_id_seq OWNED BY public.foodrecommendation.forec_id;
+-- ALTER SEQUENCE public.dogspecialneeds_dogspneed_id_seq OWNED BY public.dogspecialneeds.dogspneed_id;
 
 
 --
@@ -397,7 +286,6 @@ ALTER SEQUENCE public.objects_obj_id_seq OWNED BY public.objects.obj_id;
 CREATE TABLE public.permissions (
     per_id integer NOT NULL,
     per_name character varying(30) NOT NULL,
-    per_obj character varying(30) NOT NULL,
     per_objtype integer NOT NULL,
     per_mandatory smallint,
     per_updatedt timestamp without time zone DEFAULT now() NOT NULL
@@ -531,67 +419,50 @@ ALTER SEQUENCE public.profilepermissions_prp_id_seq OWNED BY public.profilepermi
 --
 -- Name: specialconditions; Type: TABLE; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-CREATE TABLE public.specialconditions (
-    spcon_id integer NOT NULL,
-    spcon_name character varying(50) NOT NULL,
-    spcon_category public.special_condition_category NOT NULL,
-    spcon_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
+-- NOTE (future work): special-condition recommendations are not used by the
+-- app yet and are not part of the class presentation. They were merged into this
+-- one table (they used to be in conditionrecommendations and dogrecommendation).
+-- spcon_dietaryrestriction / spcon_activityrestriction: general advice for a condition.
+-- dogspecialneeds (which dog has which condition) is commented out with it, and the column
+-- dogmedications.dogmed_conditionid was removed. Add both back when this feature is built.
+-- CREATE TABLE public.specialconditions (
+--     spcon_id integer NOT NULL,
+--     spcon_name character varying(50) NOT NULL,
+--     spcon_category public.special_condition_category NOT NULL,
+--     spcon_updatedt timestamp without time zone DEFAULT now() NOT NULL,
+--     spcon_dietaryrestriction character varying(200),
+--     spcon_activityrestriction text
+-- );
 
 
 --
 -- Name: specialconditions_spcon_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-CREATE SEQUENCE public.specialconditions_spcon_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
+-- CREATE SEQUENCE public.specialconditions_spcon_id_seq
+--     AS integer
+--     START WITH 1
+--     INCREMENT BY 1
+--     NO MINVALUE
+--     NO MAXVALUE
+--     CACHE 1;
 
 
 --
 -- Name: specialconditions_spcon_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER SEQUENCE public.specialconditions_spcon_id_seq OWNED BY public.specialconditions.spcon_id;
-
-
---
--- Name: userperson; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.userperson (
-    usper_id integer NOT NULL,
-    usper_user integer NOT NULL,
-    usper_person integer NOT NULL,
-    usper_updatedt timestamp without time zone DEFAULT now() NOT NULL
-);
-
-CREATE INDEX userperson_person_idx ON public.userperson (usper_person);
-
-
---
--- Name: userperson_usper_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.userperson_usper_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: userperson_usper_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.userperson_usper_id_seq OWNED BY public.userperson.usper_id;
+-- ALTER SEQUENCE public.specialconditions_spcon_id_seq OWNED BY public.specialconditions.spcon_id;
 
 
 --
@@ -601,15 +472,13 @@ ALTER SEQUENCE public.userperson_usper_id_seq OWNED BY public.userperson.usper_i
 CREATE TABLE public.users (
     user_id integer NOT NULL,
     user_name character varying(50) NOT NULL,
-    user_phone character varying(10),
+    user_phone character varying(10) NOT NULL,
     user_email character varying(50) NOT NULL,
-    user_msg smallint DEFAULT 0 NOT NULL,
     user_profile integer,
     user_person integer,
     user_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     user_password_hash character varying(128),
-    user_password_salt character varying(64),
-    CONSTRAINT users_user_msg_check CHECK ((user_msg = ANY (ARRAY[0, 1])))
+    user_password_salt character varying(64)
 );
 
 CREATE INDEX users_person_idx ON public.users (user_person);
@@ -637,38 +506,6 @@ ALTER SEQUENCE public.users_user_id_seq OWNED BY public.users.user_id;
 
 
 --
--- Name: weight; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.weight (
-    wgt_id integer NOT NULL,
-    wgt_status character varying(10) NOT NULL,
-    wgt_updatedt timestamp without time zone DEFAULT now() NOT NULL,
-    wgt_updateuser character varying(10) NOT NULL
-);
-
-
---
--- Name: weight_wgt_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.weight_wgt_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: weight_wgt_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.weight_wgt_id_seq OWNED BY public.weight.wgt_id;
-
-
---
 -- Name: activitytype; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -690,6 +527,7 @@ CREATE TABLE public.dogactivitylog (
     actlog_date timestamp without time zone DEFAULT now() NOT NULL,
     actlog_notes text,
     actlog_completed smallint DEFAULT 1 NOT NULL,
+    actlog_dailyid integer,
     actlog_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     CONSTRAINT dogactivitylog_actlog_completed_check CHECK ((actlog_completed = ANY (ARRAY[0, 1])))
 );
@@ -735,6 +573,10 @@ CREATE INDEX dogweightlog_dog_date_idx ON public.dogweightlog (wl_dogid, wl_date
 
 -- One row per consent decision. A new row is added each time a user grants or
 -- withdraws a consent; the latest row per user and type is the current state.
+-- Only optional consents are stored here. Accepting the privacy policy is mandatory
+-- for registration, so it is not recorded.
+--   marketing: the optional signup checkbox (marketing messages).
+--   ai_usage:  using the user's information for AI (asked later, after signup).
 CREATE TABLE public.userconsent (
     cns_id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     cns_userid integer NOT NULL,
@@ -743,7 +585,7 @@ CREATE TABLE public.userconsent (
     cns_version character varying(20) NOT NULL,
     cns_dt timestamp without time zone DEFAULT now() NOT NULL,
     cns_updatedt timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT userconsent_cns_type_check CHECK (((cns_type)::text = ANY (ARRAY['data_collection'::text, 'location'::text, 'notifications'::text]))),
+    CONSTRAINT userconsent_cns_type_check CHECK (((cns_type)::text = ANY (ARRAY['marketing'::text, 'ai_usage'::text]))),
     CONSTRAINT userconsent_cns_granted_check CHECK ((cns_granted = ANY (ARRAY[0, 1])))
 );
 
@@ -751,31 +593,10 @@ CREATE INDEX userconsent_user_type_dt_idx ON public.userconsent (cns_userid, cns
 
 
 --
--- Name: age age_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.age ALTER COLUMN age_id SET DEFAULT nextval('public.age_age_id_seq'::regclass);
-
-
---
--- Name: conditionrecommendations corec_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.conditionrecommendations ALTER COLUMN corec_id SET DEFAULT nextval('public.conditionrecommendations_corec_id_seq'::regclass);
-
-
---
 -- Name: dogmedications dogmed_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.dogmedications ALTER COLUMN dogmed_id SET DEFAULT nextval('public.dogmedications_dogmed_id_seq'::regclass);
-
-
---
--- Name: dogrecommendation dogrec_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dogrecommendation ALTER COLUMN dogrec_id SET DEFAULT nextval('public.dogrecommendation_dogrec_id_seq'::regclass);
 
 
 --
@@ -795,15 +616,11 @@ ALTER TABLE ONLY public.dogsparams ALTER COLUMN doprm_id SET DEFAULT nextval('pu
 --
 -- Name: dogspecialneeds dogspneed_id; Type: DEFAULT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds ALTER COLUMN dogspneed_id SET DEFAULT nextval('public.dogspecialneeds_dogspneed_id_seq'::regclass);
-
-
---
--- Name: foodrecommendation forec_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.foodrecommendation ALTER COLUMN forec_id SET DEFAULT nextval('public.foodrecommendation_forec_id_seq'::regclass);
+-- ALTER TABLE ONLY public.dogspecialneeds ALTER COLUMN dogspneed_id SET DEFAULT nextval('public.dogspecialneeds_dogspneed_id_seq'::regclass);
 
 
 --
@@ -844,15 +661,11 @@ ALTER TABLE ONLY public.profilepermissions ALTER COLUMN prp_id SET DEFAULT nextv
 --
 -- Name: specialconditions spcon_id; Type: DEFAULT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.specialconditions ALTER COLUMN spcon_id SET DEFAULT nextval('public.specialconditions_spcon_id_seq'::regclass);
-
-
---
--- Name: userperson usper_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson ALTER COLUMN usper_id SET DEFAULT nextval('public.userperson_usper_id_seq'::regclass);
+-- ALTER TABLE ONLY public.specialconditions ALTER COLUMN spcon_id SET DEFAULT nextval('public.specialconditions_spcon_id_seq'::regclass);
 
 
 --
@@ -900,17 +713,7 @@ INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_
 --
 
 -- 1 row(s) for public.dogmedications
-INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_conditionid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', '3', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'mg', '2026-10-30');
-
-
---
--- Data for Name: dogrecommendation; Type: TABLE DATA; Schema: public; Owner: -
---
-
--- 3 row(s) for public.dogrecommendation
-INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, dogrec_foodid, dogrec_weightrec, dogrec_specialconditionid, dogrec_spcfoodrec, dogrec_spcactiverec, dogrec_updatedt) VALUES ('1', '1', '35.00', '3', 'יש להתחיל האכלה במזון מופחת שומן', NULL, NULL, NULL, '2026-11-15 20:02:45.910481');
-INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, dogrec_foodid, dogrec_weightrec, dogrec_specialconditionid, dogrec_spcfoodrec, dogrec_spcactiverec, dogrec_updatedt) VALUES ('2', '1', NULL, NULL, NULL, '3', 'הוספת תוספי תזונה למפרקים כמו Glucosamine', 'דורש הגבלה בפעילות גופנית והימנעות מקפיצות', '2026-11-15 20:02:46.084936');
-INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, dogrec_foodid, dogrec_weightrec, dogrec_specialconditionid, dogrec_spcfoodrec, dogrec_spcactiverec, dogrec_updatedt) VALUES ('3', '1', NULL, NULL, NULL, '1', 'דורש מזון היפואלרגני נטול עוף', NULL, '2026-11-15 20:02:46.255002');
+INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'mg', '2026-10-30');
 
 
 --
@@ -918,7 +721,7 @@ INSERT INTO public.dogrecommendation (dogrec_id, dogrec_dogid, dogrec_weight, do
 --
 
 -- 1 row(s) for public.dogs
-INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_activitylevel) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755', '2');
+INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_activitylevel, dog_ismale, dog_isspayed) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755', '2', '1', '1');
 
 
 --
@@ -926,47 +729,40 @@ INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_
 --
 
 -- 22 row(s) for public.dogsparams
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('1', 'פודל', 'טוי', '2.00', '4.00', 'זעיר');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('2', 'פודל', 'ננסי', '4.00', '8.00', 'קטן');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('3', 'פודל', 'בינוני', '8.00', '15.00', 'בינוני');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('4', 'פודל', 'ענק סטנדרטי', '18.00', '32.00', 'גדול');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('5', 'שנאוצר', 'ננסי', '5.00', '9.00', 'קטן');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('6', 'שנאוצר', 'בינוני', '14.00', '20.00', 'בינוני');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('7', 'שנאוצר', 'ענק', '25.00', '47.00', 'גדול');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('8', 'תחש', 'ננסי', '3.50', '5.00', 'קטן');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('9', 'תחש', 'סטנדרטי', '7.00', '14.00', 'בינוני');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('10', 'צ''יוואווה', 'קצר שיער', '1.50', '3.00', 'זעיר');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('11', 'צ''יוואווה', 'ארוך שיער', '1.50', '3.00', 'זעיר');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('12', 'ביגל', 'קטן עד 13 אינץ', '7.00', '11.00', 'קטן');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('13', 'ביגל', '13-15 אינץ', '9.00', '15.00', 'בינוני');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('14', 'שפיץ גרמני', 'קטן Klein', '3.00', '5.00', 'קטן');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('15', 'שפיץ גרמני', 'בינוני Mittel', '7.00', '11.00', 'קטן');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('16', 'שפיץ גרמני', 'גדול Gross', '15.00', '22.00', 'בינוני');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('17', 'לברדור רטריבר', 'ללא תת-סוג רשמי', '25.00', '36.00', 'גדול');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('18', 'גולדן רטריבר', 'ללא תת-סוג רשמי', '25.00', '34.00', 'גדול');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('19', 'רועה גרמני', 'פרווה קצרה רגילה', '22.00', '40.00', 'גדול');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('20', 'רועה גרמני', 'פרווה ארוכה', '22.00', '40.00', 'גדול');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('21', 'בורדר קולי', 'פרווה חלקה', '12.00', '20.00', 'בינוני');
-INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_weightfrom, doprm_weightto, doprm_size) VALUES ('22', 'בורדר קולי', 'פרווה ארוכה', '12.00', '20.00', 'בינוני');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('1', 'פודל', 'טוי', 'זעיר', '15', '108', '0.60', '2.80', '2.00', '4.00', '1.80', '4.20');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('2', 'פודל', 'ננסי', 'קטן', '15', '108', '1.20', '5.60', '4.00', '8.00', '3.60', '8.40');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('3', 'פודל', 'בינוני', 'בינוני', '17', '96', '2.40', '10.50', '8.00', '15.00', '7.20', '15.75');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('4', 'פודל', 'ענק סטנדרטי', 'גדול', '20', '84', '5.40', '22.40', '18.00', '32.00', '16.20', '33.60');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('5', 'שנאוצר', 'ננסי', 'קטן', '15', '108', '1.50', '6.30', '5.00', '9.00', '4.50', '9.45');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('6', 'שנאוצר', 'בינוני', 'בינוני', '17', '96', '4.20', '14.00', '14.00', '20.00', '12.60', '21.00');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('7', 'שנאוצר', 'ענק', 'גדול', '20', '84', '7.50', '32.90', '25.00', '47.00', '22.50', '49.35');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('8', 'תחש', 'ננסי', 'קטן', '15', '108', '1.05', '3.50', '3.50', '5.00', '3.15', '5.25');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('9', 'תחש', 'סטנדרטי', 'בינוני', '17', '96', '2.10', '9.80', '7.00', '14.00', '6.30', '14.70');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('10', 'צ''יוואווה', 'קצר שיער', 'זעיר', '15', '108', '0.45', '2.10', '1.50', '3.00', '1.35', '3.15');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('11', 'צ''יוואווה', 'ארוך שיער', 'זעיר', '15', '108', '0.45', '2.10', '1.50', '3.00', '1.35', '3.15');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('12', 'ביגל', 'קטן עד 13 אינץ', 'קטן', '15', '108', '2.10', '7.70', '7.00', '11.00', '6.30', '11.55');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('13', 'ביגל', '13-15 אינץ', 'בינוני', '17', '96', '2.70', '10.50', '9.00', '15.00', '8.10', '15.75');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('14', 'שפיץ גרמני', 'קטן Klein', 'קטן', '15', '108', '0.90', '3.50', '3.00', '5.00', '2.70', '5.25');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('15', 'שפיץ גרמני', 'בינוני Mittel', 'קטן', '15', '108', '2.10', '7.70', '7.00', '11.00', '6.30', '11.55');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('16', 'שפיץ גרמני', 'גדול Gross', 'בינוני', '17', '96', '4.50', '15.40', '15.00', '22.00', '13.50', '23.10');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('17', 'לברדור רטריבר', 'ללא תת-סוג רשמי', 'גדול', '20', '84', '7.50', '25.20', '25.00', '36.00', '22.50', '37.80');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('18', 'גולדן רטריבר', 'ללא תת-סוג רשמי', 'גדול', '20', '84', '7.50', '23.80', '25.00', '34.00', '22.50', '35.70');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('19', 'רועה גרמני', 'פרווה קצרה רגילה', 'גדול', '20', '84', '6.60', '28.00', '22.00', '40.00', '19.80', '42.00');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('20', 'רועה גרמני', 'פרווה ארוכה', 'גדול', '20', '84', '6.60', '28.00', '22.00', '40.00', '19.80', '42.00');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('21', 'בורדר קולי', 'פרווה חלקה', 'בינוני', '17', '96', '3.60', '14.00', '12.00', '20.00', '10.80', '21.00');
+INSERT INTO public.dogsparams (doprm_id, doprm_type, doprm_subtype, doprm_size, doprm_puppytomonths, doprm_adulttomonths, doprm_puppy_weightfrom, doprm_puppy_weightto, doprm_adult_weightfrom, doprm_adult_weightto, doprm_senior_weightfrom, doprm_senior_weightto) VALUES ('22', 'בורדר קולי', 'פרווה ארוכה', 'בינוני', '17', '96', '3.60', '14.00', '12.00', '20.00', '10.80', '21.00');
 
 
 --
 -- Data for Name: dogspecialneeds; Type: TABLE DATA; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
 -- 2 row(s) for public.dogspecialneeds
-INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('1', '1', '3', '2026-10-30 00:00:00', '2026-11-15 20:02:45.54867');
-INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('2', '1', '1', '2026-10-31 00:00:00', '2026-11-15 20:02:45.732587');
-
-
---
--- Data for Name: foodrecommendation; Type: TABLE DATA; Schema: public; Owner: -
---
-
--- 3 row(s) for public.foodrecommendation
-INSERT INTO public.foodrecommendation (forec_id, forec_weightstid, forec_recommend, forec_updatedt) VALUES ('1', '1', 'יש להתחיל האכלה במזון עתיר שומן', '2026-11-15 19:48:56.648937');
-INSERT INTO public.foodrecommendation (forec_id, forec_weightstid, forec_recommend, forec_updatedt) VALUES ('2', '2', 'המשך/י בהאכלה כפי שעשית עד היום', '2026-11-15 19:48:56.819968');
-INSERT INTO public.foodrecommendation (forec_id, forec_weightstid, forec_recommend, forec_updatedt) VALUES ('3', '3', 'יש להתחיל האכלה במזון מופחת שומן', '2026-11-15 19:48:56.990961');
+-- INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('1', '1', '3', '2026-10-30 00:00:00', '2026-11-15 20:02:45.54867');
+-- INSERT INTO public.dogspecialneeds (dogspneed_id, dogspneed_dogid, dogspneed_conditionid, dogspneed_dignsdt, dogspneed_updatedt) VALUES ('2', '1', '1', '2026-10-31 00:00:00', '2026-11-15 20:02:45.732587');
 
 
 --
@@ -990,28 +786,28 @@ INSERT INTO public.objects (obj_id, obj_name_heb, obj_name_eng, obj_desc, obj_up
 --
 
 -- 22 row(s) for public.permissions
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('1', 'מסך ראשי', 'מסך', '2', NULL, '2026-11-15 19:48:58.905938');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('2', 'תפריט ראשי', 'תפריט', '1', NULL, '2026-11-15 19:48:59.0759');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('3', 'הכנס כאורח', 'מסך', '2', NULL, '2026-11-15 19:48:59.248');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('4', 'הרשם', 'מסך', '2', NULL, '2026-11-15 19:48:59.411183');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('5', 'הכנס לחשבון', 'מסך', '2', NULL, '2026-11-15 19:48:59.585007');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('6', 'אודות', 'מסך', '2', NULL, '2026-11-15 19:49:00.143027');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('7', 'תמיכה', 'מסך', '2', NULL, '2026-11-15 19:49:00.314086');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('8', 'שם משתמש', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.545034');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('10', 'מספר טלפון', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:00.891017');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('11', 'דואל', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.072085');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('12', 'שם כלב', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.237027');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('13', 'סוג כלב', 'רשימה', '4', '1', '2026-11-15 19:49:01.405174');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('14', 'תת סוג הכלב', 'רשימה', '4', '1', '2026-11-15 19:49:01.579065');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('15', 'גיל הכלב', 'תאריך', '9', '1', '2026-11-15 19:49:01.747932');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('16', 'משקל הכלב', 'תיבת טקסט', '3', '1', '2026-11-15 19:49:01.915973');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('17', 'כלב ראשון', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.088195');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('18', 'האם רגישויות וצרכים מיוחדים', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.255697');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('19', 'רגישויות וצרכים מיוחדים', 'תיבות בחירה מרובה', '6', '0', '2026-11-15 19:49:02.425578');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('20', 'קבלת הודעות', 'כפתור בחירה יחידה', '5', '1', '2026-11-15 19:49:02.594991');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('21', 'עדכון פרופיל', 'מסך', '2', '0', '2026-11-15 19:49:02.764966');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('22', 'עדכון שם תרופה', 'תיבת טקסט', '3', '0', '2026-11-15 19:49:02.936856');
-INSERT INTO public.permissions (per_id, per_name, per_obj, per_objtype, per_mandatory, per_updatedt) VALUES ('23', 'עדכון מינון תרופה', 'רשימה', '4', '0', '2026-11-15 19:49:03.106629');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('1', 'מסך ראשי', '2', NULL, '2026-11-15 19:48:58.905938');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('2', 'תפריט ראשי', '1', NULL, '2026-11-15 19:48:59.0759');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('3', 'הכנס כאורח', '2', NULL, '2026-11-15 19:48:59.248');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('4', 'הרשם', '2', NULL, '2026-11-15 19:48:59.411183');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('5', 'הכנס לחשבון', '2', NULL, '2026-11-15 19:48:59.585007');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('6', 'אודות', '2', NULL, '2026-11-15 19:49:00.143027');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('7', 'תמיכה', '2', NULL, '2026-11-15 19:49:00.314086');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('8', 'שם משתמש', '3', '1', '2026-11-15 19:49:00.545034');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('10', 'מספר טלפון', '3', '1', '2026-11-15 19:49:00.891017');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('11', 'דואל', '3', '1', '2026-11-15 19:49:01.072085');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('12', 'שם כלב', '3', '1', '2026-11-15 19:49:01.237027');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('13', 'סוג כלב', '4', '1', '2026-11-15 19:49:01.405174');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('14', 'תת סוג הכלב', '4', '1', '2026-11-15 19:49:01.579065');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('15', 'גיל הכלב', '9', '1', '2026-11-15 19:49:01.747932');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('16', 'משקל הכלב', '3', '1', '2026-11-15 19:49:01.915973');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('17', 'כלב ראשון', '5', '1', '2026-11-15 19:49:02.088195');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('18', 'האם רגישויות וצרכים מיוחדים', '5', '1', '2026-11-15 19:49:02.255697');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('19', 'רגישויות וצרכים מיוחדים', '6', '0', '2026-11-15 19:49:02.425578');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('20', 'קבלת הודעות', '5', '1', '2026-11-15 19:49:02.594991');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('21', 'עדכון פרופיל', '2', '0', '2026-11-15 19:49:02.764966');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('22', 'עדכון שם תרופה', '3', '0', '2026-11-15 19:49:02.936856');
+INSERT INTO public.permissions (per_id, per_name, per_objtype, per_mandatory, per_updatedt) VALUES ('23', 'עדכון מינון תרופה', '4', '0', '2026-11-15 19:49:03.106629');
 
 
 --
@@ -1088,21 +884,16 @@ INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_
 --
 -- Data for Name: specialconditions; Type: TABLE DATA; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
 -- 5 row(s) for public.specialconditions
-INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('1', 'אלרגיה לעוף', 'תזונתי', '2026-11-15 19:48:57.161997');
-INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('2', 'רגישות לדגנים Grain Intolerance', 'תזונתי', '2026-11-15 19:48:57.330902');
-INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('3', 'שבר באגן או שיקום אורטופדי', 'רפואי', '2026-11-15 19:48:57.503911');
-INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('4', 'דלקת פרקים Arthritis Hip Dysplasia', 'רפואי', '2026-11-15 19:48:57.672992');
-INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt) VALUES ('5', 'סוכרת כלבים Canine Diabetes', 'רפואי', '2026-11-15 19:48:57.840904');
-
-
---
--- Data for Name: userperson; Type: TABLE DATA; Schema: public; Owner: -
---
-
--- 1 row(s) for public.userperson
-INSERT INTO public.userperson (usper_id, usper_user, usper_person, usper_updatedt) VALUES ('1', '1', '3', '2026-11-01 00:00:00');
+-- INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt, spcon_dietaryrestriction, spcon_activityrestriction) VALUES ('1', 'אלרגיה לעוף', 'תזונתי', '2026-11-15 19:48:57.161997', 'דורש מזון היפואלרגני נטול עוף', NULL);
+-- INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt, spcon_dietaryrestriction, spcon_activityrestriction) VALUES ('2', 'רגישות לדגנים Grain Intolerance', 'תזונתי', '2026-11-15 19:48:57.330902', 'דורש פורמולת Grain-Free', NULL);
+-- INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt, spcon_dietaryrestriction, spcon_activityrestriction) VALUES ('3', 'שבר באגן או שיקום אורטופדי', 'רפואי', '2026-11-15 19:48:57.503911', 'הוספת תוספי תזונה למפרקים כמו Glucosamine', 'דורש הגבלה בפעילות גופנית והימנעות מקפיצות');
+-- INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt, spcon_dietaryrestriction, spcon_activityrestriction) VALUES ('4', 'דלקת פרקים Arthritis Hip Dysplasia', 'רפואי', '2026-11-15 19:48:57.672992', 'מזון עשיר באומגה 3', 'דורש פעילות מותאמת הליכות קצרות');
+-- INSERT INTO public.specialconditions (spcon_id, spcon_name, spcon_category, spcon_updatedt, spcon_dietaryrestriction, spcon_activityrestriction) VALUES ('5', 'סוכרת כלבים Canine Diabetes', 'רפואי', '2026-11-15 19:48:57.840904', 'מחייב הקפדה על שעות האכלה קבועות ואיזון פחמימות', NULL);
 
 
 --
@@ -1110,27 +901,18 @@ INSERT INTO public.userperson (usper_id, usper_user, usper_person, usper_updated
 --
 
 -- 1 row(s) for public.users
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_msg, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכלישראלי', '0502225555', 'Michal@gmail.com', '1', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
-
-
---
--- Data for Name: weight; Type: TABLE DATA; Schema: public; Owner: -
---
-
--- 3 row(s) for public.weight
-INSERT INTO public.weight (wgt_id, wgt_status, wgt_updatedt, wgt_updateuser) VALUES ('1', 'תת משקל', '2026-11-15 19:48:56.12963', 'system');
-INSERT INTO public.weight (wgt_id, wgt_status, wgt_updatedt, wgt_updateuser) VALUES ('2', 'משקל תקין', '2026-11-15 19:48:56.301635', 'system');
-INSERT INTO public.weight (wgt_id, wgt_status, wgt_updatedt, wgt_updateuser) VALUES ('3', 'משקל עודף', '2026-11-15 19:48:56.485953', 'system');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכלישראלי', '0502225555', 'Michal@gmail.com', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
 
 
 --
 -- Data for Name: activitytype; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- 5 row(s) for public.activitytype
+-- 6 row(s) for public.activitytype
 INSERT INTO public.activitytype (acttype_name) VALUES ('האכלה');
 INSERT INTO public.activitytype (acttype_name) VALUES ('הליכה');
-INSERT INTO public.activitytype (acttype_name) VALUES ('שקילה');
+INSERT INTO public.activitytype (acttype_name) VALUES ('משחק');
+INSERT INTO public.activitytype (acttype_name) VALUES ('אימון');
 INSERT INTO public.activitytype (acttype_name) VALUES ('טיפול');
 INSERT INTO public.activitytype (acttype_name) VALUES ('חיסון');
 
@@ -1165,7 +947,7 @@ SELECT 1, d + make_interval(hours => h), NULL
 -- Data for Name: dogactivitylog; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- Activity journal 2026-11-20 .. 2026-12-03: two feedings and a walk a day, a weighing on Sundays,
+-- Activity journal 2026-11-20 .. 2026-12-03: two feedings and a walk a day,
 -- one treatment note and one vaccination. Some walks are marked as not done.
 INSERT INTO public.dogactivitylog (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
 SELECT 1, t.acttype_id, d + make_interval(hours => 8), NULL, 1
@@ -1182,11 +964,6 @@ SELECT 1, t.acttype_id, d + make_interval(hours => 17),
   FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
   JOIN public.activitytype t ON t.acttype_name = 'הליכה'
 UNION ALL
-SELECT 1, t.acttype_id, d + make_interval(hours => 9), NULL, 1
-  FROM generate_series('2026-11-20'::timestamp, '2026-12-03'::timestamp, interval '1 day') AS d
-  JOIN public.activitytype t ON t.acttype_name = 'שקילה'
- WHERE extract(dow FROM d) = 0
-UNION ALL
 SELECT 1, t.acttype_id, '2026-11-25 10:30', 'בדיקה אצל הווטרינר, המפרקים במעקב', 1
   FROM public.activitytype t WHERE t.acttype_name = 'טיפול'
 UNION ALL
@@ -1198,22 +975,8 @@ SELECT 1, t.acttype_id, '2026-11-28 11:00', 'חיסון שנתי', 1
 -- Data for Name: userconsent; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- 1 row(s) for public.userconsent (Michal has user_msg = 1, so she opted in to notifications)
-INSERT INTO public.userconsent (cns_userid, cns_type, cns_granted, cns_version, cns_dt) VALUES ('1', 'notifications', '1', 'v1', '2026-11-15 20:02:44.966449');
-
-
---
--- Name: age_age_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.age_age_id_seq', 3, true);
-
-
---
--- Name: conditionrecommendations_corec_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.conditionrecommendations_corec_id_seq', 5, true);
+-- 1 row(s) for public.userconsent (Michal opted in to marketing)
+INSERT INTO public.userconsent (cns_userid, cns_type, cns_granted, cns_version, cns_dt) VALUES ('1', 'marketing', '1', 'v1', '2026-11-15 20:02:44.966449');
 
 
 --
@@ -1221,13 +984,6 @@ SELECT pg_catalog.setval('public.conditionrecommendations_corec_id_seq', 5, true
 --
 
 SELECT pg_catalog.setval('public.dogmedications_dogmed_id_seq', 1, true);
-
-
---
--- Name: dogrecommendation_dogrec_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.dogrecommendation_dogrec_id_seq', 3, true);
 
 
 --
@@ -1247,15 +1003,11 @@ SELECT pg_catalog.setval('public.dogsparams_doprm_id_seq', 22, true);
 --
 -- Name: dogspecialneeds_dogspneed_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-SELECT pg_catalog.setval('public.dogspecialneeds_dogspneed_id_seq', 2, true);
-
-
---
--- Name: foodrecommendation_forec_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.foodrecommendation_forec_id_seq', 3, true);
+-- SELECT pg_catalog.setval('public.dogspecialneeds_dogspneed_id_seq', 2, true);
 
 
 --
@@ -1296,15 +1048,11 @@ SELECT pg_catalog.setval('public.profilepermissions_prp_id_seq', 46, true);
 --
 -- Name: specialconditions_spcon_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-SELECT pg_catalog.setval('public.specialconditions_spcon_id_seq', 5, true);
-
-
---
--- Name: userperson_usper_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.userperson_usper_id_seq', 1, true);
+-- SELECT pg_catalog.setval('public.specialconditions_spcon_id_seq', 5, true);
 
 
 --
@@ -1312,21 +1060,6 @@ SELECT pg_catalog.setval('public.userperson_usper_id_seq', 1, true);
 --
 
 SELECT pg_catalog.setval('public.users_user_id_seq', 1, true);
-
-
---
--- Name: weight_wgt_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.weight_wgt_id_seq', 3, true);
-
-
---
--- Name: age age_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.age
-    ADD CONSTRAINT age_pkey PRIMARY KEY (age_id);
 
 
 --
@@ -1338,27 +1071,11 @@ ALTER TABLE ONLY public.app_sessions
 
 
 --
--- Name: conditionrecommendations conditionrecommendations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.conditionrecommendations
-    ADD CONSTRAINT conditionrecommendations_pkey PRIMARY KEY (corec_id);
-
-
---
 -- Name: dogmedications dogmedications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.dogmedications
     ADD CONSTRAINT dogmedications_pkey PRIMARY KEY (dogmed_id);
-
-
---
--- Name: dogrecommendation dogrecommendation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dogrecommendation
-    ADD CONSTRAINT dogrecommendation_pkey PRIMARY KEY (dogrec_id);
 
 
 --
@@ -1380,25 +1097,23 @@ ALTER TABLE ONLY public.dogsparams
 --
 -- Name: dogspecialneeds dogspecialneeds_dogspneed_dogid_dogspneed_conditionid_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds
-    ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_dogspneed_conditionid_key UNIQUE (dogspneed_dogid, dogspneed_conditionid);
+-- ALTER TABLE ONLY public.dogspecialneeds
+--     ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_dogspneed_conditionid_key UNIQUE (dogspneed_dogid, dogspneed_conditionid);
 
 
 --
 -- Name: dogspecialneeds dogspecialneeds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds
-    ADD CONSTRAINT dogspecialneeds_pkey PRIMARY KEY (dogspneed_id);
-
-
---
--- Name: foodrecommendation foodrecommendation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.foodrecommendation
-    ADD CONSTRAINT foodrecommendation_pkey PRIMARY KEY (forec_id);
+-- ALTER TABLE ONLY public.dogspecialneeds
+--     ADD CONSTRAINT dogspecialneeds_pkey PRIMARY KEY (dogspneed_id);
 
 
 --
@@ -1452,25 +1167,12 @@ ALTER TABLE ONLY public.profilepermissions
 --
 -- Name: specialconditions specialconditions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.specialconditions
-    ADD CONSTRAINT specialconditions_pkey PRIMARY KEY (spcon_id);
-
-
---
--- Name: userperson userperson_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_pkey PRIMARY KEY (usper_id);
-
-
---
--- Name: userperson userperson_usper_user_usper_person_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_usper_user_usper_person_key UNIQUE (usper_user, usper_person);
+-- ALTER TABLE ONLY public.specialconditions
+--     ADD CONSTRAINT specialconditions_pkey PRIMARY KEY (spcon_id);
 
 
 --
@@ -1498,14 +1200,6 @@ ALTER TABLE ONLY public.users
 
 
 --
--- Name: weight weight_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.weight
-    ADD CONSTRAINT weight_pkey PRIMARY KEY (wgt_id);
-
-
---
 -- Name: app_sessions app_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1514,51 +1208,11 @@ ALTER TABLE ONLY public.app_sessions
 
 
 --
--- Name: conditionrecommendations conditionrecommendations_corec_conditionid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.conditionrecommendations
-    ADD CONSTRAINT conditionrecommendations_corec_conditionid_fkey FOREIGN KEY (corec_conditionid) REFERENCES public.specialconditions(spcon_id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: dogmedications dogmedications_dogmed_conditionid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dogmedications
-    ADD CONSTRAINT dogmedications_dogmed_conditionid_fkey FOREIGN KEY (dogmed_conditionid) REFERENCES public.specialconditions(spcon_id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
 -- Name: dogmedications dogmedications_dogmed_dogid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.dogmedications
     ADD CONSTRAINT dogmedications_dogmed_dogid_fkey FOREIGN KEY (dogmed_dogid) REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
-
---
--- Name: dogrecommendation dogrecommendation_dogrec_dogid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dogrecommendation
-    ADD CONSTRAINT dogrecommendation_dogrec_dogid_fkey FOREIGN KEY (dogrec_dogid) REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
-
---
--- Name: dogrecommendation dogrecommendation_dogrec_foodid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dogrecommendation
-    ADD CONSTRAINT dogrecommendation_dogrec_foodid_fkey FOREIGN KEY (dogrec_foodid) REFERENCES public.foodrecommendation(forec_id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: dogrecommendation dogrecommendation_dogrec_specialconditionid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.dogrecommendation
-    ADD CONSTRAINT dogrecommendation_dogrec_specialconditionid_fkey FOREIGN KEY (dogrec_specialconditionid) REFERENCES public.specialconditions(spcon_id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 
 --
@@ -1580,25 +1234,23 @@ ALTER TABLE ONLY public.dogs
 --
 -- Name: dogspecialneeds dogspecialneeds_dogspneed_conditionid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds
-    ADD CONSTRAINT dogspecialneeds_dogspneed_conditionid_fkey FOREIGN KEY (dogspneed_conditionid) REFERENCES public.specialconditions(spcon_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+-- ALTER TABLE ONLY public.dogspecialneeds
+--     ADD CONSTRAINT dogspecialneeds_dogspneed_conditionid_fkey FOREIGN KEY (dogspneed_conditionid) REFERENCES public.specialconditions(spcon_id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 
 --
 -- Name: dogspecialneeds dogspecialneeds_dogspneed_dogid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
+-- NOT IMPLEMENTED: special conditions are future work (not part of the class presentation).
+-- Remove the leading '-- ' from the lines below (and from the matching lines of this table
+-- in the other sections) to create it.
 
-ALTER TABLE ONLY public.dogspecialneeds
-    ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_fkey FOREIGN KEY (dogspneed_dogid) REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE;
-
-
---
--- Name: foodrecommendation foodrecommendation_forec_weightstid_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.foodrecommendation
-    ADD CONSTRAINT foodrecommendation_forec_weightstid_fkey FOREIGN KEY (forec_weightstid) REFERENCES public.weight(wgt_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+-- ALTER TABLE ONLY public.dogspecialneeds
+--     ADD CONSTRAINT dogspecialneeds_dogspneed_dogid_fkey FOREIGN KEY (dogspneed_dogid) REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
@@ -1623,22 +1275,6 @@ ALTER TABLE ONLY public.profilepermissions
 
 ALTER TABLE ONLY public.profilepermissions
     ADD CONSTRAINT profilepermissions_prp_profile_fkey FOREIGN KEY (prp_profile) REFERENCES public.profile(prf_id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: userperson userperson_usper_person_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_usper_person_fkey FOREIGN KEY (usper_person) REFERENCES public.person(prs_id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: userperson userperson_usper_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.userperson
-    ADD CONSTRAINT userperson_usper_user_fkey FOREIGN KEY (usper_user) REFERENCES public.users(user_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
@@ -1731,50 +1367,160 @@ $$;
 
 
 --
--- Activity level and plan matching (spec 5.1.2)
+-- Daily activity checklist (spec 5.1.2, 5.2.6)
 -- dogs.dog_activitylevel: 1 = low, 2 = medium, 3 = high.
--- The age band is not stored. It is worked out from dog_birthdate (view dogplan below).
--- The texts are general placeholders and may be replaced later.
+-- dailyactivity: the recommended daily activities for each activity level. dact_type is the
+-- kind of activity (see activitytype).
+-- The done marks are kept in dogactivitylog: a row with actlog_dailyid = the checklist item
+-- means "this dog did this item" at actlog_date (so it also shows in the activity journal).
+-- The list is clean every new day without any job: an item counts as done only if it has a
+-- completed log row dated today. All texts and demo rows are mock data.
 --
 
-CREATE TABLE public.planrecommendation (
-    plan_ageid integer NOT NULL REFERENCES public.age(age_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    plan_activitylevel smallint NOT NULL,
-    plan_text text NOT NULL,
-    plan_updatedt timestamp without time zone DEFAULT now() NOT NULL,
-    PRIMARY KEY (plan_ageid, plan_activitylevel),
-    CONSTRAINT planrecommendation_plan_activitylevel_check CHECK (plan_activitylevel BETWEEN 1 AND 3)
+CREATE TABLE public.dailyactivity (
+    dact_id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    dact_activitylevel smallint NOT NULL,
+    dact_name text NOT NULL,
+    dact_type integer NOT NULL REFERENCES public.activitytype(acttype_id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    dact_updatedt timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT dailyactivity_dact_activitylevel_check CHECK (dact_activitylevel BETWEEN 1 AND 3)
 );
 
-INSERT INTO public.planrecommendation (plan_ageid, plan_activitylevel, plan_text) VALUES
-    (1, 1, 'גור פעיל מעט: 3-4 ארוחות קטנות ביום של מזון גורים, טיולים קצרים ומשחק עדין. אל תעמיסו על המפרקים בגיל הצמיחה.'),
-    (1, 2, 'גור בפעילות בינונית: 3 ארוחות ביום של מזון גורים, טיולים יומיים קצרים ומשחק. עקבו אחר המשקל מדי שבוע.'),
-    (1, 3, 'גור פעיל מאוד: 3-4 ארוחות ביום של מזון גורים עתיר אנרגיה ומים זמינים תמיד. הקפידו על מנוחה בין פעילויות ועל אימון עדין, בלי ריצה ממושכת.'),
-    (2, 1, 'בוגר פעיל מעט: 2 ארוחות ביום במנה מדודה, מזון בקלוריות מתונות. הוסיפו טיול יומי כדי למנוע עלייה במשקל.'),
-    (2, 2, 'בוגר בפעילות בינונית: 2 ארוחות ביום של מזון בוגרים מאוזן וטיול יומי של 30-60 דקות.'),
-    (2, 3, 'בוגר פעיל מאוד: 2 ארוחות ביום של מזון עתיר חלבון ואנרגיה, מים בשפע וטיולים ארוכים או ריצה. התאימו את המנה לעומס.'),
-    (3, 1, 'מבוגר פעיל מעט: 2 ארוחות קטנות ביום של מזון למבוגרים בקלוריות מופחתות, וטיולים קצרים ורגועים. עקבו אחר המשקל.'),
-    (3, 2, 'מבוגר בפעילות בינונית: 2 ארוחות ביום של מזון למבוגרים עם תמיכה במפרקים, וטיולים קצרים עד בינוניים. מומלצת בדיקה אצל וטרינר פעמיים בשנה.'),
-    (3, 3, 'מבוגר פעיל: 2 ארוחות ביום של מזון איכותי עם תמיכה במפרקים, פעילות מתונה עם הפסקות מנוחה והימנעות מקפיצות. מומלץ להתייעץ עם וטרינר על העומס.');
+CREATE INDEX dailyactivity_level_idx ON public.dailyactivity (dact_activitylevel);
+CREATE INDEX dailyactivity_type_idx ON public.dailyactivity (dact_type);
 
--- One row per dog: its age in months, its age band, its activity level and the matching plan text.
--- age_id and plan_text are NULL if the dog is under 1 month old or has no activity level yet.
-CREATE VIEW public.dogplan AS
+INSERT INTO public.dailyactivity (dact_activitylevel, dact_name, dact_type)
+SELECT v.lvl, v.name, t.acttype_id
+  FROM (VALUES
+    (1, 'טיול קצר של 15 דקות בבוקר', 'הליכה'),
+    (1, 'טיול קצר של 15 דקות בערב', 'הליכה'),
+    (1, 'משחק עדין בבית, 10 דקות', 'משחק'),
+    (1, 'ליטוף והברשה, 5 דקות', 'טיפול'),
+    (2, 'טיול של 30 דקות בבוקר', 'הליכה'),
+    (2, 'טיול של 30 דקות בערב', 'הליכה'),
+    (2, 'משחק הבאת כדור, 15 דקות', 'משחק'),
+    (2, 'אימון קצר, 5 דקות', 'אימון'),
+    (3, 'ריצה או טיול ארוך של 45 דקות בבוקר', 'הליכה'),
+    (3, 'טיול של 30 דקות בערב', 'הליכה'),
+    (3, 'משחק הבאת כדור או פריסבי, 20 דקות', 'משחק'),
+    (3, 'משחק חיפוש או אתגר חשיבה, 10 דקות', 'משחק')
+  ) AS v(lvl, name, type)
+  JOIN public.activitytype t ON t.acttype_name = v.type;
+
+-- dogactivitylog is created earlier, so its link to dailyactivity is added here.
+ALTER TABLE public.dogactivitylog
+    ADD CONSTRAINT dogactivitylog_actlog_dailyid_fkey FOREIGN KEY (actlog_dailyid)
+    REFERENCES public.dailyactivity(dact_id) ON UPDATE CASCADE ON DELETE SET NULL;
+CREATE INDEX dogactivitylog_daily_idx ON public.dogactivitylog (actlog_dailyid);
+
+-- Demo: Lucky (activity level 2) did two items today and three yesterday.
+INSERT INTO public.dogactivitylog (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed, actlog_dailyid)
+SELECT 1, dact_type, current_date + time '07:30', dact_name, 1, dact_id FROM public.dailyactivity
+ WHERE dact_activitylevel = 2 AND dact_name IN ('טיול של 30 דקות בבוקר', 'אימון קצר, 5 דקות')
+UNION ALL
+SELECT 1, dact_type, (current_date - 1) + time '07:30', dact_name, 1, dact_id FROM public.dailyactivity
+ WHERE dact_activitylevel = 2 AND dact_name <> 'אימון קצר, 5 דקות';
+
+
+--
+-- Training exercises (one time, the same for every dog)
+-- training: the exercises. trn_level: 1 = must know, 2 = good to know, 3 = bonus tricks.
+-- dogtraining: a row means "this dog already completed this exercise". Exercises with no row
+-- for the dog are the ones still to recommend (lowest level first).
+-- The texts and demo rows are mock data.
+--
+
+CREATE TABLE public.training (
+    trn_id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    trn_level smallint NOT NULL,
+    trn_name character varying(60) NOT NULL UNIQUE,
+    trn_description text,
+    trn_updatedt timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT training_trn_level_check CHECK (trn_level BETWEEN 1 AND 3)
+);
+
+INSERT INTO public.training (trn_level, trn_name, trn_description) VALUES
+    (1, 'צרכים בחוץ', 'לא עושים צרכים בבית. הכלב מחכה לטיול או לגינה.'),
+    (1, 'ישיבה', 'הכלב יושב בפקודה "שב".'),
+    (1, 'הגעה לקריאה', 'הכלב מגיע אליכם כשקוראים לו.'),
+    (1, 'הליכה ברצועה', 'הכלב הולך לצידכם ולא מושך ברצועה.'),
+    (2, 'שכיבה', 'הכלב שוכב בפקודה "שכב".'),
+    (2, 'להישאר במקום', 'הכלב נשאר במקומו עד שמרשים לו לזוז.'),
+    (2, 'להשאיר', 'הכלב לא נוגע באוכל או בחפץ כשאומרים "עזוב".'),
+    (2, 'לשחרר חפץ', 'הכלב משחרר חפץ מהפה בפקודה "תן".'),
+    (3, 'לתת כפה', 'הכלב נותן כפה בפקודה.'),
+    (3, 'להסתובב', 'הכלב מסתובב סביב עצמו בפקודה.'),
+    (3, 'להתגלגל', 'הכלב מתגלגל על הגב בפקודה.'),
+    (3, 'לשחק מת', 'הכלב שוכב על הצד ולא זז בפקודה.');
+
+CREATE TABLE public.dogtraining (
+    dtrn_dogid integer NOT NULL REFERENCES public.dogs(dog_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    dtrn_trainingid integer NOT NULL REFERENCES public.training(trn_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    dtrn_completedt date DEFAULT current_date NOT NULL,
+    PRIMARY KEY (dtrn_dogid, dtrn_trainingid)
+);
+
+CREATE INDEX dogtraining_training_idx ON public.dogtraining (dtrn_trainingid);
+
+-- Demo: Lucky already knows four exercises.
+INSERT INTO public.dogtraining (dtrn_dogid, dtrn_trainingid, dtrn_completedt)
+SELECT 1, trn_id, date '2026-11-10' FROM public.training
+ WHERE trn_name IN ('צרכים בחוץ', 'ישיבה', 'הגעה לקריאה', 'שכיבה');
+
+-- Food recommendation (spec 5.3.4): one text for each combination of age level and weight level.
+-- Age level: 1 puppy, 2 adult, 3 senior. Weight level: 1 underweight, 2 normal, 3 overweight.
+-- The texts are general placeholders and may be replaced later.
+CREATE TABLE public.foodrecommendation (
+    forec_agelevel smallint NOT NULL,
+    forec_weightlevel smallint NOT NULL,
+    forec_recommend text NOT NULL,
+    forec_updatedt timestamp without time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY (forec_agelevel, forec_weightlevel),
+    CONSTRAINT foodrecommendation_forec_agelevel_check CHECK (forec_agelevel BETWEEN 1 AND 3),
+    CONSTRAINT foodrecommendation_forec_weightlevel_check CHECK (forec_weightlevel BETWEEN 1 AND 3)
+);
+
+INSERT INTO public.foodrecommendation (forec_agelevel, forec_weightlevel, forec_recommend) VALUES
+    (1, 1, 'גור במשקל נמוך: מזון גורים עתיר אנרגיה וחלבון, 3-4 ארוחות ביום. אם המשקל לא עולה, התייעצו עם וטרינר.'),
+    (1, 2, 'גור במשקל תקין: המשיכו בהאכלה כפי שעשיתם עד היום, במזון גורים ובמנות מדודות.'),
+    (1, 3, 'גור במשקל עודף: מזון גורים במנות מדודות, בלי נשנושים ותוספות, ופעילות מתונה. התייעצו עם וטרינר.'),
+    (2, 1, 'בוגר במשקל נמוך: יש להתחיל האכלה במזון עתיר שומן וקלוריות, ולהגדיל מעט את המנות.'),
+    (2, 2, 'בוגר במשקל תקין: המשיכו בהאכלה כפי שעשיתם עד היום.'),
+    (2, 3, 'בוגר במשקל עודף: יש להתחיל האכלה במזון מופחת שומן, להקטין מנות ולהוסיף פעילות.'),
+    (3, 1, 'מבוגר במשקל נמוך: מזון עשיר בקלוריות וקל לעיכול, ומומלצת בדיקה אצל וטרינר.'),
+    (3, 2, 'מבוגר במשקל תקין: המשיכו בהאכלה כפי שעשיתם עד היום, במזון למבוגרים.'),
+    (3, 3, 'מבוגר במשקל עודף: יש להתחיל האכלה במזון מופחת שומן ובקלוריות מופחתות, עם תמיכה במפרקים. מומלץ להתייעץ עם וטרינר.');
+
+-- One row per dog: its age in months, age level and weight level.
+-- The levels come from the dog's breed row in dogsparams (dog_type).
+-- age_level is NULL if the dog is under 1 month old. weight_level is NULL if age_level is.
+CREATE VIEW public.dogstatus AS
 SELECT d.dog_id,
-       d.dog_activitylevel,
        m.age_months,
-       a.age_id,
-       a.age_name,
-       p.plan_text
+       l.age_level,
+       CASE l.age_level WHEN 1 THEN 'גור' WHEN 2 THEN 'בוגר' WHEN 3 THEN 'מבוגר' END AS age_name,
+       CASE
+           WHEN l.age_level IS NULL THEN NULL
+           WHEN d.dog_weight < CASE l.age_level WHEN 1 THEN p.doprm_puppy_weightfrom
+                                                WHEN 2 THEN p.doprm_adult_weightfrom
+                                                ELSE p.doprm_senior_weightfrom END THEN 1
+           WHEN d.dog_weight > CASE l.age_level WHEN 1 THEN p.doprm_puppy_weightto
+                                                WHEN 2 THEN p.doprm_adult_weightto
+                                                ELSE p.doprm_senior_weightto END THEN 3
+           ELSE 2
+       END AS weight_level
   FROM public.dogs d
+  JOIN public.dogsparams p ON p.doprm_id = d.dog_type
  CROSS JOIN LATERAL (
        SELECT (date_part('year', age(current_date, d.dog_birthdate)) * 12
              + date_part('month', age(current_date, d.dog_birthdate)))::integer AS age_months
  ) m
-  LEFT JOIN public.age a
-    ON m.age_months BETWEEN a.age_fromage AND a.age_toage
-  LEFT JOIN public.planrecommendation p
-    ON p.plan_ageid = a.age_id AND p.plan_activitylevel = d.dog_activitylevel;
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN m.age_months < 1 THEN NULL
+                   WHEN m.age_months <= p.doprm_puppytomonths THEN 1
+                   WHEN m.age_months <= p.doprm_adulttomonths THEN 2
+                   ELSE 3 END AS age_level
+ ) l;
 
 
 --
