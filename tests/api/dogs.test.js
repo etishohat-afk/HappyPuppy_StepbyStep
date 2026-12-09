@@ -46,26 +46,20 @@ test('5.1.1 dogs: params returns the seeded breeds', async () => {
     assert.ok('id' in res.json.breeds[0] && 'type' in res.json.breeds[0]);
 });
 
+// GET /api/dogs returns only the signed-in user's own dogs (id and name). We use two brand-new
+// users instead of the shared `client`, because other tests in this file also save dogs for the
+// shared user, and this test must not depend on the order the tests run in.
+//   1. Owner saves one dog and must get back exactly that dog, nothing else.
+//   2. A second user, who has no dogs, must get an empty list: they must never see the
+//      owner's dogs (privacy, spec 7.3).
+//   3. Without a login the route answers 401.
 test('5.1.1 dogs: existing-dog list is scoped to the signed-in user', async () => {
-    const saved = await client.post('/api/dogs', validDog());
+    const owner = createClient(server.base);
+    assert.equal((await owner.post('/api/signup', newUser())).status, 201);
+    const saved = await owner.post('/api/dogs', validDog());
     assert.equal(saved.status, 201);
 
-    const res = await client.get('/api/dogs');
-    assert.equal(res.status, 200);
-    assert.ok(res.json.dogs.some((dog) => dog.id === saved.json.dogId && dog.name === 'Rex'));
-
-    const other = createClient(server.base);
-    assert.equal((await other.post('/api/signup', newUser())).status, 201);
-    const otherDogs = await other.get('/api/dogs');
-    assert.equal(otherDogs.status, 200);
-    assert.deepEqual(otherDogs.json.dogs, []);
-});
-
-test('5.1.1 dogs: existing-dog list is scoped to the signed-in user', async () => {
-    const saved = await client.post('/api/dogs', validDog());
-    assert.equal(saved.status, 201);
-
-    const res = await client.get('/api/dogs');
+    const res = await owner.get('/api/dogs');
     assert.equal(res.status, 200);
     assert.deepEqual(res.json.dogs, [{ id: saved.json.dogId, name: 'Rex' }]);
 
@@ -74,6 +68,8 @@ test('5.1.1 dogs: existing-dog list is scoped to the signed-in user', async () =
     const otherDogs = await other.get('/api/dogs');
     assert.equal(otherDogs.status, 200);
     assert.deepEqual(otherDogs.json.dogs, []);
+
+    assert.equal((await createClient(server.base).get('/api/dogs')).status, 401);
 });
 
 // Happy path: save a dog, then read the row back from the database to confirm what was stored.
