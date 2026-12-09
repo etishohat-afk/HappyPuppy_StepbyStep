@@ -8,6 +8,7 @@
     <title>Happy Puppy | האפליקציה</title>
     <link rel="stylesheet" href="index.css">
     <script src="app.js" defer></script>
+    <script src="ai-chat.js" defer></script>
 </head>
 
 <body>
@@ -26,7 +27,8 @@
             <div class="welcome-copy">
                 <p class="eyebrow">ברוכים הבאים ל-Happy Puppy</p>
                 <h1 id="welcome-title">שלום,<br><span id="user-name">חבר/ה</span></h1>
-                <p class="intro" id="welcome-intro">החשבון שלכם מוכן. בהמשך תוכלו להשלים פרטים נוספים עליכם ועל הכלב שלכם.</p>
+                <p class="intro" id="welcome-intro">כיף שחזרתם ל-Happy Puppy.</p>
+                <p class="app-message" id="app-message" role="status" aria-live="polite"></p>
             </div>
             <div class="dog-art" aria-hidden="true">
                 <img class="dog-face" src="Puf1.png" alt="">
@@ -130,22 +132,59 @@
             </form>
         </section>
 
-        <section class="choice-section" id="app-home" aria-labelledby="profile-title">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">השלב הבא</p>
-                    <h2 id="profile-title">הפרופיל שלכם עדיין לא הושלם</h2>
-                </div>
-            </div>
-            <p class="intro">אפשר להמשיך להשתמש בחשבון, ולהוסיף את הפרטים הנדרשים בהמשך.</p>
-            <p class="privacy-note app-message" id="app-message" role="status" aria-live="polite"></p>
-        </section>
-
         <footer class="site-footer">
             <span>נוצר באהבה לכלבים <span aria-hidden="true">♥</span></span>
             <span>Happy Puppy</span>
         </footer>
     </main>
+
+    <button class="ai-launcher" data-ai-launcher type="button" aria-haspopup="dialog" aria-controls="ai-dialog"
+        aria-label="אני צריך עצה">
+        <span class="ai-launcher-mark" aria-hidden="true"><img src="AI_dog.jpg?v=2" alt=""></span>
+        <span class="ai-launcher-label">אני צריך עצה</span>
+    </button>
+
+    <dialog class="ai-dialog" id="ai-dialog" aria-labelledby="ai-dialog-title">
+        <section class="ai-consent" id="ai-consent">
+            <button class="ai-close" data-ai-close type="button" aria-label="סגירה">×</button>
+            <p class="eyebrow">Happy Puppy AI</p>
+            <h2 id="ai-dialog-title">לפני שמתחילים לשוחח</h2>
+            <p class="ai-disclaimer">
+                התשובות נוצרות על ידי בינה מלאכותית, ועשויות להיות חלקיות או שגויות. הן אינן אבחון ואינן תחליף לייעוץ
+                וטרינרי. חשוב לוודא כל המלצה עם וטרינר/ית ולהתאים אותה להיכרות שלכם עם הכלב, למצבו הבריאותי ולהיסטוריה שלו.
+                במקרה של תסמין חמור או חשש לחירום, פנו מיד לווטרינר/ית.
+            </p>
+            <p class="ai-privacy-note">
+                השאלות שתכתבו יישלחו ל-Anthropic כדי ליצור תשובה. אל תשתפו פרטים אישיים או מידע רגיש.
+            </p>
+            <label class="ai-consent-check">
+                <input id="ai-confirmation" type="checkbox">
+                <span>קראתי והבנתי, ואני מאשר/ת להתחיל ולשלוח את שאלותיי לשירות ה-AI.</span>
+            </label>
+            <div class="ai-dialog-actions">
+                <button class="secondary-button" data-ai-decline type="button">לא עכשיו</button>
+                <button class="primary-button" data-ai-accept type="button" disabled>אני מאשר/ת וממשיך/ה</button>
+            </div>
+        </section>
+
+        <section class="ai-chat" id="ai-chat" hidden>
+            <header class="ai-chat-header">
+                <div>
+                    <p class="eyebrow">Happy Puppy</p>
+                    <h2 id="ai-chat-title">העוזר החכם לכלבים</h2>
+                </div>
+                <button class="ai-close" data-ai-close type="button" aria-label="יציאה מהצ׳אט">×</button>
+            </header>
+            <div class="ai-messages" id="ai-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
+            <form class="ai-chat-form" id="ai-chat-form">
+                <label class="visually-hidden" for="ai-message-input">כתבו שאלה לעוזר</label>
+                <textarea id="ai-message-input" name="message" rows="2" maxlength="2000"
+                    placeholder="כתבו שאלה על הכלב שלכם..." required></textarea>
+                <button class="primary-button ai-send" type="submit">שליחה</button>
+            </form>
+        </section>
+    </dialog>
 </body>
 
 </html>

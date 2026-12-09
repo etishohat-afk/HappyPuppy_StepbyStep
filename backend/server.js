@@ -6,12 +6,13 @@ const {
     createUser, emailExists, phoneExists, authenticate, eraseAccount, getPasswordValidationError,
     createSession, getSessionUser, deleteSession, SESSION_LIFETIME_MS, pool,
 } = require('./passwordService');
+const { getAIReply } = require('./aiService');
 
 const ROOT = path.join(__dirname, '..');
 const app = express();
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '40kb' }));
 
 const SESSION_COOKIE = 'happy_puppy_session';
 const sessionCookieOptions = {
@@ -43,7 +44,7 @@ function clearSessionCookie(res) {
 
 // Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
 // which must never be public, so there is no blanket express.static(ROOT).
-for (const file of ['index.css', 'index.js', 'app.js', 'Puf1.png']) {
+for (const file of ['index.css', 'index.js', 'app.js', 'ai-chat.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
     app.get(`/${file}`, (req, res) => res.sendFile(path.join(ROOT, file)));
 }
 
@@ -82,8 +83,37 @@ const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128; // caps scrypt work per request
 // Version of the consent text shown at signup. Bump it when the wording changes and keep the old text.
 const CONSENT_VERSION = 'v1';
+const MAX_AI_MESSAGES = 21;
+const MAX_AI_MESSAGE_LENGTH = 2000;
+const AI_RATE_WINDOW_MS = 15 * 60 * 1000;
+const AI_MAX_REQUESTS_PER_WINDOW = 20;
+const AI_MAX_RATE_LIMIT_KEYS = 5000;
+const aiRateLimits = new Map();
 
 const isString = (v) => typeof v === 'string';
+
+function limitAIRequests(req, res, next) {
+    const now = Date.now();
+    const clientKey = req.ip;
+    let rateLimit = aiRateLimits.get(clientKey);
+    if (!rateLimit || rateLimit.expiresAt <= now) {
+        if (aiRateLimits.size >= AI_MAX_RATE_LIMIT_KEYS && !rateLimit) {
+            for (const [key, entry] of aiRateLimits) {
+                if (entry.expiresAt <= now) aiRateLimits.delete(key);
+            }
+            if (aiRateLimits.size >= AI_MAX_RATE_LIMIT_KEYS) {
+                return res.status(429).json({ error: 'הצ׳אט עמוס כרגע. נסו שוב מאוחר יותר.' });
+            }
+        }
+        rateLimit = { count: 0, expiresAt: now + AI_RATE_WINDOW_MS };
+        aiRateLimits.set(clientKey, rateLimit);
+    }
+    if (rateLimit.count >= AI_MAX_REQUESTS_PER_WINDOW) {
+        return res.status(429).json({ error: 'שלחתם הרבה שאלות בזמן קצר. נסו שוב בעוד כמה דקות.' });
+    }
+    rateLimit.count += 1;
+    next();
+}
 
 function validateEmailAndPassword(email, password) {
     if (!isString(email) || !email || email.length > MAX_EMAIL || !EMAIL_RE.test(email)) {
@@ -114,6 +144,68 @@ app.get('/api/me', async (req, res, next) => {
         res.json({ user: { name: user.user_name } });
     } catch (err) {
         next(err);
+    }
+});
+
+app.post('/api/ai/chat', limitAIRequests, async (req, res, next) => {
+    const token = getSessionToken(req);
+    let user;
+    try {
+        user = await getSessionUser(token);
+    } catch (error) {
+        return next(error);
+    }
+    if (!user) {
+        if (token) clearSessionCookie(res);
+        return res.status(401).json({ error: 'יש להתחבר כדי להשתמש בצ׳אט.' });
+    }
+
+    const { messages } = req.body || {};
+    if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_AI_MESSAGES) {
+        return res.status(400).json({ error: 'לא ניתן לשלוח את השיחה הזו. התחילו שיחה חדשה.' });
+    }
+
+    let totalLength = 0;
+    const cleanMessages = [];
+    for (let index = 0; index < messages.length; index += 1) {
+        const message = messages[index];
+        const expectedRole = index % 2 === 0 ? 'user' : 'assistant';
+        if (!message || message.role !== expectedRole || !isString(message.content)) {
+            return res.status(400).json({ error: 'מבנה השיחה אינו תקין.' });
+        }
+        const content = message.content.trim();
+        if (!content || content.length > MAX_AI_MESSAGE_LENGTH) {
+            return res.status(400).json({ error: 'כל הודעה צריכה להכיל עד 2,000 תווים.' });
+        }
+        totalLength += content.length;
+        cleanMessages.push({ role: expectedRole, content });
+    }
+    if (totalLength > 9000) {
+        return res.status(400).json({ error: 'השיחה ארוכה מדי. התחילו שיחה חדשה.' });
+    }
+    if (messages[messages.length - 1].role !== 'user') {
+        return res.status(400).json({ error: 'יש לשלוח שאלה חדשה כדי להמשיך.' });
+    }
+
+    try {
+        res.set('Cache-Control', 'no-store');
+        res.json({ answer: await getAIReply(cleanMessages) });
+    } catch (error) {
+        if (error.code === 'AI_NOT_CONFIGURED') {
+            return res.status(503).json({ error: 'הצ׳אט עדיין לא הוגדר. פנו למנהל/ת המערכת.' });
+        }
+        if (error.code === 'AI_TIMEOUT') {
+            return res.status(504).json({ error: 'התגובה מתעכבת. נסו שוב בעוד רגע.' });
+        }
+        if (error.code === 'AI_PROVIDER_RATE_LIMIT') {
+            return res.status(503).json({ error: 'שירות ה-AI עמוס כרגע. נסו שוב בעוד כמה דקות.' });
+        }
+        if (error.code === 'AI_AUTH_ERROR') {
+            console.error('AI chat provider authentication failed');
+            return res.status(503).json({ error: 'הגדרת שירות ה-AI אינה תקינה. פנו למנהל/ת המערכת.' });
+        }
+        console.error('AI chat provider error:', error.code || 'unknown');
+        return res.status(502).json({ error: 'לא ניתן לקבל תשובה כרגע. נסו שוב מאוחר יותר.' });
     }
 });
 
