@@ -1,0 +1,86 @@
+'use strict';
+
+// API TESTS: dog profile (spec 5.1.1 - "let the user define a new dog's profile through a
+// structured and simple process").
+// Covers the dog-related routes: GET /api/dogs/params (the breed list for the form) and
+// POST /api/dogs (save the dog). The server re-checks every field, because the browser form
+// can be bypassed.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startServer, createClient, newUser, pool } = require('./helpers');
+
+let server;
+let client;
+let typeId;
+// One signed-in user is shared by all tests in this file (signup logs them in). We also read
+// a real breed id from the seeded dogsparams table, to use as a valid typeId.
+test.before(async () => {
+    server = await startServer();
+    client = createClient(server.base);
+    await client.post('/api/signup', newUser());
+    typeId = (await client.get('/api/dogs/params')).json.breeds[0].id;
+});
+test.after(async () => { await server.close(); });
+
+// A complete, valid dog. Tests copy it and change one field to check one rule at a time.
+const validDog = () => ({
+    name: 'Rex', typeId, weight: '12.5', birthdate: '2024-01-15',
+    activityLevel: 2, isMale: true, isFirst: true, isSpayed: false, hasSpecialNeeds: false,
+});
+
+// Both routes need a logged-in user. A client with no cookie must get 401.
+test('5.1.1 dogs: params and creation require login', async () => {
+    const anon = createClient(server.base);
+    assert.equal((await anon.get('/api/dogs/params')).status, 401);
+    assert.equal((await anon.post('/api/dogs', validDog())).status, 401);
+});
+
+// The type/subtype dropdowns in the form are filled from this route. It must return the
+// seeded breeds (so also a check that the demo data exists) in the shape the page expects.
+test('5.1.1 dogs: params returns the seeded breeds', async () => {
+    const res = await client.get('/api/dogs/params');
+    assert.equal(res.status, 200);
+    assert.ok(res.json.breeds.length > 0, 'dogsparams should have demo rows');
+    assert.ok('id' in res.json.breeds[0] && 'type' in res.json.breeds[0]);
+});
+
+// Happy path: save a dog, then read the row back from the database to confirm what was stored.
+// Note the server decides some values itself: dog_isactive is set to 1, and the owner is the
+// signed-in user (it is never taken from the request, so nobody can create a dog for someone else).
+// The weight is compared as text because the database returns numeric values with 2 decimals.
+test('5.1.1 dogs: a valid dog is saved for the signed-in owner', async () => {
+    const res = await client.post('/api/dogs', validDog());
+    assert.equal(res.status, 201);
+    const { rows } = await pool.query(
+        `SELECT d.dog_name, d.dog_weight::text AS w, d.dog_activitylevel, d.dog_isactive, d.dog_ismale
+           FROM public.dogs d WHERE d.dog_id = $1`, [res.json.dogId]);
+    assert.equal(rows[0].dog_name, 'Rex');
+    assert.equal(rows[0].w, '12.50');
+    assert.equal(rows[0].dog_activitylevel, 2);
+    assert.equal(rows[0].dog_isactive, 1);
+});
+
+// Each entry is a valid dog with ONE field broken; all must be rejected with 400. The label is
+// used as the assertion message so a failure shows which rule stopped working.
+test('5.1.1 dogs: invalid input returns 400', async () => {
+    const future = new Date(Date.now() + 864e5 * 30).toISOString().slice(0, 10); // 30 days from now
+    const cases = {
+        'empty name': { name: '   ' },                  // only spaces
+        'name over 15 chars': { name: 'x'.repeat(16) }, // dogs.dog_name limit
+        'missing type': { typeId: undefined },
+        'unknown type': { typeId: 999999 },             // not in dogsparams
+        'weight zero': { weight: '0' },
+        'weight too big': { weight: '100' },            // max is 99.99
+        'weight as number': { weight: 12.5 },           // must be sent as a string
+        'bad date format': { birthdate: '15/01/2024' },
+        'impossible date': { birthdate: '2024-02-31' }, // February 31st does not exist
+        'future birthdate': { birthdate: future },
+        'activity out of range': { activityLevel: 4 },  // allowed: 1, 2 or 3
+        'sex missing': { isMale: undefined },
+        'checkbox not boolean': { isFirst: 'yes' },
+    };
+    for (const [label, override] of Object.entries(cases)) {
+        const res = await client.post('/api/dogs', { ...validDog(), ...override });
+        assert.equal(res.status, 400, label);
+    }
+});

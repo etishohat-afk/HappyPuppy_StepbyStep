@@ -29,3 +29,6 @@ public/uploads/
 
 # MySQL dump files (may contain sensitive data)
 *.sql.bak
+
+# Test database credentials
+.env.test

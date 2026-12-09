@@ -1,0 +1,151 @@
+// END-TO-END TESTS (Playwright): one test per functional requirement of the spec (chapter 5).
+// ---------------------------------------------------------------------------------------
+// These drive a real browser (Chrome and Firefox) against the real app and the test database,
+// the way a user would: click, type, read the screen. Each test name starts with the
+// requirement ID from the spec, which gives the traceability the course asks for
+// (requirement -> screen -> API route -> SQL).
+//
+// Requirements that the app does not implement yet are listed at the bottom as `fixme`. They
+// show up as "skipped" in the report, so the report doubles as a list of what is still missing.
+const crypto = require('crypto');
+const { test, expect } = require('@playwright/test');
+
+// Unique valid signup data for each test. Email and phone must be unique in the database, and
+// the same test runs in two browsers at the same time, so the digits are random. Phone is 05 + 8 digits.
+function uniqueUser() {
+    const n = String(crypto.randomInt(0, 1e8)).padStart(8, '0');
+    return { name: `e2e${n}`, email: `e2e${n}@example.com`, phone: `05${n}`, password: 'Puppy123!' };
+}
+
+// Fills in the signup dialog on the landing page and submits it. After a successful signup the
+// app sends the user to /app?setup=dog (the dog form), so we wait for that URL.
+async function signUp(page, u) {
+    await page.goto('/');
+    await page.locator('[data-auth="signup"]').click();   // the "create account" button
+    const form = page.locator('form.email-form');
+    await form.locator('[name=name]').fill(u.name);
+    await form.locator('[name=email]').fill(u.email);
+    await form.locator('[name=phone]').fill(u.phone);
+    await form.locator('[name=password]').fill(u.password);
+    await form.locator('[name=consent_data]').check();     // mandatory privacy consent
+    await form.locator('.form-submit').click();
+    await page.waitForURL('**/app?setup=dog');
+}
+
+// Fills in the dog form on /app?setup=dog and submits it. The type dropdown is filled from the
+// database (dogsparams), so we choose "the first real option" (index 1; index 0 is the
+// placeholder) instead of a hard-coded breed name. The subtype dropdown is disabled until a
+// type is chosen, so we wait until it is enabled before picking from it.
+async function fillDog(page, name) {
+    const form = page.locator('#dog-form');
+    await form.locator('[name=name]').fill(name);
+    await form.locator('[name=type]').selectOption({ index: 1 });
+    await expect(form.locator('[name=subtype]')).toBeEnabled();
+    await form.locator('[name=subtype]').selectOption({ index: 1 });
+    await form.locator('[name=weight]').fill('12.5');
+    await form.locator('[name=birthdate]').fill('2024-01-15');
+    await form.locator('[name=activityLevel]').selectOption('2');
+    await form.locator('[name=isMale][value="1"]').check();
+    await form.locator('.dog-submit').click();
+}
+
+// Persona 1: Naama, the new puppy parent (spec 4.2 and 5.1).
+test.describe('5.1 New puppy parent (Naama)', () => {
+    // The main user journey: register, see the welcome with your own name, fill in the dog's
+    // details, and get a confirmation that mentions the dog. After saving, the form disappears.
+    test('5.1.1 simple dog onboarding: sign up, then save the dog profile', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await expect(page.locator('#user-name')).toHaveText(u.name);
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#app-message')).toContainText('Rex');
+        await expect(page.locator('#dog-setup')).toBeHidden();
+    });
+
+    // Negative path: everything is filled in except the mandatory privacy checkbox. The form
+    // must not go through, so the user must stay off the /app pages.
+    test('5.1.1 onboarding is blocked when the privacy consent is not ticked', async ({ page }) => {
+        const u = uniqueUser();
+        await page.goto('/');
+        await page.locator('[data-auth="signup"]').click();
+        const form = page.locator('form.email-form');
+        await form.locator('[name=name]').fill(u.name);
+        await form.locator('[name=email]').fill(u.email);
+        await form.locator('[name=phone]').fill(u.phone);
+        await form.locator('[name=password]').fill(u.password);
+        await form.locator('.form-submit').click();
+        await expect(page).not.toHaveURL(/\/app/);
+    });
+
+    // The home screen (/app) is only for logged-in users: an anonymous visitor is sent back to
+    // the landing page; after signing up, /app shows the home section.
+    test('5.1.4 central home screen is shown after login, and requires login', async ({ page }) => {
+        await page.goto('/app');
+        await expect(page).toHaveURL(/\/$/); // anonymous users are sent to the landing page
+
+        const u = uniqueUser();
+        await signUp(page, u);
+        await page.goto('/app');
+        await expect(page.locator('#app-home')).toBeVisible();
+    });
+
+    // Not tied to one requirement ID: a full cycle through the UI. Sign up, log out (we land
+    // on the landing page again), then log in with the same email and password and check we
+    // are on /app with our own name.
+    test('login and logout round trip', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await page.locator('#logout-button').click();
+        await expect(page).toHaveURL(/\/$/);
+
+        await page.locator('[data-auth="signin"]').click();
+        const form = page.locator('form.email-form');
+        await form.locator('[name=email]').fill(u.email);
+        await form.locator('[name=password]').fill(u.password);
+        await form.locator('.form-submit').click();
+        await page.waitForURL('**/app');
+        await expect(page.locator('#user-name')).toHaveText(u.name);
+    });
+
+    // Spec 7.3 (consent management): the explicit consent checkbox must be shown in the signup
+    // dialog. (The API tests check that signup is refused without it.)
+    test('7.3 consent: signup shows the privacy checkbox', async ({ page }) => {
+        await page.goto('/');
+        await page.locator('[data-auth="signup"]').click();
+        await expect(page.locator('[name=consent_data]')).toBeVisible();
+    });
+});
+
+// ---- Not implemented yet (no screen / route / SQL wiring in the app). ----
+// Each entry becomes a test that is skipped on purpose (`test.fixme`). When you build one of
+// these features, delete its line here and write a real test for it above, in the same style
+// (name starting with the requirement ID). Personas: 5.1 Naama, 5.2 Daniel, 5.3 Michal, 5.4 Uri.
+const NOT_IMPLEMENTED = [
+    '5.1.2 personal growth plan from age, breed, weight and activity level',
+    '5.1.3 reminders for vaccinations, treatments, feeding and weighing',
+    '5.1.5 alert when an important action was not done on time',
+    '5.2.1 quick logging of routine actions',
+    '5.2.2 smart defaults from usage habits',
+    '5.2.3 adjustable, non-intrusive reminders',
+    '5.2.4 common actions on the home screen',
+    '5.2.5 reuse of previously entered information',
+    '5.2.6 one-click completion of daily tasks',
+    '5.3.1 health data over time (weight, nutrition, activity)',
+    '5.3.2 activity journal',
+    '5.3.3 trends and significant changes',
+    '5.3.4 nutrition plan recommendations',
+    '5.3.5 filter history by week / month / year',
+    '5.3.6 export dog data (CSV / PDF)',
+    '5.4.1 medical file',
+    '5.4.2 medications and treatments log',
+    '5.4.3 medical reminders from the treatment plan',
+    '5.4.4 abnormal health metrics',
+    '5.4.5 share medical information with a vet',
+    '5.4.6 record symptoms and abnormal events',
+];
+for (const title of NOT_IMPLEMENTED) {
+    test(title, async () => {
+        test.fixme(true, 'not implemented yet');
+    });
+}
