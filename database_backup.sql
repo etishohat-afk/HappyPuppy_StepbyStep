@@ -676,37 +676,8 @@ ALTER TABLE ONLY public.users ALTER COLUMN user_id SET DEFAULT nextval('public.u
 
 
 --
--- Name: weight wgt_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.weight ALTER COLUMN wgt_id SET DEFAULT nextval('public.weight_wgt_id_seq'::regclass);
-
-
---
--- Data for Name: age; Type: TABLE DATA; Schema: public; Owner: -
---
-
--- 3 row(s) for public.age
-INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_toagecalc, age_updatedt) VALUES ('1', 'גור 1-17 חודשים', '1', '17', '0.08', '1.42', '2026-11-15 19:28:54.718474');
-INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_toagecalc, age_updatedt) VALUES ('2', 'בוגר 1.5 עד 8 שנים', '18', '96', '1.50', '8.00', '2026-11-15 19:28:54.891589');
-INSERT INTO public.age (age_id, age_name, age_fromage, age_toage, age_fromagecalc, age_toagecalc, age_updatedt) VALUES ('3', 'מבוגר 8 שנים ומעלה', '97', '300', '8.08', '25.00', '2026-11-15 19:28:55.06138');
-
-
---
 -- Data for Name: app_sessions; Type: TABLE DATA; Schema: public; Owner: -
 --
-
---
--- Data for Name: conditionrecommendations; Type: TABLE DATA; Schema: public; Owner: -
---
-
--- 5 row(s) for public.conditionrecommendations
-INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('1', '1', 'דורש מזון היפואלרגני נטול עוף', NULL, '2026-11-15 19:48:58.01298');
-INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('2', '2', 'דורש פורמולת Grain-Free', NULL, '2026-11-15 19:48:58.18507');
-INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('3', '3', 'הוספת תוספי תזונה למפרקים כמו Glucosamine', 'דורש הגבלה בפעילות גופנית והימנעות מקפיצות', '2026-11-15 19:48:58.351978');
-INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('4', '4', 'מזון עשיר באומגה 3', 'דורש פעילות מותאמת הליכות קצרות', '2026-11-15 19:48:58.530941');
-INSERT INTO public.conditionrecommendations (corec_id, corec_conditionid, corec_dietaryrestriction, corec_activityrestriction, corec_updatedt) VALUES ('5', '5', 'מחייב הקפדה על שעות האכלה קבועות ואיזון פחמימות', NULL, '2026-11-15 19:48:58.73011');
-
 
 --
 -- Data for Name: dogmedications; Type: TABLE DATA; Schema: public; Owner: -
