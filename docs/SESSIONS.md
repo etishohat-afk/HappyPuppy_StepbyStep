@@ -11,9 +11,15 @@ transaction. Login creates a new session. Requests to `/app` and `/api/me`
 require a valid, unexpired session; visiting `/` while signed in redirects to
 `/app`. `POST /api/logout` revokes the current session and clears the cookie.
 
-The initial `/app` screen welcomes the user and notes that the remaining
-profile and dog details can be completed later. Those details are not collected
-by the current screen.
+After signup, `/app?setup=dog` welcomes the new user by name and collects their
+dog's details. Dog type and subtype options come from `public.dogsparams`; the
+selected subtype row's `doprm_id` is stored in `dogs.dog_type`. The server sets
+the owner from the signed-in user, uses the database default for `dog_updatedt`,
+and sets `dog_isactive` to `1`. Sign-in continues to open the existing app home.
+
+The dog form requires a name, type, subtype, weight, birthdate, activity level,
+and sex. Optional checkboxes default to `0`. `dog_activitylevel` is required in
+both the form and `database_backup.sql`.
 
 ## Database setup
 

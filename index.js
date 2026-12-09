@@ -250,7 +250,7 @@ emailForm.addEventListener("submit", async (event) => {
             deleteMessage.textContent = "";
             deleteDialog.showModal();
         } else {
-            window.location.assign("/app");
+            window.location.assign(signingUp ? "/app?setup=dog" : "/app");
         }
     } catch {
         authMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב מאוחר יותר.";

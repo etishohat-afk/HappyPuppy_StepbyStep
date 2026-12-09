@@ -4,7 +4,7 @@ const path = require('path');
 const express = require('express');
 const {
     createUser, emailExists, phoneExists, authenticate, eraseAccount, getPasswordValidationError,
-    createSession, getSessionUser, deleteSession, SESSION_LIFETIME_MS,
+    createSession, getSessionUser, deleteSession, SESSION_LIFETIME_MS, pool,
 } = require('./passwordService');
 
 const ROOT = path.join(__dirname, '..');
@@ -112,6 +112,94 @@ app.get('/api/me', async (req, res, next) => {
             return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
         }
         res.json({ user: { name: user.user_name } });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/api/dogs/params', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        const user = await getSessionUser(token);
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (token) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const { rows } = await pool.query(
+            `SELECT doprm_id AS id, doprm_type AS type, doprm_subtype AS subtype
+               FROM public.dogsparams
+              ORDER BY doprm_type, doprm_subtype NULLS FIRST, doprm_id`
+        );
+        res.json({ breeds: rows });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/dogs', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        const user = await getSessionUser(token);
+        if (!user) {
+            if (token) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+
+        const {
+            name, typeId, weight, birthdate, isFirst, hasSpecialNeeds, activityLevel, isMale, isSpayed,
+        } = req.body || {};
+        const cleanName = isString(name) ? name.trim() : '';
+        if (!cleanName || cleanName.length > 15) {
+            return res.status(400).json({ error: 'יש להזין שם כלב באורך של 1 עד 15 תווים.' });
+        }
+        if (!Number.isSafeInteger(typeId) || typeId < 1) {
+            return res.status(400).json({ error: 'יש לבחור סוג ותת-סוג כלב.' });
+        }
+        if (!isString(weight) || !/^(?:0|[1-9]\d?)(?:\.\d{1,2})?$/.test(weight) || Number(weight) <= 0) {
+            return res.status(400).json({ error: 'יש להזין משקל תקין בין 0.01 ל-99.99 ק״ג.' });
+        }
+        if (!isString(birthdate) || !/^\d{4}-\d{2}-\d{2}$/.test(birthdate)) {
+            return res.status(400).json({ error: 'יש להזין תאריך לידה תקין.' });
+        }
+        const parsedBirthdate = new Date(`${birthdate}T00:00:00.000Z`);
+        if (Number.isNaN(parsedBirthdate.getTime())
+            || parsedBirthdate.toISOString().slice(0, 10) !== birthdate
+            || birthdate > new Date().toISOString().slice(0, 10)) {
+            return res.status(400).json({ error: 'תאריך הלידה אינו תקין או שהוא בעתיד.' });
+        }
+        const optionalBoolean = (value) => value === undefined ? 0
+            : typeof value === 'boolean' ? Number(value) : null;
+        const firstValue = optionalBoolean(isFirst);
+        const specialNeedsValue = optionalBoolean(hasSpecialNeeds);
+        const spayedValue = optionalBoolean(isSpayed);
+        if (firstValue === null || specialNeedsValue === null || spayedValue === null) {
+            return res.status(400).json({ error: 'אחד מערכי תיבות הסימון אינו תקין.' });
+        }
+        if (!Number.isInteger(activityLevel) || activityLevel < 1 || activityLevel > 3) {
+            return res.status(400).json({ error: 'יש לבחור רמת פעילות.' });
+        }
+        if (typeof isMale !== 'boolean') {
+            return res.status(400).json({ error: 'יש לבחור זכר או נקבה.' });
+        }
+
+        const { rows } = await pool.query(
+            `INSERT INTO public.dogs
+                 (dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst,
+                  dog_isspecialneeds, dog_isactive, dog_activitylevel, dog_ismale, dog_isspayed)
+             SELECT $1, $2, p.doprm_id, $4, $5, $6, $7, 1, $8, $9, $10
+               FROM public.dogsparams AS p
+              WHERE p.doprm_id = $3
+             RETURNING dog_id`,
+            [
+                user.user_id, cleanName, typeId, weight, birthdate, firstValue,
+                specialNeedsValue, activityLevel, Number(isMale), spayedValue,
+            ]
+        );
+        if (rows.length === 0) {
+            return res.status(400).json({ error: 'סוג או תת-סוג הכלב שנבחרו אינם קיימים.' });
+        }
+        res.status(201).json({ ok: true, dogId: rows[0].dog_id });
     } catch (err) {
         next(err);
     }

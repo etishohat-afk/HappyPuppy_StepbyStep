@@ -114,7 +114,7 @@ CREATE TABLE public.dogs (
     dog_isspecialneeds smallint NOT NULL,
     dog_isactive smallint NOT NULL,
     dog_updatedt timestamp without time zone DEFAULT now() NOT NULL,
-    dog_activitylevel smallint,
+    dog_activitylevel smallint NOT NULL,
     -- dog_ismale: 1 = male, 0 = female. dog_isspayed: 1 = spayed/neutered, 0 = not.
     dog_ismale smallint NOT NULL,
     dog_isspayed smallint NOT NULL,

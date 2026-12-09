@@ -362,6 +362,141 @@ input:focus-visible {
     vertical-align: -1px;
 }
 
+.dog-setup {
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.app-welcome #user-name {
+    overflow-wrap: anywhere;
+}
+
+.dog-setup-intro {
+    margin: 0 0 18px;
+}
+
+.dog-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: 0 8px 26px rgba(50, 62, 46, 0.035);
+}
+
+.dog-owner,
+.dog-field {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    color: #536157;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dog-owner {
+    grid-column: 1 / -1;
+}
+
+.dog-owner-name {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    border: 1px solid #e0e4dc;
+    border-radius: 8px;
+    color: var(--muted);
+    background: #f7f8f3;
+    font-weight: 500;
+}
+
+.dog-field input,
+.dog-field select {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid #e0e4dc;
+    border-radius: 8px;
+    color: var(--ink);
+    background: white;
+    font-size: 14px;
+}
+
+.dog-field input:focus-visible,
+.dog-field select:focus-visible {
+    outline: 3px solid #a7c39d;
+    outline-offset: 2px;
+}
+
+.dog-field select:disabled {
+    color: #92988d;
+    background: #f4f5f0;
+    cursor: not-allowed;
+}
+
+.dog-choice-field {
+    min-width: 0;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid #e0e4dc;
+    border-radius: 8px;
+}
+
+.dog-choice-field legend {
+    padding: 0 4px;
+    color: #536157;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dog-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 27px;
+    color: var(--ink);
+    font-size: 13px;
+}
+
+.dog-checkbox input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--green);
+}
+
+.dog-radio-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.dog-submit {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 2px;
+    font-size: 14px;
+}
+
+.dog-form-message {
+    grid-column: 1 / -1;
+    min-height: 0;
+    margin: 0;
+    color: var(--green-dark);
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.dog-form-message:not(:empty) {
+    margin-top: 2px;
+}
+
 .site-footer {
     display: flex;
     justify-content: space-between;
@@ -707,6 +842,34 @@ input:focus-visible {
 
     .choice-section {
         padding: 18px 4px 12px;
+    }
+
+    .dog-setup {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .dog-setup-intro {
+        margin-bottom: 14px;
+        font-size: 13px;
+    }
+
+    .dog-form {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 16px;
+    }
+
+    .dog-owner,
+    .dog-submit,
+    .dog-form-message {
+        grid-column: 1;
+    }
+
+    .dog-field,
+    .dog-choice-field {
+        font-size: 12px;
     }
 
     .section-heading {

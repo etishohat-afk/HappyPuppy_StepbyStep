@@ -26,14 +26,111 @@
             <div class="welcome-copy">
                 <p class="eyebrow">ברוכים הבאים ל-Happy Puppy</p>
                 <h1 id="welcome-title">שלום,<br><span id="user-name">חבר/ה</span></h1>
-                <p class="intro">החשבון שלכם מוכן. בהמשך תוכלו להשלים פרטים נוספים עליכם ועל הכלב שלכם.</p>
+                <p class="intro" id="welcome-intro">החשבון שלכם מוכן. בהמשך תוכלו להשלים פרטים נוספים עליכם ועל הכלב שלכם.</p>
             </div>
             <div class="dog-art" aria-hidden="true">
                 <img class="dog-face" src="Puf1.png" alt="">
             </div>
         </section>
 
-        <section class="choice-section" aria-labelledby="profile-title">
+        <section class="choice-section dog-setup" id="dog-setup" aria-labelledby="dog-setup-title" hidden>
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">השלב הבא</p>
+                    <h2 id="dog-setup-title">ספרו לנו על הכלב שלכם</h2>
+                </div>
+            </div>
+            <p class="intro dog-setup-intro">מלאו את הפרטים כדי שנתאים את החוויה לכלב שלכם.</p>
+
+            <form class="dog-form" id="dog-form">
+                <div class="dog-owner">
+                    <span class="dog-field-label">בעל הכלב</span>
+                    <span class="dog-owner-name" id="dog-owner-name"></span>
+                </div>
+
+                <label class="dog-field">
+                    שם הכלב
+                    <input name="name" type="text" maxlength="15" autocomplete="off" required>
+                </label>
+
+                <label class="dog-field">
+                    סוג הכלב
+                    <select name="type" id="dog-type" required>
+                        <option value="">בחרו סוג כלב</option>
+                    </select>
+                </label>
+
+                <label class="dog-field">
+                    תת-סוג הכלב
+                    <select name="subtype" id="dog-subtype" required disabled>
+                        <option value="">בחרו תחילה סוג כלב</option>
+                    </select>
+                </label>
+
+                <label class="dog-field">
+                    משקל הכלב (ק״ג)
+                    <input name="weight" type="number" inputmode="decimal" min="0.01" max="99.99" step="0.01" required>
+                </label>
+
+                <label class="dog-field">
+                    תאריך לידה
+                    <input name="birthdate" type="date" required>
+                </label>
+
+                <fieldset class="dog-choice-field">
+                    <legend>האם זה הכלב הראשון שלכם?</legend>
+                    <label class="dog-checkbox">
+                        <input name="isFirst" type="checkbox">
+                        <span>כן, זה הכלב הראשון שלי</span>
+                    </label>
+                </fieldset>
+
+                <fieldset class="dog-choice-field">
+                    <legend>האם לכלב יש צרכים מיוחדים?</legend>
+                    <label class="dog-checkbox">
+                        <input name="hasSpecialNeeds" type="checkbox">
+                        <span>כן</span>
+                    </label>
+                </fieldset>
+
+                <label class="dog-field">
+                    רמת הפעילות של הכלב
+                    <select name="activityLevel" required>
+                        <option value="">בחרו רמת פעילות</option>
+                        <option value="1">לא פעיל</option>
+                        <option value="2">פעיל</option>
+                        <option value="3">פעיל מאוד</option>
+                    </select>
+                </label>
+
+                <fieldset class="dog-choice-field">
+                    <legend>זכר/נקבה</legend>
+                    <div class="dog-radio-options">
+                        <label class="dog-checkbox">
+                            <input name="isMale" type="radio" value="1" required>
+                            <span>זכר</span>
+                        </label>
+                        <label class="dog-checkbox">
+                            <input name="isMale" type="radio" value="0">
+                            <span>נקבה</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="dog-choice-field">
+                    <legend>האם הכלב מסורס/מעוקרת?</legend>
+                    <label class="dog-checkbox">
+                        <input name="isSpayed" type="checkbox">
+                        <span>כן</span>
+                    </label>
+                </fieldset>
+
+                <button class="primary-button dog-submit" type="submit">שמירת פרטי הכלב</button>
+                <p class="dog-form-message" id="dog-form-message" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
+        <section class="choice-section" id="app-home" aria-labelledby="profile-title">
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">השלב הבא</p>
