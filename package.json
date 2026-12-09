@@ -1,10 +1,19 @@
 {
   "scripts": {
-    "start": "node backend/server.js"
+    "start": "node backend/server.js",
+    "test": "npm run test:unit && npm run test:db && npm run test:api",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:db:reset": "node tests/db/reset.js",
+    "test:db": "node tests/db/reset.js && node --test \"tests/db/*.test.js\"",
+    "test:api": "node tests/db/reset.js && node --test \"tests/api/*.test.js\"",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }
