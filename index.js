@@ -246,7 +246,10 @@ emailForm.addEventListener("submit", async (event) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
             authMessage.textContent = data.error || "אירעה שגיאה. נסו שוב.";
-            authMessage.classList.toggle("form-message-error", response.status === 401);
+            authMessage.classList.toggle(
+                "form-message-error",
+                response.status === 401 || (signingUp && response.status === 409)
+            );
             return;
         }
         if (currentMode === "delete") {

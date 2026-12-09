@@ -42,11 +42,41 @@ After signup, `/app?setup=dog` welcomes the new user by name and collects their
 dog's details. Dog type and subtype options come from `public.dogsparams`; the
 selected subtype row's `doprm_id` is stored in `dogs.dog_type`. The server sets
 the owner from the signed-in user, uses the database default for `dog_updatedt`,
-and sets `dog_isactive` to `1`. Sign-in continues to open the existing app home.
+and sets `dog_isactive` to `1`. Sign-in opens the authenticated `/app` screen.
+
+On sign-in, `GET /api/dogs` returns the signed-in user's dog IDs and names only.
+If there are no dogs, the app opens the existing dog-details form. If there is
+one dog, its plan loads automatically; if there are several, the user chooses
+which plan to view. The list endpoint requires a valid session and scopes its
+query to that user's `dog_owner`.
 
 The dog form requires a name, type, subtype, weight, birthdate, activity level,
 and sex. Optional checkboxes default to `0`. `dog_activitylevel` is required in
 both the form and `database_backup.sql`.
+
+After saving the first dog, the app opens its personal growth plan and stores the
+dog ID in the `/app?dogId=<id>` URL so the plan can be loaded again after a
+refresh. `GET /api/dogs/:dogId/program` requires a valid session and returns data
+only when the dog belongs to the signed-in user; unknown and other users' dog IDs
+both return `404`.
+
+The plan uses `dogstatus` to calculate age and weight levels from the dog's
+birthdate, weight and breed parameters. It displays the matching existing
+`foodrecommendation` text as one combined food-and-feeding recommendation,
+activities from `dailyactivity` matching the dog's activity level, and training
+exercises not yet recorded in `dogtraining`. Training exercises are ordered by
+their level and ID. If the dog is less than one month old, no food level is
+available and the screen says so instead of inventing a recommendation.
+
+The profile summary also displays the saved activity, sex, first-dog,
+special-needs and spayed/neutered values. The `specialconditions` and
+`dogspecialneeds` tables are not implemented, so a dog flagged as having special
+needs gets a clear notice that the plan cannot tailor advice to those needs.
+`dogmedications` records existing medication and is not a recommendations
+source; the plan explicitly says that no medication recommendations are
+available and directs users to a veterinarian. The update button is a disabled
+placeholder until the dog-edit flow is implemented. All recommendation texts
+and data are mock course-project content, not verified veterinary advice.
 
 ### Database setup
 

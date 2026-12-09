@@ -51,16 +51,24 @@ async function fillDog(page, name) {
 
 // Persona 1: Naama, the new puppy parent (spec 4.2 and 5.1).
 test.describe('5.1 New puppy parent (Naama)', () => {
-    // The main user journey: register, see the welcome with your own name, fill in the dog's
-    // details, and get a confirmation that mentions the dog. After saving, the form disappears.
-    test('5.1.1 simple dog onboarding: sign up, then save the dog profile', async ({ page }) => {
+    // The main user journey: register, fill in the dog's details, then see the personalized
+    // plan. Reloading the plan URL must load the same owner's saved data.
+    test('5.1.1-5.1.2 dog onboarding: sign up, save profile and view its plan', async ({ page }) => {
         const u = uniqueUser();
         await signUp(page, u);
         await expect(page.locator('#user-name')).toHaveText(u.name);
         await expect(page.locator('#dog-setup')).toBeVisible();
         await fillDog(page, 'Rex');
-        await expect(page.locator('#app-message')).toContainText('Rex');
         await expect(page.locator('#dog-setup')).toBeHidden();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+        await expect(page.locator('#program-food')).not.toBeEmpty();
+        await expect(page.locator('#program-activities li')).not.toHaveCount(0);
+        await expect(page).toHaveURL(/\/app\?dogId=\d+/);
+
+        await page.reload();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
     });
 
     // Negative path: everything is filled in except the mandatory privacy checkbox. The form
@@ -78,8 +86,36 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page).not.toHaveURL(/\/app/);
     });
 
-    // The home screen (/app) is only for logged-in users: an anonymous visitor is sent back to
-    // the landing page; after signing up, /app shows the home section.
+    test('signup duplicate email and phone errors are shown in red', async ({ page }) => {
+        const existing = uniqueUser();
+        await signUp(page, existing);
+        await page.locator('#logout-button').click();
+        await expect(page).toHaveURL(/\/$/);
+
+        const attempt = uniqueUser();
+        await page.locator('[data-auth="signup"]').click();
+        const form = page.locator('form.email-form');
+        const message = page.locator('.auth-dialog .form-message');
+        await form.locator('[name=name]').fill(attempt.name);
+        await form.locator('[name=email]').fill(existing.email);
+        await form.locator('[name=phone]').fill(attempt.phone);
+        await form.locator('[name=password]').fill(attempt.password);
+        await form.locator('[name=consent_data]').check();
+        await form.locator('.form-submit').click();
+        await expect(message).toContainText('כתובת הדוא״ל כבר רשומה');
+        await expect(message).toHaveClass(/form-message-error/);
+        await expect(message).toHaveCSS('color', 'rgb(182, 56, 56)');
+
+        await form.locator('[name=email]').fill(attempt.email);
+        await form.locator('[name=phone]').fill(existing.phone);
+        await form.locator('.form-submit').click();
+        await expect(message).toContainText('מספר הטלפון כבר רשום');
+        await expect(message).toHaveClass(/form-message-error/);
+        await expect(message).toHaveCSS('color', 'rgb(182, 56, 56)');
+    });
+
+    // The app screen (/app) is only for logged-in users: an anonymous visitor is sent back to
+    // the landing page; after signing up, the welcome screen is available.
     test('5.1.4 central home screen is shown after login, and requires login', async ({ page }) => {
         await page.goto('/app');
         await expect(page).toHaveURL(/\/$/); // anonymous users are sent to the landing page
@@ -87,7 +123,8 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         const u = uniqueUser();
         await signUp(page, u);
         await page.goto('/app');
-        await expect(page.locator('#app-home')).toBeVisible();
+        await expect(page.locator('#welcome-title')).toBeVisible();
+        await expect(page.locator('#growth-plan')).toBeHidden();
     });
 
     // Not tied to one requirement ID: a full cycle through the UI. Sign up, log out (we land
@@ -104,8 +141,71 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await form.locator('[name=email]').fill(u.email);
         await form.locator('[name=password]').fill(u.password);
         await form.locator('.form-submit').click();
-        await page.waitForURL('**/app');
+        await page.waitForURL(/\/app(?:\?dogId=\d+)?$/);
         await expect(page.locator('#user-name')).toHaveText(u.name);
+        await expect(page.locator('#dog-setup')).toBeVisible();
+    });
+
+    test('existing user with one dog sees its personal plan after login', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+
+        await page.locator('#logout-button').click();
+        await expect(page).toHaveURL(/\/$/);
+        await page.locator('[data-auth="signin"]').click();
+        const form = page.locator('form.email-form');
+        await form.locator('[name=email]').fill(u.email);
+        await form.locator('[name=password]').fill(u.password);
+        await form.locator('.form-submit').click();
+        await page.waitForURL(/\/app(?:\?dogId=\d+)?$/);
+
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+    });
+
+    test('existing user can choose a plan when multiple dogs are registered', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+
+        const secondDogStatus = await page.evaluate(async () => {
+            const params = await fetch('/api/dogs/params').then((response) => response.json());
+            const response = await fetch('/api/dogs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: 'Buddy',
+                    typeId: params.breeds[0].id,
+                    weight: '8',
+                    birthdate: '2024-01-15',
+                    activityLevel: 2,
+                    isMale: true,
+                    isFirst: false,
+                    isSpayed: false,
+                    hasSpecialNeeds: false,
+                }),
+            });
+            return response.status;
+        });
+        expect(secondDogStatus).toBe(201);
+
+        await page.locator('#logout-button').click();
+        await expect(page).toHaveURL(/\/$/);
+        await page.locator('[data-auth="signin"]').click();
+        const loginForm = page.locator('form.email-form');
+        await loginForm.locator('[name=email]').fill(u.email);
+        await loginForm.locator('[name=password]').fill(u.password);
+        await loginForm.locator('.form-submit').click();
+        await page.waitForURL(/\/app(?:\?dogId=\d+)?$/);
+
+        await expect(page.locator('#existing-dogs')).toBeVisible();
+        await page.locator('#existing-dog-select').selectOption({ label: 'Buddy' });
+        await page.locator('#existing-dog-form .existing-dog-submit').click();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#program-dog-name')).toHaveText('Buddy');
     });
 
     // Spec 7.3 (consent management): the explicit consent checkbox must be shown in the signup
@@ -122,7 +222,6 @@ test.describe('5.1 New puppy parent (Naama)', () => {
 // these features, delete its line here and write a real test for it above, in the same style
 // (name starting with the requirement ID). Personas: 5.1 Naama, 5.2 Daniel, 5.3 Michal, 5.4 Uri.
 const NOT_IMPLEMENTED = [
-    '5.1.2 personal growth plan from age, breed, weight and activity level',
     '5.1.3 reminders for vaccinations, treatments, feeding and weighing',
     '5.1.5 alert when an important action was not done on time',
     '5.2.1 quick logging of routine actions',

@@ -353,6 +353,200 @@ input:focus-visible {
     margin: 0 auto;
 }
 
+.existing-dogs {
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.existing-dog-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 14px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 0 8px 26px rgba(50, 62, 46, 0.035);
+}
+
+.existing-dog-submit {
+    min-width: 150px;
+    margin-top: 0;
+}
+
+.growth-plan {
+    max-width: 900px;
+    margin: 0 auto;
+    scroll-margin-top: 18px;
+    padding-bottom: 36px;
+}
+
+.growth-plan-heading {
+    margin-bottom: 20px;
+}
+
+.growth-plan-heading h2 {
+    margin-bottom: 4px;
+    font-size: 25px;
+}
+
+.growth-plan-subtitle {
+    margin: 0;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.plan-data-note {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.dog-plan-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--line);
+}
+
+.dog-plan-summary > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 78px;
+    padding: 10px 8px;
+    background: var(--card);
+    text-align: center;
+}
+
+.dog-plan-summary dt {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.dog-plan-summary dd {
+    margin: 3px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.special-needs-note {
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border: 1px solid #e8d8ae;
+    border-radius: 12px;
+    color: #665735;
+    background: #fff8e9;
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+.program-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.program-card {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 0 8px 26px rgba(50, 62, 46, 0.035);
+}
+
+.program-card-icon {
+    margin: 0 0 7px;
+    font-size: 21px;
+}
+
+.program-card h3 {
+    margin: 0 0 9px;
+    font-size: 16px;
+    letter-spacing: 0;
+}
+
+.program-card p:not(.program-card-icon) {
+    margin: 0;
+    color: #59665c;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-line;
+}
+
+.program-card ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-right: 19px;
+    color: #59665c;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.program-card li strong,
+.program-card li span {
+    display: block;
+}
+
+.program-card li strong {
+    color: var(--ink);
+}
+
+.program-update-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 18px;
+    padding: 14px 16px;
+    border: 1px dashed #cfd7c9;
+    border-radius: 14px;
+    background: rgba(255, 254, 250, 0.72);
+}
+
+.program-update-placeholder p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.program-update-placeholder .secondary-button {
+    flex: 0 0 auto;
+    margin-top: 0;
+}
+
+.program-action-update {
+    display: grid;
+    flex: 0 0 auto;
+    gap: 5px;
+}
+
+.program-update-placeholder .secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.72;
+}
+
+.program-update-placeholder .secondary-button:disabled:hover {
+    background: var(--green);
+    transform: none;
+}
+
 .app-welcome #user-name {
     overflow-wrap: anywhere;
 }
@@ -848,6 +1042,68 @@ input:focus-visible {
     .dog-setup {
         padding-right: 0;
         padding-left: 0;
+    }
+
+    .existing-dogs {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .existing-dog-form {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 16px;
+    }
+
+    .existing-dog-submit {
+        width: 100%;
+    }
+
+    .growth-plan {
+        padding: 22px 0 100px;
+    }
+
+    .growth-plan-heading {
+        margin-bottom: 15px;
+    }
+
+    .growth-plan-heading h2 {
+        font-size: 22px;
+    }
+
+    .growth-plan-subtitle {
+        font-size: 14px;
+    }
+
+    .dog-plan-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dog-plan-summary > div {
+        min-height: 76px;
+        padding: 10px 8px;
+    }
+
+    .program-cards {
+        grid-template-columns: 1fr;
+        gap: 11px;
+        margin-top: 12px;
+    }
+
+    .program-card {
+        padding: 16px;
+    }
+
+    .program-update-placeholder {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 11px;
+        margin-top: 14px;
+        padding: 13px;
+    }
+
+    .program-update-placeholder .secondary-button {
+        width: 100%;
     }
 
     .dog-setup-intro {
