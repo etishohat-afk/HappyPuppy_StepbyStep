@@ -132,6 +132,72 @@
             </form>
         </section>
 
+        <section class="choice-section existing-dogs" id="existing-dogs" aria-labelledby="existing-dogs-title" hidden>
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">תוכנית גידול אישית</p>
+                    <h2 id="existing-dogs-title">בחרו כלב לצפייה בתוכנית</h2>
+                </div>
+            </div>
+            <form class="existing-dog-form" id="existing-dog-form">
+                <label class="dog-field" for="existing-dog-select">
+                    בחירת כלב
+                    <select id="existing-dog-select" name="dogId" required></select>
+                </label>
+                <button class="primary-button existing-dog-submit" type="submit">הצגת התוכנית</button>
+            </form>
+        </section>
+
+        <section class="choice-section growth-plan" id="growth-plan" aria-labelledby="growth-plan-title" hidden>
+            <header class="growth-plan-heading">
+                <h2 id="growth-plan-title"> תוכנית גידול אישית ל<span id="program-dog-name"></span></h2>
+                <p class="plan-data-note">ההמלצות מבוססות על נתוני הדגמה שבמאגר ואינן תחליף לייעוץ וטרינרי.</p>
+            </header>
+
+            <dl class="dog-plan-summary" id="dog-plan-summary" aria-label="פרטי הכלב"></dl>
+            <p class="special-needs-note" id="special-needs-note" hidden>
+                סומנו צרכים מיוחדים, אך אין במאגר פירוט או המלצות ייעודיות עבורם. לקבלת הנחיות שמתאימות לכלב, פנו
+                לווטרינר/ית.
+            </p>
+
+            <div class="program-cards">
+                <section class="program-card" aria-labelledby="food-plan-title">
+                    <p class="program-card-icon" aria-hidden="true">🥣</p>
+                    <h3 id="food-plan-title">סוג מזון ואופן האכלה</h3>
+                    <p id="program-food"></p>
+                </section>
+
+                <section class="program-card" aria-labelledby="activity-plan-title">
+                    <p class="program-card-icon" aria-hidden="true">🐾</p>
+                    <h3 id="activity-plan-title">פעילויות מומלצות</h3>
+                    <ul id="program-activities"></ul>
+                </section>
+
+                <section class="program-card" aria-labelledby="training-plan-title">
+                    <p class="program-card-icon" aria-hidden="true">🎓</p>
+                    <h3 id="training-plan-title">אילוף נדרש ומומלץ</h3>
+                    <ul id="program-training"></ul>
+                </section>
+
+                <section class="program-card" aria-labelledby="medication-plan-title">
+                    <p class="program-card-icon" aria-hidden="true">💊</p>
+                    <h3 id="medication-plan-title">המלצות לתרופות</h3>
+                    <p id="program-medications">
+                        אין במאגר המלצות תרופתיות. אין לתת תרופות לכלב ללא הנחיה מפורשת מווטרינר/ית.
+                    </p>
+                </section>
+            </div>
+
+            <div class="program-update-placeholder">
+                <p>הפרטים השתנו? בהמשך תוכלו לעדכן את נתוני הכלב והתוכנית תותאם מחדש.</p>
+                <button class="secondary-button" type="button" disabled>עדכון פרטי הכלב — בקרוב</button>
+                <div class="program-action-update">
+                    <p>בוא/י נעדכן מה עשינו היום</p>
+                    <button class="secondary-button" type="button" disabled>עדכון פעולות — בקרוב</button>
+                </div>
+            </div>
+        </section>
+
         <footer class="site-footer">
             <span>נוצר באהבה לכלבים <span aria-hidden="true">♥</span></span>
             <span>Happy Puppy</span>
@@ -151,7 +217,8 @@
             <h2 id="ai-dialog-title">לפני שמתחילים לשוחח</h2>
             <p class="ai-disclaimer">
                 התשובות נוצרות על ידי בינה מלאכותית, ועשויות להיות חלקיות או שגויות. הן אינן אבחון ואינן תחליף לייעוץ
-                וטרינרי. חשוב לוודא כל המלצה עם וטרינר/ית ולהתאים אותה להיכרות שלכם עם הכלב, למצבו הבריאותי ולהיסטוריה שלו.
+                וטרינרי. חשוב לוודא כל המלצה עם וטרינר/ית ולהתאים אותה להיכרות שלכם עם הכלב, למצבו הבריאותי ולהיסטוריה
+                שלו.
                 במקרה של תסמין חמור או חשש לחירום, פנו מיד לווטרינר/ית.
             </p>
             <p class="ai-privacy-note">

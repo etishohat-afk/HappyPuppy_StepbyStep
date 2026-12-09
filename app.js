@@ -6,13 +6,19 @@ const dogForm = document.querySelector("#dog-form");
 const dogFormMessage = document.querySelector("#dog-form-message");
 const dogType = document.querySelector("#dog-type");
 const dogSubtype = document.querySelector("#dog-subtype");
+const existingDogs = document.querySelector("#existing-dogs");
+const existingDogForm = document.querySelector("#existing-dog-form");
+const existingDogSelect = document.querySelector("#existing-dog-select");
+const growthPlan = document.querySelector("#growth-plan");
+const dogPlanSummary = document.querySelector("#dog-plan-summary");
 const dogSetupMode = new URLSearchParams(window.location.search).get("setup") === "dog";
+const dogIdFromUrl = new URLSearchParams(window.location.search).get("dogId");
 
 async function loadCurrentUser() {
     const response = await fetch("/api/me");
     if (response.status === 401) {
         window.location.replace("/");
-        return;
+        return false;
     }
     if (!response.ok) {
         throw new Error("Could not load the current user");
@@ -21,18 +27,107 @@ async function loadCurrentUser() {
     const data = await response.json();
     userName.textContent = data.user.name;
     document.querySelector("#dog-owner-name").textContent = data.user.name;
+    return true;
 }
-
-loadCurrentUser().catch(() => {
-    const message = dogSetupMode ? dogFormMessage : appMessage;
-    message.textContent = "לא ניתן לטעון את פרטי החשבון. נסו לרענן את הדף.";
-});
 
 function addOption(select, value, label) {
     const option = document.createElement("option");
     option.value = value;
     option.textContent = label;
     select.append(option);
+}
+
+function addSummaryItem(label, value) {
+    const item = document.createElement("div");
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = label;
+    description.textContent = value;
+    item.append(term, description);
+    dogPlanSummary.append(item);
+}
+
+function addMessageItem(list, message) {
+    const item = document.createElement("li");
+    item.textContent = message;
+    list.replaceChildren(item);
+}
+
+function renderGrowthPlan(data) {
+    const { dog } = data;
+    document.querySelector("#program-dog-name").textContent = dog.name;
+    document.querySelector("#welcome-intro").textContent = `הנה התוכנית האישית של ${dog.name}.`;
+    document.querySelector("#activity-plan-title").textContent = `פעילויות מומלצות ל${dog.name}`;
+    document.querySelector("#training-plan-title").textContent = `אילוף נדרש ומומלץ ל${dog.name}`;
+    appMessage.textContent = "";
+
+    dogPlanSummary.replaceChildren();
+    addSummaryItem("סוג ותת-סוג", [dog.type, dog.subtype].filter(Boolean).join(" — "));
+    addSummaryItem(
+        "גיל",
+        dog.age_months < 1 ? "פחות מחודש" : `${dog.age_months} חודשים (${dog.age_name})`
+    );
+    const weightLevelName = ({
+        1: "מתחת לטווח ",
+        2: "בתוך הטווח ",
+        3: "מעל הטווח ",
+    })[dog.weight_level] || "טווח לא זמין";
+    addSummaryItem("משקל לפי טווח הסוג", `${dog.weight} ק״ג — ${weightLevelName}`);
+    addSummaryItem("רמת פעילות", ({ 1: "לא פעיל", 2: "פעיל", 3: "פעיל מאוד" })[dog.activity_level]);
+    addSummaryItem("מין", dog.is_male ? "זכר" : "נקבה");
+    addSummaryItem("כלב ראשון", dog.is_first ? "כן" : "לא");
+    addSummaryItem("צרכים מיוחדים", dog.has_special_needs ? "כן" : "לא");
+    addSummaryItem("מסורס/מעוקרת", dog.is_spayed ? "כן" : "לא");
+    document.querySelector("#special-needs-note").hidden = !dog.has_special_needs;
+
+    document.querySelector("#program-food").textContent = dog.food_and_feeding ||
+        "עדיין אין במאגר התאמת מזון לכלב בגיל זה. לא נציג המלצה משוערת.";
+
+    const activities = document.querySelector("#program-activities");
+    if (data.activities.length === 0) {
+        addMessageItem(activities, "לא נמצאו פעילויות מתאימות במאגר.");
+    } else {
+        activities.replaceChildren(...data.activities.map((activity) => {
+            const item = document.createElement("li");
+            item.textContent = activity.type ? `${activity.name} — ${activity.type}` : activity.name;
+            return item;
+        }));
+    }
+
+    const training = document.querySelector("#program-training");
+    if (data.training.length === 0) {
+        addMessageItem(training, "כל תרגילי האילוף שבמאגר סומנו כהושלמו.");
+    } else {
+        const levelNames = { 1: "נדרש", 2: "מומלץ", 3: "העשרה" };
+        training.replaceChildren(...data.training.map((exercise) => {
+            const item = document.createElement("li");
+            const title = document.createElement("strong");
+            title.textContent = `${exercise.name} (${levelNames[exercise.level] || "אילוף"})`;
+            item.append(title);
+            if (exercise.description) {
+                const description = document.createElement("span");
+                description.textContent = exercise.description;
+                item.append(description);
+            }
+            return item;
+        }));
+    }
+
+    dogSetup.hidden = true;
+    growthPlan.hidden = false;
+}
+
+async function loadGrowthPlan(dogId) {
+    const response = await fetch(`/api/dogs/${encodeURIComponent(dogId)}/program`);
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+        window.location.replace("/");
+        return;
+    }
+    if (!response.ok) {
+        throw new Error(data.error || "Could not load the growth plan");
+    }
+    renderGrowthPlan(data);
 }
 
 async function loadDogTypes() {
@@ -61,6 +156,65 @@ async function loadDogTypes() {
     }
 }
 
+async function loadExistingDogs() {
+    const response = await fetch("/api/dogs");
+    if (response.status === 401) {
+        window.location.replace("/");
+        return;
+    }
+    if (!response.ok) {
+        throw new Error("Could not load the user's dogs");
+    }
+
+    const data = await response.json();
+    if (!Array.isArray(data.dogs)) {
+        throw new Error("The dog list response is invalid");
+    }
+
+    if (data.dogs.length === 0) {
+        window.history.replaceState(null, "", "/app");
+        existingDogs.hidden = true;
+        growthPlan.hidden = true;
+        dogSetup.hidden = false;
+        document.querySelector("#welcome-intro").textContent =
+            "הוסיפו את פרטי הכלב כדי לקבל תוכנית גידול אישית.";
+        await loadDogTypes();
+        return;
+    }
+
+    dogSetup.hidden = true;
+    if (data.dogs.length > 1) {
+        existingDogSelect.replaceChildren(new Option("בחרו כלב", ""));
+        for (const dog of data.dogs) {
+            addOption(existingDogSelect, dog.id, dog.name);
+        }
+        existingDogs.hidden = false;
+    } else {
+        existingDogs.hidden = true;
+    }
+
+    if (dogIdFromUrl !== null) {
+        const dogId = Number(dogIdFromUrl);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            appMessage.textContent = "קישור התוכנית אינו תקין.";
+            return;
+        }
+        existingDogSelect.value = String(dogId);
+        await loadGrowthPlan(dogId);
+        return;
+    }
+
+    if (data.dogs.length === 1) {
+        const dogId = data.dogs[0].id;
+        window.history.replaceState(null, "", `/app?dogId=${encodeURIComponent(dogId)}`);
+        await loadGrowthPlan(dogId);
+        return;
+    }
+
+    document.querySelector("#welcome-intro").textContent =
+        "בחרו כלב כדי לצפות בתוכנית הגידול האישית.";
+}
+
 if (dogSetupMode) {
     dogSetup.hidden = false;
     document.querySelector("#welcome-intro").textContent =
@@ -69,6 +223,40 @@ if (dogSetupMode) {
         dogFormMessage.textContent = "לא ניתן לטעון את רשימת סוגי הכלבים. נסו לרענן את הדף.";
     });
 }
+
+loadCurrentUser()
+    .then((authenticated) => {
+        if (!authenticated || dogSetupMode) return;
+        return loadExistingDogs();
+    })
+    .catch(() => {
+        const message = dogSetupMode || !dogSetup.hidden ? dogFormMessage : appMessage;
+        message.textContent = "לא ניתן לטעון את פרטי החשבון או הכלבים. נסו לרענן את הדף.";
+    });
+
+existingDogForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!existingDogForm.reportValidity()) return;
+
+    const dogId = Number(existingDogSelect.value);
+    if (!Number.isSafeInteger(dogId) || dogId < 1) {
+        appMessage.textContent = "בחרו כלב להצגת התוכנית.";
+        return;
+    }
+
+    const submitButton = existingDogForm.querySelector(".existing-dog-submit");
+    submitButton.disabled = true;
+    window.history.replaceState(null, "", `/app?dogId=${encodeURIComponent(dogId)}`);
+    appMessage.textContent = "טוענים את התוכנית האישית...";
+    try {
+        await loadGrowthPlan(dogId);
+        growthPlan.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch {
+        appMessage.textContent = "לא ניתן לטעון את התוכנית. נסו לרענן את הדף.";
+    } finally {
+        submitButton.disabled = false;
+    }
+});
 
 dogType.addEventListener("change", () => {
     const breeds = new Map(JSON.parse(dogType.dataset.breeds || "[]"));
@@ -102,6 +290,7 @@ dogForm.addEventListener("submit", async (event) => {
     const submitButton = dogForm.querySelector(".dog-submit");
     submitButton.disabled = true;
     dogFormMessage.textContent = "";
+    let dogSaved = false;
     try {
         const response = await fetch("/api/dogs", {
             method: "POST",
@@ -114,13 +303,24 @@ dogForm.addEventListener("submit", async (event) => {
             return;
         }
 
-        window.history.replaceState(null, "", "/app");
+        dogSaved = true;
+        window.history.replaceState(null, "", `/app?dogId=${encodeURIComponent(data.dogId)}`);
         dogSetup.hidden = true;
-        document.querySelector("#welcome-intro").textContent = `הפרטים של ${body.name} נשמרו בהצלחה.`;
+        appMessage.textContent = "פרטי הכלב נשמרו. טוענים את התוכנית האישית...";
+        try {
+            await loadGrowthPlan(data.dogId);
+            growthPlan.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch {
+            appMessage.textContent = "פרטי הכלב נשמרו, אך לא ניתן לטעון את התוכנית. רעננו את הדף כדי לנסות שוב.";
+        }
     } catch {
-        dogFormMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב.";
+        if (dogSaved) {
+            appMessage.textContent = "פרטי הכלב נשמרו, אך לא ניתן לטעון את התוכנית. רעננו את הדף כדי לנסות שוב.";
+        } else {
+            dogFormMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב.";
+        }
     } finally {
-        submitButton.disabled = false;
+        submitButton.disabled = dogSaved;
     }
 });
 

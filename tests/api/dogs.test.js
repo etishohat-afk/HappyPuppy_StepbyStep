@@ -2,9 +2,10 @@
 
 // API TESTS: dog profile (spec 5.1.1 - "let the user define a new dog's profile through a
 // structured and simple process").
-// Covers the dog-related routes: GET /api/dogs/params (the breed list for the form) and
-// POST /api/dogs (save the dog). The server re-checks every field, because the browser form
-// can be bypassed.
+// Covers the dog-related routes: GET /api/dogs/params (the breed list for the form),
+// GET /api/dogs (the signed-in user's dogs), POST /api/dogs (save the dog), and
+// GET /api/dogs/:dogId/program (the personal plan).
+// The server re-checks every field, because the browser form can be bypassed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, createClient, newUser, pool } = require('./helpers');
@@ -32,6 +33,7 @@ const validDog = () => ({
 test('5.1.1 dogs: params and creation require login', async () => {
     const anon = createClient(server.base);
     assert.equal((await anon.get('/api/dogs/params')).status, 401);
+    assert.equal((await anon.get('/api/dogs')).status, 401);
     assert.equal((await anon.post('/api/dogs', validDog())).status, 401);
 });
 
@@ -42,6 +44,36 @@ test('5.1.1 dogs: params returns the seeded breeds', async () => {
     assert.equal(res.status, 200);
     assert.ok(res.json.breeds.length > 0, 'dogsparams should have demo rows');
     assert.ok('id' in res.json.breeds[0] && 'type' in res.json.breeds[0]);
+});
+
+test('5.1.1 dogs: existing-dog list is scoped to the signed-in user', async () => {
+    const saved = await client.post('/api/dogs', validDog());
+    assert.equal(saved.status, 201);
+
+    const res = await client.get('/api/dogs');
+    assert.equal(res.status, 200);
+    assert.ok(res.json.dogs.some((dog) => dog.id === saved.json.dogId && dog.name === 'Rex'));
+
+    const other = createClient(server.base);
+    assert.equal((await other.post('/api/signup', newUser())).status, 201);
+    const otherDogs = await other.get('/api/dogs');
+    assert.equal(otherDogs.status, 200);
+    assert.deepEqual(otherDogs.json.dogs, []);
+});
+
+test('5.1.1 dogs: existing-dog list is scoped to the signed-in user', async () => {
+    const saved = await client.post('/api/dogs', validDog());
+    assert.equal(saved.status, 201);
+
+    const res = await client.get('/api/dogs');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.json.dogs, [{ id: saved.json.dogId, name: 'Rex' }]);
+
+    const other = createClient(server.base);
+    assert.equal((await other.post('/api/signup', newUser())).status, 201);
+    const otherDogs = await other.get('/api/dogs');
+    assert.equal(otherDogs.status, 200);
+    assert.deepEqual(otherDogs.json.dogs, []);
 });
 
 // Happy path: save a dog, then read the row back from the database to confirm what was stored.
@@ -58,6 +90,40 @@ test('5.1.1 dogs: a valid dog is saved for the signed-in owner', async () => {
     assert.equal(rows[0].w, '12.50');
     assert.equal(rows[0].dog_activitylevel, 2);
     assert.equal(rows[0].dog_isactive, 1);
+});
+
+test('5.1.2 dogs: personal plan combines profile, food, activity and training data', async () => {
+    const saved = await client.post('/api/dogs', validDog());
+    assert.equal(saved.status, 201);
+
+    const res = await client.get(`/api/dogs/${saved.json.dogId}/program`);
+    assert.equal(res.status, 200);
+    assert.equal(res.json.dog.name, 'Rex');
+    assert.equal(res.json.dog.activity_level, 2);
+    assert.equal(typeof res.json.dog.food_and_feeding, 'string');
+    assert.ok(res.json.activities.length > 0);
+    assert.ok(res.json.training.length > 0);
+
+    const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const puppy = await client.post('/api/dogs', { ...validDog(), name: 'Puppy', birthdate: yesterday });
+    assert.equal(puppy.status, 201);
+    const puppyPlan = await client.get(`/api/dogs/${puppy.json.dogId}/program`);
+    assert.equal(puppyPlan.status, 200);
+    assert.equal(puppyPlan.json.dog.age_level, null);
+    assert.equal(puppyPlan.json.dog.food_and_feeding, null);
+
+    const anon = createClient(server.base);
+    assert.equal((await anon.get(`/api/dogs/${saved.json.dogId}/program`)).status, 401);
+    assert.equal((await client.get('/api/dogs/invalid/program')).status, 400);
+});
+
+test('5.1.2 dogs: a user cannot read another owner’s plan', async () => {
+    const saved = await client.post('/api/dogs', validDog());
+    assert.equal(saved.status, 201);
+
+    const other = createClient(server.base);
+    assert.equal((await other.post('/api/signup', newUser())).status, 201);
+    assert.equal((await other.get(`/api/dogs/${saved.json.dogId}/program`)).status, 404);
 });
 
 // Each entry is a valid dog with ONE field broken; all must be rejected with 400. The label is

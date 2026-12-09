@@ -229,6 +229,97 @@ app.get('/api/dogs/params', async (req, res, next) => {
     }
 });
 
+app.get('/api/dogs', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        const user = await getSessionUser(token);
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (token) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+
+        const { rows } = await pool.query(
+            `SELECT dog_id AS id, dog_name AS name
+               FROM public.dogs
+              WHERE dog_owner = $1
+              ORDER BY dog_name, dog_id`,
+            [user.user_id]
+        );
+        res.json({ dogs: rows });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/api/dogs/:dogId/program', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        const user = await getSessionUser(token);
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (token) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+
+        const { rows: dogRows } = await pool.query(
+            `SELECT d.dog_id AS id, d.dog_name AS name, d.dog_weight::text AS weight,
+                    d.dog_activitylevel AS activity_level, d.dog_isfirst AS is_first,
+                    d.dog_isspecialneeds AS has_special_needs, d.dog_ismale AS is_male,
+                    d.dog_isspayed AS is_spayed, p.doprm_type AS type,
+                    p.doprm_subtype AS subtype, s.age_months, s.age_level,
+                    s.age_name, s.weight_level, f.forec_recommend AS food_and_feeding
+               FROM public.dogs AS d
+               JOIN public.dogsparams AS p ON p.doprm_id = d.dog_type
+               JOIN public.dogstatus AS s ON s.dog_id = d.dog_id
+               LEFT JOIN public.foodrecommendation AS f
+                 ON f.forec_agelevel = s.age_level AND f.forec_weightlevel = s.weight_level
+              WHERE d.dog_id = $1 AND d.dog_owner = $2`,
+            [dogId, user.user_id]
+        );
+        if (dogRows.length === 0) {
+            return res.status(404).json({ error: 'לא נמצאה תוכנית לכלב הזה.' });
+        }
+
+        const dog = dogRows[0];
+        const [activitiesResult, trainingResult] = await Promise.all([
+            pool.query(
+                `SELECT a.dact_id AS id, a.dact_name AS name, t.acttype_name AS type
+                   FROM public.dailyactivity AS a
+                   JOIN public.activitytype AS t ON t.acttype_id = a.dact_type
+                  WHERE a.dact_activitylevel = $1
+                  ORDER BY a.dact_id`,
+                [dog.activity_level]
+            ),
+            pool.query(
+                `SELECT t.trn_id AS id, t.trn_level AS level,
+                        t.trn_name AS name, t.trn_description AS description
+                   FROM public.training AS t
+                  WHERE NOT EXISTS (
+                        SELECT 1
+                          FROM public.dogtraining AS x
+                         WHERE x.dtrn_trainingid = t.trn_id AND x.dtrn_dogid = $1
+                  )
+                  ORDER BY t.trn_level, t.trn_id`,
+                [dog.id]
+            ),
+        ]);
+
+        res.json({
+            dog,
+            activities: activitiesResult.rows,
+            training: trainingResult.rows,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
 app.post('/api/dogs', async (req, res, next) => {
     try {
         const token = getSessionToken(req);
