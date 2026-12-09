@@ -59,6 +59,7 @@ function showAuth(mode) {
             : 'חדשים ב-Happy Puppy? <button type="button" data-switch="signup">יצירת חשבון</button>'
                 + ' · <button type="button" data-switch="delete">מחיקת חשבון</button>';
     authMessage.textContent = "";
+    authMessage.classList.remove("form-message-error");
     emailForm.reset();
     delete emailForm.dataset.submitted;
     nameInput.setCustomValidity("");
@@ -100,6 +101,7 @@ authSwitch.addEventListener("click", (event) => {
 
 document.querySelectorAll("[data-provider]").forEach((button) => {
     button.addEventListener("click", () => {
+        authMessage.classList.remove("form-message-error");
         authMessage.textContent = `התחברות באמצעות ${button.dataset.provider} תתאפשר לאחר הגדרת OAuth בשרת.`;
     });
 });
@@ -233,6 +235,7 @@ emailForm.addEventListener("submit", async (event) => {
 
     submitButton.disabled = true;
     authMessage.textContent = "";
+    authMessage.classList.remove("form-message-error");
     try {
         // In delete mode this call only checks the password; nothing is deleted until the user confirms.
         const response = await fetch(signingUp ? "/api/signup" : "/api/login", {
@@ -243,6 +246,7 @@ emailForm.addEventListener("submit", async (event) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
             authMessage.textContent = data.error || "אירעה שגיאה. נסו שוב.";
+            authMessage.classList.toggle("form-message-error", response.status === 401);
             return;
         }
         if (currentMode === "delete") {
@@ -299,8 +303,6 @@ deleteConfirm.addEventListener("click", async () => {
     }
 });
 
-authDialog.addEventListener("click", (event) => {
-    if (event.target === authDialog) {
-        authDialog.close();
-    }
+authDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
 });

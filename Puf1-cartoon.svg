@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <clipPath id="portrait">
+      <circle cx="80" cy="80" r="73" />
+    </clipPath>
+    <filter id="cartoon" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="0.65" result="soft" />
+      <feColorMatrix in="soft" type="saturate" values="1.55" result="color" />
+      <feComponentTransfer in="color">
+        <feFuncR type="discrete" tableValues="0 .18 .38 .62 .84 1" />
+        <feFuncG type="discrete" tableValues="0 .18 .38 .62 .84 1" />
+        <feFuncB type="discrete" tableValues="0 .18 .38 .62 .84 1" />
+      </feComponentTransfer>
+    </filter>
+  </defs>
+  <circle cx="80" cy="80" r="80" fill="#dfe9d9" />
+  <image href="/Puf1.png" x="0" y="-11" width="160" height="201"
+    clip-path="url(#portrait)" filter="url(#cartoon)" preserveAspectRatio="xMidYMin slice" />
+  <circle cx="80" cy="80" r="73" fill="none" stroke="#fffefa" stroke-width="5" />
+</svg>

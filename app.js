@@ -2,7 +2,6 @@ const userName = document.querySelector("#user-name");
 const appMessage = document.querySelector("#app-message");
 const logoutButton = document.querySelector("#logout-button");
 const dogSetup = document.querySelector("#dog-setup");
-const appHome = document.querySelector("#app-home");
 const dogForm = document.querySelector("#dog-form");
 const dogFormMessage = document.querySelector("#dog-form-message");
 const dogType = document.querySelector("#dog-type");
@@ -64,7 +63,6 @@ async function loadDogTypes() {
 
 if (dogSetupMode) {
     dogSetup.hidden = false;
-    appHome.hidden = true;
     document.querySelector("#welcome-intro").textContent =
         "ברוכים הבאים! ספרו לנו קצת על הכלב שלכם כדי שנתחיל.";
     loadDogTypes().catch(() => {
@@ -118,10 +116,7 @@ dogForm.addEventListener("submit", async (event) => {
 
         window.history.replaceState(null, "", "/app");
         dogSetup.hidden = true;
-        appHome.hidden = false;
-        document.querySelector("#profile-title").textContent = "פרטי הכלב נשמרו בהצלחה";
-        appHome.querySelector(".intro").textContent = "אפשר להמשיך להשתמש בחשבון.";
-        appMessage.textContent = `הפרטים של ${body.name} נשמרו.`;
+        document.querySelector("#welcome-intro").textContent = `הפרטים של ${body.name} נשמרו בהצלחה.`;
     } catch {
         dogFormMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב.";
     } finally {
