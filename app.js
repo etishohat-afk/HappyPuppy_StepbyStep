@@ -13,9 +13,33 @@ const existingDogSelect = document.querySelector("#existing-dog-select");
 const growthPlan = document.querySelector("#growth-plan");
 const dogPlanSummary = document.querySelector("#dog-plan-summary");
 const updateActionsButton = document.querySelector("#update-actions-button");
+const menuActionsButton = document.querySelector("#menu-update-actions");
 const dogSetupMode = new URLSearchParams(window.location.search).get("setup") === "dog";
 const dogIdFromUrl = new URLSearchParams(window.location.search).get("dogId");
 let currentDogId = null;
+
+const menuToggle = document.querySelector("#app-menu-toggle");
+const menuClose = document.querySelector("#app-menu-close");
+const menuBackdrop = document.querySelector("#app-menu-backdrop");
+
+function closeMenu() {
+    document.body.classList.remove("menu-open");
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute("aria-label", "פתיחת התפריט");
+}
+
+function toggleMenu() {
+    const isOpen = document.body.classList.toggle("menu-open");
+    menuToggle.setAttribute("aria-expanded", String(isOpen));
+    menuToggle.setAttribute("aria-label", isOpen ? "סגירת התפריט" : "פתיחת התפריט");
+}
+
+menuToggle.addEventListener("click", toggleMenu);
+menuClose.addEventListener("click", closeMenu);
+menuBackdrop.addEventListener("click", closeMenu);
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenu();
+});
 
 async function loadCurrentUser() {
     const response = await fetch("/api/me");
@@ -59,6 +83,7 @@ function addMessageItem(list, message) {
 function renderGrowthPlan(data) {
     const { dog } = data;
     currentDogId = dog.id;
+    menuActionsButton.disabled = false;
     document.querySelector("#program-dog-name").textContent = dog.name;
     document.querySelector("#welcome-intro").textContent = `הנה התוכנית האישית של ${dog.name}.`;
     document.querySelector("#activity-plan-title").textContent = `פעילויות מומלצות ל${dog.name}`;
@@ -122,6 +147,65 @@ function renderGrowthPlan(data) {
 updateActionsButton.addEventListener("click", () => {
     if (currentDogId === null) return;
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
+});
+
+menuActionsButton.addEventListener("click", () => {
+    if (currentDogId === null) return;
+    closeMenu();
+    window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
+});
+
+document.querySelector("#menu-ai-assistant").addEventListener("click", () => {
+    closeMenu();
+    document.querySelector("[data-ai-launcher]").click();
+});
+
+const accountDeleteDialog = document.querySelector("#account-delete-dialog");
+const accountDeleteForm = document.querySelector("#account-delete-form");
+const accountDeleteMessage = document.querySelector("#account-delete-message");
+document.querySelector("#menu-delete-account").addEventListener("click", () => {
+    closeMenu();
+    accountDeleteForm.reset();
+    accountDeleteMessage.textContent = "";
+    accountDeleteDialog.showModal();
+});
+
+function closeAccountDeleteDialog() {
+    accountDeleteDialog.close();
+}
+
+document.querySelector("#account-delete-close").addEventListener("click", closeAccountDeleteDialog);
+document.querySelector("#account-delete-cancel").addEventListener("click", closeAccountDeleteDialog);
+
+accountDeleteForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!accountDeleteForm.reportValidity()) return;
+
+    const submitButton = accountDeleteForm.querySelector(".account-delete-submit");
+    const formData = new FormData(accountDeleteForm);
+    submitButton.disabled = true;
+    accountDeleteMessage.textContent = "";
+    try {
+        const response = await fetch("/api/delete-account", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                email: formData.get("email"),
+                password: formData.get("password"),
+            }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            accountDeleteMessage.textContent = data.error || "לא ניתן למחוק את החשבון. בדקו את הפרטים ונסו שוב.";
+            return;
+        }
+        accountDeleteDialog.close();
+        window.location.assign("/");
+    } catch {
+        accountDeleteMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב.";
+    } finally {
+        submitButton.disabled = false;
+    }
 });
 
 async function loadGrowthPlan(dogId) {

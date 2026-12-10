@@ -37,6 +37,11 @@ Signup writes the user, consents, and initial session in one database
 transaction. Login creates a new session. Requests to `/app` and `/api/me`
 require a valid, unexpired session; visiting `/` while signed in redirects to
 `/app`. `POST /api/logout` revokes the current session and clears the cookie.
+The signed-in app has a permanent side menu on desktop and a hamburger menu on
+mobile. It links to the daily-actions checklist, opens the existing AI chat, and
+starts account deletion after collecting the user's email, password and explicit
+confirmation. User-profile and dog-profile editing are not implemented yet, so
+those menu items are disabled.
 
 After signup, `/app?setup=dog` welcomes the new user by name and collects their
 dog's details. Dog type and subtype options come from `public.dogsparams`; the
