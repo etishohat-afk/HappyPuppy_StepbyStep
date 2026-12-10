@@ -11,9 +11,27 @@
     <script src="ai-chat.js" defer></script>
 </head>
 
-<body>
+<body class="app-layout">
+    <aside class="app-sidebar" id="app-sidebar" aria-label="תפריט ראשי">
+        <div class="app-sidebar-heading">
+            <span class="app-sidebar-title">תפריט</span>
+            <button class="app-menu-close" id="app-menu-close" type="button" aria-label="סגירת התפריט">×</button>
+        </div>
+        <nav class="app-menu" aria-label="אפשרויות בחשבון">
+            <button class="app-menu-item" type="button" disabled>עדכון פרטי משתמש <span>בקרוב</span></button>
+            <button class="app-menu-item" type="button" disabled>עדכון פרטי כלב <span>בקרוב</span></button>
+            <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
+            <button class="app-menu-item app-menu-danger" id="menu-delete-account" type="button">ביטול רישום לאפליקציה</button>
+            <button class="app-menu-item" id="menu-ai-assistant" type="button">עוזר AI</button>
+        </nav>
+    </aside>
+    <button class="app-menu-backdrop" id="app-menu-backdrop" type="button" aria-label="סגירת התפריט" tabindex="-1"></button>
     <main class="page-shell">
         <header class="site-header">
+            <button class="app-menu-toggle" id="app-menu-toggle" type="button" aria-label="פתיחת התפריט"
+                aria-controls="app-sidebar" aria-expanded="false">
+                <span aria-hidden="true">☰</span>
+            </button>
             <a class="brand" href="/app" aria-label="Happy Puppy">
                 <span class="brand-mark" aria-hidden="true">
                     <img src="Puf1.png" alt="">
@@ -91,7 +109,7 @@
                     <legend>האם לכלב יש צרכים מיוחדים?</legend>
                     <label class="dog-checkbox">
                         <input name="hasSpecialNeeds" type="checkbox" disabled>
-                        <span>כן — יהיה זמין בהמשך</span>
+                        <span> יהיה זמין בהמשך</span>
                     </label>
                 </fieldset>
 
@@ -213,6 +231,29 @@
         </footer>
     </main>
 
+    <dialog class="account-delete-dialog" id="account-delete-dialog" aria-labelledby="account-delete-title">
+        <button class="ai-close" id="account-delete-close" type="button" aria-label="סגירה">×</button>
+        <h2 id="account-delete-title">ביטול הרישום ומחיקת החשבון</h2>
+        <p>החשבון, הכלבים וכל המידע שלהם יימחקו לצמיתות ולא ניתן יהיה לשחזר אותם. כדי לאשר, הזינו את פרטי ההתחברות.</p>
+        <form id="account-delete-form">
+            <label class="dog-field">
+                כתובת דוא״ל
+                <input name="email" type="email" autocomplete="username" maxlength="50" required>
+            </label>
+            <label class="dog-field">
+                סיסמה
+                <input name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            </label>
+            <label class="dog-checkbox account-delete-confirmation">
+                <input name="confirm" type="checkbox" required>
+                <span>אני מבין/ה שהמחיקה סופית.</span>
+            </label>
+            <p class="account-delete-message" id="account-delete-message" role="status" aria-live="polite"></p>
+            <button class="primary-button account-delete-submit" type="submit">מחיקת החשבון לצמיתות</button>
+            <button class="secondary-button account-delete-cancel" id="account-delete-cancel" type="button">ביטול</button>
+        </form>
+    </dialog>
+
     <button class="ai-launcher" data-ai-launcher type="button" aria-haspopup="dialog" aria-controls="ai-dialog"
         aria-label="אני צריך עצה">
         <span class="ai-launcher-mark" aria-hidden="true"><img src="AI_dog.jpg?v=2" alt=""></span>
@@ -231,7 +272,8 @@
                 במקרה של תסמין חמור או חשש לחירום, פנו מיד לווטרינר/ית.
             </p>
             <p class="ai-privacy-note">
-                השאלות שתכתבו יישלחו ל-OpenAI כדי ליצור תשובה, והשיחות יישמרו בחשבון שלכם כדי שתוכלו לחזור אליהן. אישור זה יישמר ולא יידרש שוב. אל תשתפו פרטים אישיים או מידע רגיש.
+                השאלות שתכתבו יישלחו ל-OpenAI כדי ליצור תשובה, והשיחות יישמרו בחשבון שלכם כדי שתוכלו לחזור אליהן. אישור
+                זה יישמר ולא יידרש שוב. אל תשתפו פרטים אישיים או מידע רגיש.
             </p>
             <label class="ai-consent-check">
                 <input id="ai-confirmation" type="checkbox">

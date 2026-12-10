@@ -127,6 +127,34 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#growth-plan')).toBeHidden();
     });
 
+    test('account menu adapts to mobile and opens existing features', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#menu-update-actions')).toBeEnabled();
+        await expect(page.locator('#app-sidebar')).toBeVisible();
+        await expect(page.locator('#app-menu-toggle')).toBeHidden();
+
+        await page.locator('#menu-update-actions').click();
+        await expect(page).toHaveURL(/\/app\/actions\?dogId=\d+/);
+
+        await page.goto('/app');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator('#app-menu-toggle')).toBeVisible();
+        await expect(page.locator('#app-sidebar')).toBeHidden();
+        await page.locator('#app-menu-toggle').click();
+        await expect(page.locator('#app-menu-toggle')).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('#app-sidebar')).toBeVisible();
+        await expect(page.getByRole('button', { name: /עדכון פרטי משתמש/ })).toBeDisabled();
+        await page.locator('#menu-delete-account').click();
+        await expect(page.locator('#account-delete-dialog')).toBeVisible();
+        await page.locator('#account-delete-cancel').click();
+        await page.locator('#app-menu-toggle').click();
+        await page.locator('#menu-ai-assistant').click();
+        await expect(page.locator('#ai-dialog')).toBeVisible();
+    });
+
     // Not tied to one requirement ID: a full cycle through the UI. Sign up, log out (we land
     // on the landing page again), then log in with the same email and password and check we
     // are on /app with our own name.
