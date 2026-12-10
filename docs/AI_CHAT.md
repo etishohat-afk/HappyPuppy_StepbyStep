@@ -1,19 +1,47 @@
 # AI chat
 
-Only the signed-in app includes the floating AI chat button. Before the first
-chat in a page visit, the user must confirm the Hebrew disclaimer and consent
-to sending questions to Anthropic. Closing the chat does not remove the
-floating button; the conversation remains in browser memory until the page is
-left or refreshed.
+Only the signed-in app includes the floating AI chat button.
 
-The backend sends chat messages to Anthropic's Messages API. It does not save
-the chat transcript. The `ANTHROPIC_API_KEY` is read server-side and must not
+## Consent
+
+The first time a user opens the chat, they must confirm the Hebrew disclaimer and
+consent to sending questions to OpenAI. The consent is saved in `public.userconsent`
+(`cns_type = 'ai_usage'`, `cns_granted = 1`, `cns_version = 'ai-v1'`). From then on
+the app asks the server (`GET /api/ai/consent`), sees it was granted and skips the
+consent screen. The server also refuses chat questions (`403`) from a user who has
+not consented, so the check cannot be bypassed from the browser.
+
+## Conversations
+
+Conversations are saved per user in `public.aiconversation` (title = start of the
+first question, `aic_updatedt` = last activity) and `public.aimessage` (role
+`user`/`assistant` and text). Both tables cascade-delete with the user.
+
+In the chat header, **שיחה חדשה** starts an empty conversation and **שיחות קודמות**
+lists the user's old conversations (newest first, up to 30). Choosing one loads its
+messages and the user can keep writing in it.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/ai/consent` / `POST /api/ai/consent` | Read / record the AI consent. |
+| `GET /api/ai/conversations` | List the user's conversations. |
+| `GET /api/ai/conversations/:id` | Messages of one conversation (`404` if it is not the user's). |
+| `POST /api/ai/chat` | Body `{ message, conversationId? }`. Without `conversationId` a new conversation is created. Returns `{ answer, conversationId }`. |
+
+The server, not the browser, builds the history sent to the AI: only the last 6
+saved messages of the conversation, plus the new question.
+
+The backend sends chat messages to OpenAI's Chat Completions API. The `OPENAI_API_KEY` is read server-side and must not
 be exposed in frontend code or committed to Git. Add the key to the existing
 local `.env` file (do not overwrite other settings); `.env.example` shows the
-required names. `ANTHROPIC_MODEL` is optional and defaults to
-`claude-sonnet-5-5`.
+required names. `OPENAI_MODEL` is optional and defaults to
+`gpt-4.1-nano`.
 
-The chat endpoint requires a signed-in session, limits each IP address to 20
-requests per 15 minutes, and bounds the length of requests and conversation
-history. The assistant is instructed to provide general information only and
+To keep token usage (and cost) low, the system prompt is short and in English,
+the default model is the cheapest one, replies are capped at 400 tokens, and
+only the last 6 messages of the conversation are sent with each question. A new
+conversation is sent without any history.
+
+The chat endpoints require a signed-in session. The chat route limits each IP
+address to 20 requests per 15 minutes and each message to 2,000 characters. The assistant is instructed to provide general information only and
 not to diagnose or prescribe treatment.

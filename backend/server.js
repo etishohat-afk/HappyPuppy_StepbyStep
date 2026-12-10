@@ -7,6 +7,9 @@ const {
     createSession, getSessionUser, deleteSession, SESSION_LIFETIME_MS, pool,
 } = require('./passwordService');
 const { getAIReply } = require('./aiService');
+const {
+    hasAIConsent, recordAIConsent, listConversations, getConversation, getRecentMessages, saveExchange,
+} = require('./aiChatStore');
 
 const ROOT = path.join(__dirname, '..');
 const app = express();
@@ -83,7 +86,6 @@ const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128; // caps scrypt work per request
 // Version of the consent text shown at signup. Bump it when the wording changes and keep the old text.
 const CONSENT_VERSION = 'v1';
-const MAX_AI_MESSAGES = 21;
 const MAX_AI_MESSAGE_LENGTH = 2000;
 const AI_RATE_WINDOW_MS = 15 * 60 * 1000;
 const AI_MAX_REQUESTS_PER_WINDOW = 20;
@@ -91,6 +93,12 @@ const AI_MAX_RATE_LIMIT_KEYS = 5000;
 const aiRateLimits = new Map();
 
 const isString = (v) => typeof v === 'string';
+
+// Conversation ids are positive integers that fit the integer column; anything else gives null.
+function parseConversationId(value) {
+    const id = typeof value === 'string' && /^\d{1,9}$/.test(value) ? Number(value) : value;
+    return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
+}
 
 function limitAIRequests(req, res, next) {
     const now = Date.now();
@@ -147,49 +155,98 @@ app.get('/api/me', async (req, res, next) => {
     }
 });
 
-app.post('/api/ai/chat', limitAIRequests, async (req, res, next) => {
+// Returns the signed-in user, or answers 401 and returns null.
+async function requireAIUser(req, res) {
     const token = getSessionToken(req);
+    const user = await getSessionUser(token);
+    if (!user) {
+        if (token) clearSessionCookie(res);
+        res.status(401).json({ error: 'יש להתחבר כדי להשתמש בצ׳אט.' });
+        return null;
+    }
+    res.set('Cache-Control', 'no-store');
+    return user;
+}
+
+// Has the user already agreed to send chat questions to the AI provider? (asked once, at first use)
+app.get('/api/ai/consent', async (req, res, next) => {
+    try {
+        const user = await requireAIUser(req, res);
+        if (!user) return;
+        res.json({ granted: await hasAIConsent(user.user_id) });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/ai/consent', async (req, res, next) => {
+    try {
+        const user = await requireAIUser(req, res);
+        if (!user) return;
+        await recordAIConsent(user.user_id);
+        res.status(201).json({ granted: true });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/api/ai/conversations', async (req, res, next) => {
+    try {
+        const user = await requireAIUser(req, res);
+        if (!user) return;
+        res.json({ conversations: await listConversations(user.user_id) });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// Unknown and other users' conversations both return 404.
+app.get('/api/ai/conversations/:conversationId', async (req, res, next) => {
+    try {
+        const user = await requireAIUser(req, res);
+        if (!user) return;
+        const conversationId = parseConversationId(req.params.conversationId);
+        const conversation = conversationId && await getConversation(user.user_id, conversationId);
+        if (!conversation) return res.status(404).json({ error: 'השיחה לא נמצאה.' });
+        res.json(conversation);
+    } catch (err) {
+        next(err);
+    }
+});
+
+// Body: { message, conversationId? }. Without conversationId a new conversation is started.
+// The history sent to the AI is read from the database (last few messages only), not from the browser.
+app.post('/api/ai/chat', limitAIRequests, async (req, res, next) => {
     let user;
     try {
-        user = await getSessionUser(token);
+        user = await requireAIUser(req, res);
     } catch (error) {
         return next(error);
     }
-    if (!user) {
-        if (token) clearSessionCookie(res);
-        return res.status(401).json({ error: 'יש להתחבר כדי להשתמש בצ׳אט.' });
-    }
+    if (!user) return;
 
-    const { messages } = req.body || {};
-    if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_AI_MESSAGES) {
-        return res.status(400).json({ error: 'לא ניתן לשלוח את השיחה הזו. התחילו שיחה חדשה.' });
-    }
-
-    let totalLength = 0;
-    const cleanMessages = [];
-    for (let index = 0; index < messages.length; index += 1) {
-        const message = messages[index];
-        const expectedRole = index % 2 === 0 ? 'user' : 'assistant';
-        if (!message || message.role !== expectedRole || !isString(message.content)) {
-            return res.status(400).json({ error: 'מבנה השיחה אינו תקין.' });
-        }
-        const content = message.content.trim();
-        if (!content || content.length > MAX_AI_MESSAGE_LENGTH) {
-            return res.status(400).json({ error: 'כל הודעה צריכה להכיל עד 2,000 תווים.' });
-        }
-        totalLength += content.length;
-        cleanMessages.push({ role: expectedRole, content });
-    }
-    if (totalLength > 9000) {
-        return res.status(400).json({ error: 'השיחה ארוכה מדי. התחילו שיחה חדשה.' });
-    }
-    if (messages[messages.length - 1].role !== 'user') {
-        return res.status(400).json({ error: 'יש לשלוח שאלה חדשה כדי להמשיך.' });
+    const { message, conversationId: rawConversationId } = req.body || {};
+    const question = isString(message) ? message.trim() : '';
+    if (!question || question.length > MAX_AI_MESSAGE_LENGTH) {
+        return res.status(400).json({ error: 'ההודעה צריכה להכיל עד 2,000 תווים.' });
     }
 
     try {
-        res.set('Cache-Control', 'no-store');
-        res.json({ answer: await getAIReply(cleanMessages) });
+        if (!await hasAIConsent(user.user_id)) {
+            return res.status(403).json({ error: 'יש לאשר את השימוש בצ׳אט לפני שמתחילים.' });
+        }
+        let conversationId = null;
+        let history = [];
+        if (rawConversationId !== undefined && rawConversationId !== null) {
+            conversationId = parseConversationId(rawConversationId);
+            if (!conversationId || !await getConversation(user.user_id, conversationId)) {
+                return res.status(404).json({ error: 'השיחה לא נמצאה.' });
+            }
+            history = await getRecentMessages(conversationId);
+        }
+        const answer = await getAIReply([...history, { role: 'user', content: question }]);
+        const savedId = await saveExchange(user.user_id, conversationId, question, answer);
+        res.json({ answer, conversationId: savedId });
     } catch (error) {
         if (error.code === 'AI_NOT_CONFIGURED') {
             return res.status(503).json({ error: 'הצ׳אט עדיין לא הוגדר. פנו למנהל/ת המערכת.' });
@@ -204,8 +261,11 @@ app.post('/api/ai/chat', limitAIRequests, async (req, res, next) => {
             console.error('AI chat provider authentication failed');
             return res.status(503).json({ error: 'הגדרת שירות ה-AI אינה תקינה. פנו למנהל/ת המערכת.' });
         }
-        console.error('AI chat provider error:', error.code || 'unknown');
-        return res.status(502).json({ error: 'לא ניתן לקבל תשובה כרגע. נסו שוב מאוחר יותר.' });
+        if (typeof error.code === 'string' && error.code.startsWith('AI_')) {
+            console.error('AI chat provider error:', error.code);
+            return res.status(502).json({ error: 'לא ניתן לקבל תשובה כרגע. נסו שוב מאוחר יותר.' });
+        }
+        return next(error);
     }
 });
 
