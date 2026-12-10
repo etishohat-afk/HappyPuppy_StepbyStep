@@ -51,8 +51,12 @@ which plan to view. The list endpoint requires a valid session and scopes its
 query to that user's `dog_owner`.
 
 The dog form requires a name, type, subtype, weight, birthdate, activity level,
-and sex. Optional checkboxes default to `0`. `dog_activitylevel` is required in
-both the form and `database_backup.sql`.
+and sex. Optional checkboxes default to `0`. The special-needs checkbox is
+disabled until that feature is implemented and new dogs are saved with
+`dog_isspecialneeds = 0`. Medication details are optional; when entered, all
+four fields (name, daily frequency, integer dosage, and unit) are required and
+saved with the dog in one transaction. `dog_activitylevel` is required in both
+the form and `database_backup.sql`.
 
 After saving the first dog, the app opens its personal growth plan and stores the
 dog ID in the `/app?dogId=<id>` URL so the plan can be loaded again after a
@@ -68,15 +72,13 @@ exercises not yet recorded in `dogtraining`. Training exercises are ordered by
 their level and ID. If the dog is less than one month old, no food level is
 available and the screen says so instead of inventing a recommendation.
 
-The profile summary also displays the saved activity, sex, first-dog,
-special-needs and spayed/neutered values. The `specialconditions` and
-`dogspecialneeds` tables are not implemented, so a dog flagged as having special
-needs gets a clear notice that the plan cannot tailor advice to those needs.
-`dogmedications` records existing medication and is not a recommendations
-source; the plan explicitly says that no medication recommendations are
-available and directs users to a veterinarian. The update button is a disabled
-placeholder until the dog-edit flow is implemented. All recommendation texts
-and data are mock course-project content, not verified veterinary advice.
+The profile summary displays activity, sex, first-dog and spayed/neutered
+values. Special-needs information is not shown in the plan while that feature is
+unavailable. The plan does not include medication recommendations;
+`dogmedications` records user-entered medication and is shown only in the daily
+checklist. The update button is a disabled placeholder until the dog-edit flow
+is implemented. All recommendation texts and data are mock course-project
+content, not verified veterinary advice.
 
 ### Database setup
 

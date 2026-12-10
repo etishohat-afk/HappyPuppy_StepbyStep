@@ -68,11 +68,11 @@ CREATE TABLE public.dogmedications (
     dogmed_medication character varying(100),
     dogmed_frequency character varying(50),
     dogmed_updatedt timestamp without time zone DEFAULT now() NOT NULL,
-    dogmed_dosage numeric(8,2),
+    dogmed_dosage integer,
     dogmed_unit character varying(20),
     dogmed_startdt date,
     dogmed_enddt date,
-    CONSTRAINT dogmedications_dogmed_dosage_check CHECK ((dogmed_dosage > (0)::numeric)),
+    CONSTRAINT dogmedications_dogmed_dosage_check CHECK ((dogmed_dosage > 0)),
     CONSTRAINT dogmedications_dates_check CHECK (((dogmed_enddt IS NULL) OR (dogmed_startdt IS NULL) OR (dogmed_enddt >= dogmed_startdt)))
 );
 
@@ -733,7 +733,7 @@ ALTER TABLE ONLY public.users ALTER COLUMN user_id SET DEFAULT nextval('public.u
 --
 
 -- 1 row(s) for public.dogmedications
-INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'mg', '2026-10-30');
+INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'מ״ג', '2026-10-30');
 
 
 --
@@ -741,7 +741,7 @@ INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, d
 --
 
 -- 1 row(s) for public.dogs
-INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_activitylevel, dog_ismale, dog_isspayed) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '1', '1', '2026-11-15 20:02:45.370755', '2', '1', '1');
+INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_activitylevel, dog_ismale, dog_isspayed) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '0', '1', '2026-11-15 20:02:45.370755', '2', '1', '1');
 
 
 --

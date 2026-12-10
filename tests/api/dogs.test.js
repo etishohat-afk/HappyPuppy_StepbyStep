@@ -80,12 +80,39 @@ test('5.1.1 dogs: a valid dog is saved for the signed-in owner', async () => {
     const res = await client.post('/api/dogs', validDog());
     assert.equal(res.status, 201);
     const { rows } = await pool.query(
-        `SELECT d.dog_name, d.dog_weight::text AS w, d.dog_activitylevel, d.dog_isactive, d.dog_ismale
+        `SELECT d.dog_name, d.dog_weight::text AS w, d.dog_activitylevel, d.dog_isactive,
+                d.dog_ismale, d.dog_isspecialneeds
            FROM public.dogs d WHERE d.dog_id = $1`, [res.json.dogId]);
     assert.equal(rows[0].dog_name, 'Rex');
     assert.equal(rows[0].w, '12.50');
     assert.equal(rows[0].dog_activitylevel, 2);
     assert.equal(rows[0].dog_isactive, 1);
+    assert.equal(rows[0].dog_isspecialneeds, 0);
+});
+
+test('5.1.1 dogs: registration saves complete medication details as integer dosage', async () => {
+    const saved = await client.post('/api/dogs', {
+        ...validDog(),
+        medication: { name: 'Mock treatment', frequency: '4', dosage: '500', unit: 'מ״ג' },
+    });
+    assert.equal(saved.status, 201);
+
+    const { rows } = await pool.query(
+        `SELECT dogmed_medication, dogmed_frequency, dogmed_dosage, dogmed_unit,
+                pg_typeof(dogmed_dosage)::text AS dosage_type
+           FROM public.dogmedications WHERE dogmed_dogid = $1`,
+        [saved.json.dogId]);
+    assert.deepEqual(rows[0], {
+        dogmed_medication: 'Mock treatment',
+        dogmed_frequency: '4 פעמים ביום',
+        dogmed_dosage: 500,
+        dogmed_unit: 'מ״ג',
+        dosage_type: 'integer',
+    });
+
+    const checklist = await client.get(`/api/dogs/${saved.json.dogId}/checklist`);
+    assert.equal(checklist.status, 200);
+    assert.equal(checklist.json.medications[0].dailyDoses, 4);
 });
 
 test('5.1.2 dogs: personal plan combines profile, food, activity and training data', async () => {
@@ -96,6 +123,7 @@ test('5.1.2 dogs: personal plan combines profile, food, activity and training da
     assert.equal(res.status, 200);
     assert.equal(res.json.dog.name, 'Rex');
     assert.equal(res.json.dog.activity_level, 2);
+    assert.equal('has_special_needs' in res.json.dog, false);
     assert.equal(typeof res.json.dog.food_and_feeding, 'string');
     assert.ok(res.json.activities.length > 0);
     assert.ok(res.json.training.length > 0);
@@ -140,6 +168,10 @@ test('5.1.1 dogs: invalid input returns 400', async () => {
         'activity out of range': { activityLevel: 4 },  // allowed: 1, 2 or 3
         'sex missing': { isMale: undefined },
         'checkbox not boolean': { isFirst: 'yes' },
+        'partial medication': { medication: { name: 'Incomplete treatment' } },
+        'fractional dosage': {
+            medication: { name: 'Mock treatment', frequency: '4', dosage: '1.5', unit: 'מ״ג' },
+        },
     };
     for (const [label, override] of Object.entries(cases)) {
         const res = await client.post('/api/dogs', { ...validDog(), ...override });

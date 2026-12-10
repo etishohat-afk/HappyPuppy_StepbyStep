@@ -352,8 +352,7 @@ app.get('/api/dogs/:dogId/program', async (req, res, next) => {
         const { rows: dogRows } = await pool.query(
             `SELECT d.dog_id AS id, d.dog_name AS name, d.dog_weight::text AS weight,
                     d.dog_activitylevel AS activity_level, d.dog_isfirst AS is_first,
-                    d.dog_isspecialneeds AS has_special_needs, d.dog_ismale AS is_male,
-                    d.dog_isspayed AS is_spayed, p.doprm_type AS type,
+                d.dog_ismale AS is_male, d.dog_isspayed AS is_spayed, p.doprm_type AS type,
                     p.doprm_subtype AS subtype, s.age_months, s.age_level,
                     s.age_name, s.weight_level, f.forec_recommend AS food_and_feeding
                FROM public.dogs AS d
@@ -733,6 +732,8 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
 });
 
 app.post('/api/dogs', async (req, res, next) => {
+    let client;
+    let inTransaction = false;
     try {
         const token = getSessionToken(req);
         const user = await getSessionUser(token);
@@ -742,7 +743,7 @@ app.post('/api/dogs', async (req, res, next) => {
         }
 
         const {
-            name, typeId, weight, birthdate, isFirst, hasSpecialNeeds, activityLevel, isMale, isSpayed,
+            name, typeId, weight, birthdate, isFirst, activityLevel, isMale, isSpayed, medication,
         } = req.body || {};
         const cleanName = isString(name) ? name.trim() : '';
         if (!cleanName || cleanName.length > 15) {
@@ -766,9 +767,8 @@ app.post('/api/dogs', async (req, res, next) => {
         const optionalBoolean = (value) => value === undefined ? 0
             : typeof value === 'boolean' ? Number(value) : null;
         const firstValue = optionalBoolean(isFirst);
-        const specialNeedsValue = optionalBoolean(hasSpecialNeeds);
         const spayedValue = optionalBoolean(isSpayed);
-        if (firstValue === null || specialNeedsValue === null || spayedValue === null) {
+        if (firstValue === null || spayedValue === null) {
             return res.status(400).json({ error: 'אחד מערכי תיבות הסימון אינו תקין.' });
         }
         if (!Number.isInteger(activityLevel) || activityLevel < 1 || activityLevel > 3) {
@@ -778,25 +778,82 @@ app.post('/api/dogs', async (req, res, next) => {
             return res.status(400).json({ error: 'יש לבחור זכר או נקבה.' });
         }
 
-        const { rows } = await pool.query(
+        if (medication !== undefined && medication !== null &&
+            (typeof medication !== 'object' || Array.isArray(medication))) {
+            return res.status(400).json({ error: 'פרטי הטיפול התרופתי אינם תקינים.' });
+        }
+        const medicationInput = medication || {};
+        const medicationText = (value) => value === undefined || value === null
+            ? '' : isString(value) ? value.trim() : null;
+        const medicationName = medicationText(medicationInput.name);
+        const medicationFrequency = medicationText(medicationInput.frequency);
+        const medicationDosage = medicationText(medicationInput.dosage);
+        const medicationUnit = medicationText(medicationInput.unit);
+        const hasMedicationDetails = [
+            medicationName, medicationFrequency, medicationDosage, medicationUnit,
+        ].some((value) => value !== '');
+        if ([medicationName, medicationFrequency, medicationDosage, medicationUnit].includes(null) ||
+            (hasMedicationDetails && (
+                !medicationName || medicationName.length > 100 ||
+                !/^[1-9]\d*$/.test(medicationFrequency) ||
+                !Number.isSafeInteger(Number(medicationFrequency)) ||
+                !/^[1-9]\d*$/.test(medicationDosage) ||
+                !Number.isSafeInteger(Number(medicationDosage)) || Number(medicationDosage) > 2147483647 ||
+                !medicationUnit || medicationUnit.length > 20
+            ))) {
+            return res.status(400).json({ error: 'יש למלא את כל פרטי הטיפול התרופתי בערכים תקינים.' });
+        }
+
+        client = await pool.connect();
+        await client.query('BEGIN');
+        inTransaction = true;
+        const { rows } = await client.query(
             `INSERT INTO public.dogs
                  (dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst,
                   dog_isspecialneeds, dog_isactive, dog_activitylevel, dog_ismale, dog_isspayed)
-             SELECT $1, $2, p.doprm_id, $4, $5, $6, $7, 1, $8, $9, $10
+             SELECT $1, $2, p.doprm_id, $4, $5, $6, 0, 1, $7, $8, $9
                FROM public.dogsparams AS p
               WHERE p.doprm_id = $3
              RETURNING dog_id`,
             [
                 user.user_id, cleanName, typeId, weight, birthdate, firstValue,
-                specialNeedsValue, activityLevel, Number(isMale), spayedValue,
+                activityLevel, Number(isMale), spayedValue,
             ]
         );
         if (rows.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
             return res.status(400).json({ error: 'סוג או תת-סוג הכלב שנבחרו אינם קיימים.' });
         }
+        if (hasMedicationDetails) {
+            await client.query(
+                `INSERT INTO public.dogmedications
+                    (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage,
+                     dogmed_unit, dogmed_startdt)
+                 VALUES ($1, $2, $3, $4, $5, current_date)`,
+                [
+                    rows[0].dog_id,
+                    medicationName,
+                    `${medicationFrequency} פעמים ביום`,
+                    Number(medicationDosage),
+                    medicationUnit,
+                ]
+            );
+        }
+        await client.query('COMMIT');
+        inTransaction = false;
         res.status(201).json({ ok: true, dogId: rows[0].dog_id });
     } catch (err) {
+        if (client && inTransaction) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                return next(rollbackError);
+            }
+        }
         next(err);
+    } finally {
+        if (client) client.release();
     }
 });
 
