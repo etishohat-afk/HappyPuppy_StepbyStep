@@ -97,7 +97,10 @@ session is created.
 ## Consent types
 
 `userconsent.cns_type` must be a code from the `consenttype` lookup table
-(`marketing`, `ai_usage`); a foreign key rejects anything else. To allow a new
+(`marketing`, `ai_usage`); a foreign key rejects anything else.
+`marketing` is the optional signup checkbox. `ai_usage` is recorded the first time
+the user opens the AI chat (see `docs/AI_CHAT.md`); the chat then skips the consent
+question. The latest row per user and type is the current state. To allow a new
 consent type, insert a row into `consenttype` in `database_backup.sql`.
 
 ## Food recommendations

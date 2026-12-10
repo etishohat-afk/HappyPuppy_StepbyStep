@@ -1,8 +1,8 @@
 'use strict';
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
-const SYSTEM_PROMPT = `את/ה העוזר/ת הידידותי/ת של Happy Puppy. השב/י בדרך כלל בעברית, והתאם/י את השפה לשפת המשתמש.
-ספק/י מידע כללי, ברור וזהיר, בעיקר בנושאי כלבים. אינך וטרינר/ית: אל תאבחן/י, אל תקבע/י מינוני תרופות ואל תמליץ/י על שינוי טיפול. הסבר/י שמידע והמלצות אינם תחליף לבדיקה וטרינרית, ושיש להתאים אותם להיכרות של הבעלים עם הכלב ולמצבו. במקרה של תסמין חמור או חשש לחירום, הפנה/י מיד לווטרינר. אם חסר הקשר חשוב, שאל/י שאלת הבהרה.`;
+const DEFAULT_MODEL = 'gpt-4.1-nano';
+const SYSTEM_PROMPT = `You are Happy Puppy's dog assistant. Reply in the user's language (Hebrew by default), briefly and clearly.
+Give general, cautious dog-care info only. You are not a vet: do not diagnose, give medication doses, or change treatment. Say advice does not replace a vet visit. For severe symptoms or emergencies, tell them to see a vet immediately. Ask a short clarifying question if key context is missing.`;
 
 function createAIError(code) {
     const error = new Error(code);
@@ -11,25 +11,23 @@ function createAIError(code) {
 }
 
 async function getAIReply(messages) {
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
         throw createAIError('AI_NOT_CONFIGURED');
     }
 
     let response;
     try {
-        response = await fetch('https://api.anthropic.com/v1/messages', {
+        response = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
-                'x-api-key': apiKey,
-                'anthropic-version': '2023-06-01',
+                authorization: `Bearer ${apiKey}`,
             },
             body: JSON.stringify({
-                model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
-                max_tokens: 800,
-                system: SYSTEM_PROMPT,
-                messages,
+                model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
+                max_completion_tokens: 400,
+                messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
             }),
             signal: AbortSignal.timeout(30_000),
         });
@@ -53,13 +51,8 @@ async function getAIReply(messages) {
         throw createAIError('AI_INVALID_RESPONSE');
     }
 
-    const answer = Array.isArray(result.content)
-        ? result.content
-            .filter((block) => block.type === 'text' && typeof block.text === 'string')
-            .map((block) => block.text)
-            .join('\n')
-            .trim()
-        : '';
+    const content = result?.choices?.[0]?.message?.content;
+    const answer = typeof content === 'string' ? content.trim() : '';
     if (!answer) {
         throw createAIError('AI_INVALID_RESPONSE');
     }
