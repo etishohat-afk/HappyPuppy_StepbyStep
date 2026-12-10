@@ -90,8 +90,8 @@
                 <fieldset class="dog-choice-field">
                     <legend>האם לכלב יש צרכים מיוחדים?</legend>
                     <label class="dog-checkbox">
-                        <input name="hasSpecialNeeds" type="checkbox">
-                        <span>כן</span>
+                        <input name="hasSpecialNeeds" type="checkbox" disabled>
+                        <span>כן — יהיה זמין בהמשך</span>
                     </label>
                 </fieldset>
 
@@ -127,6 +127,26 @@
                     </label>
                 </fieldset>
 
+                <fieldset class="dog-choice-field medication-fields" id="dog-medication-fields">
+                    <legend>טיפול תרופתי (לא חובה)</legend>
+                    <label class="dog-field">
+                        שם התרופה
+                        <input name="medicationName" type="text" maxlength="100">
+                    </label>
+                    <label class="dog-field">
+                        מספר פעמים ביום
+                        <input name="medicationFrequency" type="number" inputmode="numeric" min="1" step="1">
+                    </label>
+                    <label class="dog-field">
+                        כמות לכל פעם
+                        <input name="medicationDosage" type="number" inputmode="numeric" min="1" step="1">
+                    </label>
+                    <label class="dog-field">
+                        יחידות מידה
+                        <input name="medicationUnit" type="text" maxlength="20" value="מ״ג">
+                    </label>
+                </fieldset>
+
                 <button class="primary-button dog-submit" type="submit">שמירת פרטי הכלב</button>
                 <p class="dog-form-message" id="dog-form-message" role="status" aria-live="polite"></p>
             </form>
@@ -155,10 +175,6 @@
             </header>
 
             <dl class="dog-plan-summary" id="dog-plan-summary" aria-label="פרטי הכלב"></dl>
-            <p class="special-needs-note" id="special-needs-note" hidden>
-                סומנו צרכים מיוחדים, אך אין במאגר פירוט או המלצות ייעודיות עבורם. לקבלת הנחיות שמתאימות לכלב, פנו
-                לווטרינר/ית.
-            </p>
 
             <div class="program-cards">
                 <section class="program-card" aria-labelledby="food-plan-title">
@@ -179,13 +195,6 @@
                     <ul id="program-training"></ul>
                 </section>
 
-                <section class="program-card" aria-labelledby="medication-plan-title">
-                    <p class="program-card-icon" aria-hidden="true">💊</p>
-                    <h3 id="medication-plan-title">המלצות לתרופות</h3>
-                    <p id="program-medications">
-                        אין במאגר המלצות תרופתיות. אין לתת תרופות לכלב ללא הנחיה מפורשת מווטרינר/ית.
-                    </p>
-                </section>
             </div>
 
             <div class="program-update-placeholder">

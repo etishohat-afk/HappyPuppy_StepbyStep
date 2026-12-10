@@ -70,8 +70,11 @@ function renderMedications(medications) {
         const name = document.createElement("strong");
         name.textContent = medication.name || "תרופה ללא שם";
         const dosage = document.createElement("span");
-        dosage.textContent = [medication.dosage, medication.unit, medication.frequency]
-            .filter(Boolean).join(" ");
+        dosage.dir = "rtl";
+        dosage.textContent = [
+            medication.dosage && medication.unit ? `${medication.dosage} ${medication.unit}` : medication.dosage,
+            medication.frequency,
+        ].filter(Boolean).join(", ");
         details.append(name, dosage);
 
         const input = document.createElement("input");

@@ -60,6 +60,8 @@ test('checklist: owner can save and reload the latest state without replacing un
     assert.equal(initial.json.lastUpdated, null);
     assert.ok(initial.json.activities.length > 0);
     assert.ok(initial.json.training.length > 0);
+    assert.ok(initial.json.activities.every((item) => !item.completed));
+    assert.ok(initial.json.training.every((item) => !item.completed));
     assert.deepEqual(initial.json.feedings.map((item) => item.slot), [1, 2, 3, 4, 5]);
     assert.ok(initial.json.feedings.every((item) => !item.completed));
     assert.equal(initial.json.medications.find((item) => item.id === supportedMedicationId).dailyDoses, 4);

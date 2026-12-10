@@ -6,6 +6,7 @@ const dogForm = document.querySelector("#dog-form");
 const dogFormMessage = document.querySelector("#dog-form-message");
 const dogType = document.querySelector("#dog-type");
 const dogSubtype = document.querySelector("#dog-subtype");
+const medicationFields = Array.from(document.querySelectorAll("#dog-medication-fields input"));
 const existingDogs = document.querySelector("#existing-dogs");
 const existingDogForm = document.querySelector("#existing-dog-form");
 const existingDogSelect = document.querySelector("#existing-dog-select");
@@ -79,9 +80,7 @@ function renderGrowthPlan(data) {
     addSummaryItem("רמת פעילות", ({ 1: "לא פעיל", 2: "פעיל", 3: "פעיל מאוד" })[dog.activity_level]);
     addSummaryItem("מין", dog.is_male ? "זכר" : "נקבה");
     addSummaryItem("כלב ראשון", dog.is_first ? "כן" : "לא");
-    addSummaryItem("צרכים מיוחדים", dog.has_special_needs ? "כן" : "לא");
     addSummaryItem("מסורס/מעוקרת", dog.is_spayed ? "כן" : "לא");
-    document.querySelector("#special-needs-note").hidden = !dog.has_special_needs;
 
     document.querySelector("#program-food").textContent = dog.food_and_feeding ||
         "עדיין אין במאגר התאמת מזון לכלב בגיל זה. לא נציג המלצה משוערת.";
@@ -276,6 +275,15 @@ dogType.addEventListener("change", () => {
     }
 });
 
+medicationFields.forEach((input) => {
+    input.addEventListener("input", () => {
+        const hasMedicationDetails = medicationFields
+            .filter((field) => field.name !== "medicationUnit")
+            .some((field) => field.value.trim() !== "");
+        medicationFields.forEach((field) => { field.required = hasMedicationDetails; });
+    });
+});
+
 dogForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!dogForm.reportValidity()) {
@@ -283,16 +291,23 @@ dogForm.addEventListener("submit", async (event) => {
     }
 
     const formData = new FormData(dogForm);
+    const hasMedicationDetails = ["medicationName", "medicationFrequency", "medicationDosage"]
+        .some((name) => formData.get(name).trim() !== "");
     const body = {
         name: formData.get("name").trim(),
         typeId: Number(formData.get("subtype")),
         weight: formData.get("weight"),
         birthdate: formData.get("birthdate"),
         isFirst: formData.has("isFirst"),
-        hasSpecialNeeds: formData.has("hasSpecialNeeds"),
         activityLevel: Number(formData.get("activityLevel")),
         isMale: formData.get("isMale") === "1",
         isSpayed: formData.has("isSpayed"),
+        medication: hasMedicationDetails ? {
+            name: formData.get("medicationName"),
+            frequency: formData.get("medicationFrequency"),
+            dosage: formData.get("medicationDosage"),
+            unit: formData.get("medicationUnit"),
+        } : null,
     };
 
     const submitButton = dogForm.querySelector(".dog-submit");

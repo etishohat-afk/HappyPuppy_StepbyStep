@@ -442,17 +442,6 @@ input:focus-visible {
     overflow-wrap: anywhere;
 }
 
-.special-needs-note {
-    margin: 14px 0 0;
-    padding: 12px 14px;
-    border: 1px solid #e8d8ae;
-    border-radius: 12px;
-    color: #665735;
-    background: #fff8e9;
-    font-size: 12px;
-    line-height: 1.65;
-}
-
 .program-cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -757,6 +746,13 @@ input:focus-visible {
     color: #536157;
     font-size: 12px;
     font-weight: 600;
+}
+
+.medication-fields {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
 }
 
 .dog-checkbox {
@@ -1258,6 +1254,10 @@ input:focus-visible {
     .dog-field,
     .dog-choice-field {
         font-size: 12px;
+    }
+
+    .medication-fields {
+        grid-template-columns: 1fr;
     }
 
     .section-heading {
