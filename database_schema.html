@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Happy Puppy | ERD ו-UML למסד הנתונים</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #17243b;
+            --muted: #64748b;
+            --line: #dce4ef;
+            --surface: #fff;
+            --canvas: #f5f7fb;
+            --accent: #4967d2;
+            --accent-soft: #edf1ff;
+            --dog: #d97706;
+            --accounts: #4967d2;
+            --activity: #0e8a72;
+            --learning: #8154bd;
+            --ai: #c04c79;
+            font-family: "Segoe UI", Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            background: var(--canvas);
+        }
+
+        button {
+            font: inherit;
+        }
+
+        .page {
+            width: min(1500px, calc(100% - 40px));
+            margin: 0 auto;
+            padding: 32px 0 64px;
+        }
+
+        .hero {
+            padding: 28px;
+            border: 1px solid var(--line);
+            border-radius: 20px;
+            background: linear-gradient(120deg, #fff 55%, #eef2ff);
+            box-shadow: 0 10px 35px #22365a0a;
+        }
+
+        .eyebrow {
+            margin: 0 0 8px;
+            color: var(--accent);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        h1,
+        h2,
+        h3,
+        p {
+            margin-top: 0;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+            font-size: clamp(26px, 4vw, 38px);
+        }
+
+        .subtitle {
+            max-width: 760px;
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        .stats,
+        .legend,
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stats {
+            margin-top: 22px;
+        }
+
+        .stat,
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 11px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--muted);
+            background: var(--surface);
+            font-size: 12px;
+        }
+
+        .stat strong {
+            color: var(--ink);
+            font-size: 14px;
+        }
+
+        .toolbar {
+            justify-content: space-between;
+            margin: 24px 0 12px;
+        }
+
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .tab {
+            padding: 10px 16px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            color: var(--muted);
+            background: var(--surface);
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .tab[aria-selected="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .panel {
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--surface);
+            box-shadow: 0 10px 35px #22365a0a;
+        }
+
+        .panel[hidden] {
+            display: none;
+        }
+
+        .panel-heading {
+            padding: 20px 22px 0;
+        }
+
+        .panel-heading h2 {
+            margin-bottom: 6px;
+            font-size: 20px;
+        }
+
+        .panel-heading p {
+            margin-bottom: 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .diagram-wrap {
+            overflow: auto;
+            min-height: 450px;
+            padding: 24px;
+            direction: ltr;
+            text-align: left;
+        }
+
+        .diagram {
+            display: flex;
+            justify-content: center;
+            min-width: max-content;
+        }
+
+        .diagram svg {
+            max-width: none;
+            height: auto;
+        }
+
+        .diagram-error {
+            display: none;
+            margin: 20px;
+            padding: 14px;
+            border: 1px solid #f4c7c7;
+            border-radius: 10px;
+            color: #8c2525;
+            background: #fff4f4;
+            direction: rtl;
+            text-align: right;
+        }
+
+        .diagram-error.visible {
+            display: block;
+        }
+
+        .legend {
+            padding: 14px 22px;
+            border-top: 1px solid var(--line);
+        }
+
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--dot);
+        }
+
+        .note {
+            margin: 16px 0;
+            padding: 13px 16px;
+            border: 1px solid #f4dfb6;
+            border-radius: 12px;
+            color: #694d1d;
+            background: #fff9eb;
+            font-size: 13px;
+            line-height: 1.65;
+        }
+
+        .catalog {
+            margin-top: 30px;
+        }
+
+        .catalog > h2 {
+            margin-bottom: 6px;
+            font-size: 22px;
+        }
+
+        .catalog-intro {
+            margin-bottom: 16px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .catalog-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+            gap: 12px;
+        }
+
+        details.entity {
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: var(--surface);
+        }
+
+        details.entity[open] {
+            box-shadow: 0 8px 24px #22365a0a;
+        }
+
+        .entity summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .entity summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .entity-name {
+            direction: ltr;
+            text-align: left;
+            font-family: Consolas, monospace;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .entity-group {
+            padding: 4px 8px;
+            border-radius: 999px;
+            color: var(--group);
+            background: color-mix(in srgb, var(--group) 10%, white);
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .field-list {
+            width: 100%;
+            border-collapse: collapse;
+            border-top: 1px solid var(--line);
+            direction: ltr;
+            text-align: left;
+        }
+
+        .field-list th,
+        .field-list td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #edf1f6;
+            font-size: 12px;
+            vertical-align: top;
+        }
+
+        .field-list th {
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .field-list tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .field-name {
+            font-family: Consolas, monospace;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+
+        .field-type {
+            color: #475569;
+            font-family: Consolas, monospace;
+            overflow-wrap: anywhere;
+        }
+
+        .field-flags {
+            color: var(--accent);
+            font-size: 10px;
+            white-space: nowrap;
+        }
+
+        .relations {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .relation {
+            padding: 11px 13px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--surface);
+            direction: ltr;
+            text-align: left;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .relation strong {
+            color: var(--accent);
+        }
+
+        .footer-note {
+            margin-top: 22px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        @media (max-width: 600px) {
+            .page {
+                width: min(100% - 24px, 1500px);
+                padding-top: 12px;
+            }
+
+            .hero {
+                padding: 20px;
+            }
+
+            .diagram-wrap {
+                min-height: 320px;
+                padding: 14px;
+            }
+
+            .diagram svg {
+                max-height: 70vh;
+            }
+        }
+
+        @media print {
+            body {
+                background: #fff;
+            }
+
+            .page {
+                width: 100%;
+                padding: 0;
+            }
+
+            .toolbar,
+            .diagram-wrap {
+                break-inside: avoid;
+            }
+
+            .diagram-wrap {
+                overflow: visible;
+            }
+
+            details.entity:not([open]) > :not(summary) {
+                display: block;
+            }
+
+            .panel,
+            .entity {
+                box-shadow: none;
+            }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11.6.0/dist/mermaid.min.js"></script>
+</head>
+
+<body>
+    <main class="page">
+        <header class="hero">
+            <p class="eyebrow">Happy Puppy · Database reference</p>
+            <h1>ERD ו-UML למסד הנתונים</h1>
+            <p class="subtitle">
+                תרשימי ERD ו-UML שנבנו מהטבלאות, העמודות והמפתחות הפעילים ב-
+                <code>database_backup.sql</code>. התרשימים אינם כוללים נתוני משתמשים או נתוני דוגמה.
+            </p>
+            <div class="stats" aria-label="סיכום הסכמה">
+                <span class="stat"><strong id="table-count">25</strong> טבלאות</span>
+                <span class="stat"><strong id="relation-count">26</strong> קשרי FK</span>
+                <span class="stat"><strong>2</strong> תצוגות SQL</span>
+            </div>
+        </header>
+
+        <div class="toolbar">
+            <div class="tabs" role="tablist" aria-label="בחירת סוג תרשים">
+                <button class="tab" id="erd-tab" type="button" role="tab" aria-selected="true"
+                    aria-controls="erd-panel">ERD — ישויות וקשרים</button>
+                <button class="tab" id="uml-tab" type="button" role="tab" aria-selected="false"
+                    aria-controls="uml-panel">UML — מחלקות</button>
+            </div>
+            <button class="tab" type="button" onclick="window.print()">הדפסה / שמירה כ-PDF</button>
+        </div>
+
+        <section class="panel" id="erd-panel" role="tabpanel" aria-labelledby="erd-tab">
+            <div class="panel-heading">
+                <h2>Entity Relationship Diagram</h2>
+                <p>החצים מציגים קשרי מפתח זר; הצד המציין 0..1 משקף שדה FK אופציונלי.</p>
+            </div>
+            <div class="diagram-wrap">
+                <div class="diagram" id="erd-diagram" aria-label="תרשים ERD"></div>
+            </div>
+            <div class="diagram-error" id="erd-error" role="status"></div>
+            <div class="legend">
+                <span class="chip"><span class="legend-dot" style="--dot:var(--accounts)"></span>חשבון והרשאות</span>
+                <span class="chip"><span class="legend-dot" style="--dot:var(--dog)"></span>כלבים וטיפול</span>
+                <span class="chip"><span class="legend-dot" style="--dot:var(--activity)"></span>פעילות</span>
+                <span class="chip"><span class="legend-dot" style="--dot:var(--learning)"></span>אילוף והמלצות</span>
+                <span class="chip"><span class="legend-dot" style="--dot:var(--ai)"></span>שיחות AI</span>
+                <span class="chip">PK = מפתח ראשי · FK = מפתח זר · UK = ייחודי</span>
+            </div>
+        </section>
+
+        <section class="panel" id="uml-panel" role="tabpanel" aria-labelledby="uml-tab" hidden>
+            <div class="panel-heading">
+                <h2>UML Class Diagram</h2>
+                <p>כל טבלה מיוצגת כמחלקה עם מאפייני העמודות שלה. הקשרים מסומנים בריבוי UML.</p>
+            </div>
+            <div class="diagram-wrap">
+                <div class="diagram" id="uml-diagram" aria-label="תרשים מחלקות UML"></div>
+            </div>
+            <div class="diagram-error" id="uml-error" role="status"></div>
+        </section>
+
+        <p class="note">
+            <strong>היקף:</strong> נכללו טבלאות פעילות בלבד. <code>dogspecialneeds</code> ו-
+            <code>specialconditions</code> מסומנות בקובץ כ-NOT IMPLEMENTED ולכן אינן מוצגות.
+            טבלאות עצמאיות ללא FK נשארות ללא קו קשר; למשל <code>erasurerequest</code> תוכננה לשמור
+            את מזהה המשתמש גם לאחר מחיקתו.
+        </p>
+
+        <section class="catalog" aria-labelledby="catalog-title">
+            <h2 id="catalog-title">מילון טבלאות ושדות</h2>
+            <p class="catalog-intro">פתחו טבלה להצגת סוגי הנתונים, nullability וסימוני מפתחות.</p>
+            <div class="catalog-grid" id="catalog-grid"></div>
+        </section>
+
+        <section class="catalog" aria-labelledby="relations-title">
+            <h2 id="relations-title">רשימת קשרים</h2>
+            <p class="catalog-intro">קשרי FK כפי שהוגדרו בקובץ SQL, כולל פעולת ON DELETE.</p>
+            <div class="relations" id="relations-list"></div>
+        </section>
+
+        <p class="footer-note">
+            קיצורי סוגים בתרשימים: <code>varchar</code> = character varying,
+            <code>timestamp</code> = timestamp without time zone,
+            <code>timestamptz</code> = timestamp with time zone ו-<code>numeric</code> = numeric.
+            מילון השדות מציג את סוג הנתונים המלא.
+        </p>
+    </main>
+
+    <script>
+        const tables = [
+            { name: "app_sessions", group: "accounts", fields: [
+                ["token_hash", "text", "PK"],
+                ["user_id", "integer", "NN"],
+                ["expires_at", "timestamp with time zone", "NN"],
+                ["created_at", "timestamp with time zone", "NN"],
+            ] },
+            { name: "dogmedications", group: "dogs", fields: [
+                ["dogmed_id", "integer", "PK"],
+                ["dogmed_dogid", "integer", "NN"],
+                ["dogmed_medication", "character varying(100)", ""],
+                ["dogmed_frequency", "character varying(50)", ""],
+                ["dogmed_updatedt", "timestamp without time zone", "NN"],
+                ["dogmed_dosage", "numeric(8,2)", ""],
+                ["dogmed_unit", "character varying(20)", ""],
+                ["dogmed_startdt", "date", ""],
+                ["dogmed_enddt", "date", ""],
+            ] },
+            { name: "dogs", group: "dogs", fields: [
+                ["dog_id", "integer", "PK"],
+                ["dog_owner", "integer", "NN"],
+                ["dog_name", "character varying(15)", "NN"],
+                ["dog_type", "integer", "NN"],
+                ["dog_weight", "numeric(4,2)", "NN"],
+                ["dog_birthdate", "date", "NN"],
+                ["dog_isfirst", "smallint", "NN"],
+                ["dog_isspecialneeds", "smallint", "NN"],
+                ["dog_isactive", "smallint", "NN"],
+                ["dog_updatedt", "timestamp without time zone", "NN"],
+                ["dog_activitylevel", "smallint", "NN"],
+                ["dog_ismale", "smallint", "NN"],
+                ["dog_isspayed", "smallint", "NN"],
+            ] },
+            { name: "dogsparams", group: "dogs", fields: [
+                ["doprm_id", "integer", "PK"],
+                ["doprm_type", "character varying(50)", "NN"],
+                ["doprm_subtype", "character varying(50)", ""],
+                ["doprm_size", "character varying(20)", ""],
+                ["doprm_puppytomonths", "smallint", "NN"],
+                ["doprm_adulttomonths", "smallint", "NN"],
+                ["doprm_puppy_weightfrom", "numeric(4,2)", "NN"],
+                ["doprm_puppy_weightto", "numeric(4,2)", "NN"],
+                ["doprm_adult_weightfrom", "numeric(4,2)", "NN"],
+                ["doprm_adult_weightto", "numeric(4,2)", "NN"],
+                ["doprm_senior_weightfrom", "numeric(4,2)", "NN"],
+                ["doprm_senior_weightto", "numeric(4,2)", "NN"],
+            ] },
+            { name: "objects", group: "accounts", fields: [
+                ["obj_id", "integer", "PK"],
+                ["obj_name_heb", "character varying(30)", "NN"],
+                ["obj_name_eng", "character varying(30)", "NN"],
+                ["obj_desc", "character varying(50)", "NN"],
+                ["obj_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "permissions", group: "accounts", fields: [
+                ["per_id", "integer", "PK"],
+                ["per_name", "character varying(30)", "NN"],
+                ["per_objtype", "integer", "NN"],
+                ["per_mandatory", "smallint", ""],
+                ["per_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "person", group: "accounts", fields: [
+                ["prs_id", "integer", "PK"],
+                ["prs_name", "character varying(10)", "NN"],
+                ["prs_description", "character varying(30)", "NN"],
+                ["prs_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "profile", group: "accounts", fields: [
+                ["prf_id", "integer", "PK"],
+                ["prf_name", "character varying(10)", "NN"],
+                ["prf_desc", "character varying(30)", "NN"],
+                ["prf_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "profilepermissions", group: "accounts", fields: [
+                ["prp_id", "integer", "PK"],
+                ["prp_profile", "integer", "NN"],
+                ["prp_permission", "integer", "NN"],
+                ["prp_type", "smallint", "NN"],
+                ["prp_active", "smallint", "NN"],
+                ["prp_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "users", group: "accounts", fields: [
+                ["user_id", "integer", "PK"],
+                ["user_name", "character varying(50)", "NN"],
+                ["user_phone", "character varying(10)", "NN, UK"],
+                ["user_email", "character varying(50)", "NN, UK"],
+                ["user_profile", "integer", ""],
+                ["user_person", "integer", ""],
+                ["user_updatedt", "timestamp without time zone", "NN"],
+                ["user_password_hash", "character varying(128)", ""],
+                ["user_password_salt", "character varying(64)", ""],
+            ] },
+            { name: "activitytype", group: "activity", fields: [
+                ["acttype_id", "integer", "PK"],
+                ["acttype_name", "character varying(30)", "NN, UK"],
+                ["acttype_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "dogactivitylog", group: "activity", fields: [
+                ["actlog_id", "integer", "PK"],
+                ["actlog_dogid", "integer", "NN"],
+                ["actlog_type", "integer", "NN"],
+                ["actlog_date", "timestamp without time zone", "NN"],
+                ["actlog_notes", "text", ""],
+                ["actlog_completed", "smallint", "NN"],
+                ["actlog_dailyid", "integer", ""],
+                ["actlog_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "dogmedicationlog", group: "dogs", fields: [
+                ["medlog_id", "integer", "PK"],
+                ["medlog_medid", "integer", "NN"],
+                ["medlog_givendt", "timestamp without time zone", "NN"],
+                ["medlog_notes", "text", ""],
+                ["medlog_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "dogweightlog", group: "dogs", fields: [
+                ["wl_id", "integer", "PK"],
+                ["wl_dogid", "integer", "NN"],
+                ["wl_weight", "numeric(5,2)", "NN"],
+                ["wl_date", "timestamp without time zone", "NN"],
+                ["wl_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "consenttype", group: "accounts", fields: [
+                ["ctype_code", "character varying(30)", "PK"],
+                ["ctype_description", "text", "NN"],
+                ["ctype_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "userconsent", group: "accounts", fields: [
+                ["cns_id", "integer", "PK"],
+                ["cns_userid", "integer", "NN"],
+                ["cns_type", "character varying(30)", "NN"],
+                ["cns_granted", "smallint", "NN"],
+                ["cns_version", "character varying(20)", "NN"],
+                ["cns_dt", "timestamp without time zone", "NN"],
+                ["cns_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "aiconversation", group: "ai", fields: [
+                ["aic_id", "integer", "PK"],
+                ["aic_userid", "integer", "NN"],
+                ["aic_title", "character varying(60)", "NN"],
+                ["aic_createdt", "timestamp without time zone", "NN"],
+                ["aic_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "aimessage", group: "ai", fields: [
+                ["aimsg_id", "integer", "PK"],
+                ["aimsg_convid", "integer", "NN"],
+                ["aimsg_role", "character varying(10)", "NN"],
+                ["aimsg_content", "text", "NN"],
+                ["aimsg_dt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "erasurerequest", group: "accounts", fields: [
+                ["ers_id", "integer", "PK"],
+                ["ers_userid", "integer", "NN"],
+                ["ers_erasedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "dailyactivity", group: "activity", fields: [
+                ["dact_id", "integer", "PK"],
+                ["dact_activitylevel", "smallint", "NN"],
+                ["dact_name", "text", "NN"],
+                ["dact_type", "integer", "NN"],
+                ["dact_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "alerts", group: "activity", fields: [
+                ["alert_id", "integer", "PK"],
+                ["alert_dogid", "integer", "NN"],
+                ["alert_medid", "integer", ""],
+                ["alert_type", "integer", ""],
+                ["alert_title", "character varying(100)", "NN"],
+                ["alert_time", "time without time zone", "NN"],
+                ["alert_active", "smallint", "NN"],
+                ["alert_lastsentdt", "timestamp without time zone", ""],
+                ["alert_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "training", group: "learning", fields: [
+                ["trn_id", "integer", "PK"],
+                ["trn_level", "smallint", "NN"],
+                ["trn_name", "character varying(60)", "NN, UK"],
+                ["trn_description", "text", ""],
+                ["trn_updatedt", "timestamp without time zone", "NN"],
+            ] },
+            { name: "dogtraining", group: "learning", fields: [
+                ["dtrn_dogid", "integer", "PK, NN"],
+                ["dtrn_trainingid", "integer", "PK, NN"],
+                ["dtrn_completedt", "date", "NN"],
+            ] },
+            { name: "dogtraininglog", group: "learning", fields: [
+                ["dtrnlog_id", "integer", "PK"],
+                ["dtrnlog_dogid", "integer", "NN, composite UK"],
+                ["dtrnlog_trainingid", "integer", "NN, composite UK"],
+                ["dtrnlog_date", "date", "NN"],
+                ["dtrnlog_savedt", "timestamp with time zone", "NN"],
+                ["dtrnlog_completed", "smallint", "NN"],
+            ] },
+            { name: "foodrecommendation", group: "learning", fields: [
+                ["forec_agelevel", "smallint", "PK, NN"],
+                ["forec_weightlevel", "smallint", "PK, NN"],
+                ["forec_recommend", "text", "NN"],
+                ["forec_updatedt", "timestamp without time zone", "NN"],
+            ] },
+        ];
+
+        const relationships = [
+            ["app_sessions", "user_id", "users", "user_id", false, "CASCADE"],
+            ["dogmedications", "dogmed_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["dogs", "dog_owner", "users", "user_id", false, "CASCADE"],
+            ["dogs", "dog_type", "dogsparams", "doprm_id", false, "RESTRICT"],
+            ["permissions", "per_objtype", "objects", "obj_id", false, "RESTRICT"],
+            ["profilepermissions", "prp_permission", "permissions", "per_id", false, "RESTRICT"],
+            ["profilepermissions", "prp_profile", "profile", "prf_id", false, "RESTRICT"],
+            ["users", "user_person", "person", "prs_id", true, "RESTRICT"],
+            ["users", "user_profile", "profile", "prf_id", true, "RESTRICT"],
+            ["dogactivitylog", "actlog_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["dogactivitylog", "actlog_type", "activitytype", "acttype_id", false, "RESTRICT"],
+            ["dogmedicationlog", "medlog_medid", "dogmedications", "dogmed_id", false, "CASCADE"],
+            ["dogweightlog", "wl_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["userconsent", "cns_userid", "users", "user_id", false, "CASCADE"],
+            ["userconsent", "cns_type", "consenttype", "ctype_code", false, "RESTRICT"],
+            ["aiconversation", "aic_userid", "users", "user_id", false, "CASCADE"],
+            ["aimessage", "aimsg_convid", "aiconversation", "aic_id", false, "CASCADE"],
+            ["dailyactivity", "dact_type", "activitytype", "acttype_id", false, "RESTRICT"],
+            ["alerts", "alert_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["alerts", "alert_medid", "dogmedications", "dogmed_id", true, "CASCADE"],
+            ["alerts", "alert_type", "activitytype", "acttype_id", true, "RESTRICT"],
+            ["dogtraining", "dtrn_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["dogtraining", "dtrn_trainingid", "training", "trn_id", false, "CASCADE"],
+            ["dogactivitylog", "actlog_dailyid", "dailyactivity", "dact_id", true, "SET NULL"],
+            ["dogtraininglog", "dtrnlog_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["dogtraininglog", "dtrnlog_trainingid", "training", "trn_id", false, "CASCADE"],
+        ];
+
+        const groupLabels = {
+            accounts: "חשבון והרשאות",
+            dogs: "כלבים וטיפול",
+            activity: "פעילות והתראות",
+            learning: "אילוף והמלצות",
+            ai: "שיחות AI",
+        };
+        const groupColors = {
+            accounts: "#4967d2",
+            dogs: "#d97706",
+            activity: "#0e8a72",
+            learning: "#8154bd",
+            ai: "#c04c79",
+        };
+
+        const tableByName = new Map(tables.map((table) => [table.name, table]));
+        document.querySelector("#table-count").textContent = tables.length;
+        document.querySelector("#relation-count").textContent = relationships.length;
+
+        function diagramType(type) {
+            if (type.startsWith("character varying")) return "varchar";
+            if (type === "timestamp without time zone") return "timestamp";
+            if (type === "timestamp with time zone") return "timestamptz";
+            if (type === "time without time zone") return "time";
+            if (type.startsWith("numeric")) return "numeric";
+            return type;
+        }
+
+        function erdSource() {
+            const entities = tables.map((table) => {
+                const attributes = table.fields.map(([name, type, flags]) => {
+                    const key = flags.includes("PK") ? " PK" : "";
+                    return `        ${diagramType(type)} ${name}${key}`;
+                });
+                return `    ${table.name} {\n${attributes.join("\n")}\n    }`;
+            });
+            const links = relationships.map(([child, field, parent, , optional]) => {
+                const parentCardinality = optional ? "o|" : "||";
+                return `    ${parent} ${parentCardinality}--o{ ${child} : "${field}"`;
+            });
+            return `erDiagram\n${entities.join("\n")}\n${links.join("\n")}`;
+        }
+
+        function umlSource() {
+            const classes = tables.map((table) => {
+                const attributes = table.fields.map(([name, type]) =>
+                    `        +${name} : ${diagramType(type)}`);
+                return `    class ${table.name} {\n${attributes.join("\n")}\n    }`;
+            });
+            const links = relationships.map(([child, field, parent, , optional]) => {
+                const parentMultiplicity = optional ? '"0..1"' : '"1"';
+                return `    ${parent} ${parentMultiplicity} <-- "0..*" ${child} : ${field}`;
+            });
+            return `classDiagram\n${classes.join("\n")}\n${links.join("\n")}`;
+        }
+
+        function renderCatalog() {
+            const catalog = document.querySelector("#catalog-grid");
+            const foreignKeys = new Set(relationships.map(([table, field]) => `${table}.${field}`));
+
+            for (const table of tables) {
+                const details = document.createElement("details");
+                details.className = "entity";
+
+                const summary = document.createElement("summary");
+                const name = document.createElement("span");
+                name.className = "entity-name";
+                name.textContent = table.name;
+                const group = document.createElement("span");
+                group.className = "entity-group";
+                group.style.setProperty("--group", groupColors[table.group]);
+                group.textContent = groupLabels[table.group];
+                summary.append(name, group);
+                details.append(summary);
+
+                const fieldTable = document.createElement("table");
+                fieldTable.className = "field-list";
+                fieldTable.innerHTML = "<thead><tr><th>עמודה</th><th>סוג SQL</th><th>מאפיינים</th></tr></thead>";
+                const body = document.createElement("tbody");
+
+                for (const [field, type, rawFlags] of table.fields) {
+                    const flags = new Set(rawFlags.split(",").map((flag) => flag.trim()).filter(Boolean));
+                    if (foreignKeys.has(`${table.name}.${field}`)) flags.add("FK");
+                    if (flags.has("PK")) flags.delete("NN");
+                    const row = document.createElement("tr");
+                    const fieldCell = document.createElement("td");
+                    fieldCell.className = "field-name";
+                    fieldCell.textContent = field;
+                    const typeCell = document.createElement("td");
+                    typeCell.className = "field-type";
+                    typeCell.textContent = type;
+                    const flagsCell = document.createElement("td");
+                    flagsCell.className = "field-flags";
+                    flagsCell.textContent = [...flags].join(" · ") || "NULL";
+                    row.append(fieldCell, typeCell, flagsCell);
+                    body.append(row);
+                }
+
+                fieldTable.append(body);
+                details.append(fieldTable);
+                catalog.append(details);
+            }
+
+            const relationsList = document.querySelector("#relations-list");
+            for (const [child, field, parent, parentField, optional, onDelete] of relationships) {
+                const item = document.createElement("div");
+                item.className = "relation";
+                const source = document.createElement("strong");
+                source.textContent = `${child}.${field}`;
+                item.append(source, document.createTextNode(` → ${parent}.${parentField} · ON DELETE ${onDelete}${optional ? " · optional" : ""}`));
+                relationsList.append(item);
+            }
+        }
+
+        async function renderDiagram(containerId, errorId, source) {
+            const container = document.getElementById(containerId);
+            const error = document.getElementById(errorId);
+            if (!window.mermaid) {
+                error.textContent = "לא ניתן לטעון את מנוע התרשימים. נדרשת גישה לאינטרנט כדי להציג את התרשים.";
+                error.classList.add("visible");
+                return;
+            }
+            const result = await window.mermaid.render(`${containerId}-svg`, source);
+            container.innerHTML = result.svg;
+            if (result.bindFunctions) result.bindFunctions(container);
+        }
+
+        function selectTab(tabId) {
+            const erdSelected = tabId === "erd-tab";
+            document.querySelector("#erd-tab").setAttribute("aria-selected", String(erdSelected));
+            document.querySelector("#uml-tab").setAttribute("aria-selected", String(!erdSelected));
+            document.querySelector("#erd-panel").hidden = !erdSelected;
+            document.querySelector("#uml-panel").hidden = erdSelected;
+            if (!erdSelected && !document.querySelector("#uml-diagram").hasChildNodes()) {
+                renderDiagram("uml-diagram", "uml-error", umlSource());
+            }
+        }
+
+        window.mermaid?.initialize({
+            startOnLoad: false,
+            securityLevel: "strict",
+            theme: "base",
+            er: {
+                layoutDirection: "TB",
+                entityPadding: 14,
+                useMaxWidth: false,
+            },
+            class: {
+                useMaxWidth: false,
+            },
+            themeVariables: {
+                primaryColor: "#f8faff",
+                primaryTextColor: "#17243b",
+                primaryBorderColor: "#9bb0d0",
+                lineColor: "#526987",
+                secondaryColor: "#edf1ff",
+                tertiaryColor: "#fff",
+                fontFamily: "Segoe UI, Arial, sans-serif",
+                fontSize: "13px",
+            },
+        });
+
+        document.querySelector("#erd-tab").addEventListener("click", () => selectTab("erd-tab"));
+        document.querySelector("#uml-tab").addEventListener("click", () => selectTab("uml-tab"));
+        renderCatalog();
+        renderDiagram("erd-diagram", "erd-error", erdSource()).catch((error) => {
+            const message = document.querySelector("#erd-error");
+            message.textContent = `שגיאה ביצירת תרשים ERD: ${error.message}`;
+            message.classList.add("visible");
+        });
+    </script>
+</body>
+
+</html>

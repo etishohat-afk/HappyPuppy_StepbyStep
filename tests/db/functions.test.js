@@ -18,14 +18,15 @@ test.after(async () => { await pool.end(); });
 // Small helper: number of rows in a table.
 const count = async (table) => Number((await pool.query(`SELECT count(*) AS n FROM public.${table}`)).rows[0].n);
 
-// AGENTS.md says demo tables should be filled with mock data instead of left empty (the class
-// presentation needs something to show). If someone adds a table and forgets its INSERTs, or
-// breaks an INSERT so the file stops loading half way, this test fails.
+// The history tables have mock rows for the class presentation; the new training checklist log
+// starts empty because it is populated by user updates.
 test('seed: key tables are not empty (demo data)', async () => {
-    for (const t of ['users', 'dogs', 'dogsparams', 'activitytype', 'dogweightlog', 'dogactivitylog',
-        'consenttype', 'dailyactivity', 'alerts', 'foodrecommendation']) {
+    for (const t of ['users', 'dogs', 'dogsparams', 'activitytype', 'consenttype',
+        'dailyactivity', 'alerts', 'foodrecommendation', 'dogweightlog', 'dogactivitylog',
+        'dogmedicationlog']) {
         assert.ok(await count(t) > 0, `${t} should have demo rows`);
     }
+    assert.equal(await count('dogtraininglog'), 0, 'dogtraininglog should start without demo rows');
 });
 
 // dogjournal_period(dog, period) returns one dog's journal (weights, activities, medications)

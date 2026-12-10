@@ -123,34 +123,29 @@ texts are general placeholders. All of these can be replaced in `database_backup
 
 ## Daily activity checklist
 
-Each dog has an activity level in `dogs.dog_activitylevel` (1 low, 2 medium, 3 high).
+The personal plan links to `/app/actions?dogId=...`, a separate checklist page. Its
+activities come from `dailyactivity` for the dog's current activity level, training
+exercises come from `training` minus exercises already stored in `dogtraining`, and
+the five feeding slots are shown separately. The page also shows active medications
+for that dog. It does not collect or update weight.
 
-| Table / column                | Purpose |
-|-------------------------------|---------|
-| `dailyactivity`               | The recommended daily activities for each activity level (`dact_activitylevel`). `dact_type` is the kind of activity (`activitytype`). |
-| `dogactivitylog.actlog_dailyid` | The done marks live in the normal activity log. A log row with `actlog_dailyid` set means "this dog did this checklist item" at `actlog_date`, so it also shows in the activity journal. |
+| Table / column | Purpose |
+|----------------|---------|
+| `dailyactivity` | Recommended activities by `dact_activitylevel`; `dact_type` references `activitytype`. |
+| `dogactivitylog.actlog_dailyid` | Latest completed/not-completed state for each recommended activity. A row is saved for every recommended item, including unchecked items. |
+| `dogactivitylog.actlog_notes` | The five feeding slots use the readable labels `האכלה 1` through `האכלה 5`. |
+| `dogtraining` | The existing permanent record of exercises completed; checklist updates do not change it. |
+| `dogtraininglog` | Latest daily completion state for each currently recommended exercise, including date and save timestamp. Unique per dog and exercise. |
+| `dogmedicationlog` | One row per dose marked as given. The number of available doses is parsed from clear `dogmed_frequency` values such as `4 פעמים ביום`. Unsupported frequencies are shown with a warning and skipped. |
 
-The list starts clean every day with no cleanup job. A day's list is the recommended
-activities of the dog's level, and an item is "done" only if it has a completed log row
-dated today. Old rows stay as history.
-
-Today's checklist for a dog (`$1` = dog id):
-
-```sql
-SELECT a.dact_id, a.dact_name,
-       EXISTS (SELECT 1 FROM public.dogactivitylog l
-                WHERE l.actlog_dogid = g.dog_id AND l.actlog_dailyid = a.dact_id
-                  AND l.actlog_completed = 1
-                  AND l.actlog_date >= current_date AND l.actlog_date < current_date + 1) AS done
-  FROM public.dogs g
-  JOIN public.dailyactivity a ON a.dact_activitylevel = g.dog_activitylevel
- WHERE g.dog_id = $1
- ORDER BY a.dact_id;
-```
-
-Mark as done (once per item, the app should check `done` first):
-`INSERT INTO public.dogactivitylog (actlog_dogid, actlog_type, actlog_notes, actlog_dailyid) SELECT $1, dact_type, dact_name, dact_id FROM public.dailyactivity WHERE dact_id = $2;`
-Undo: `DELETE FROM public.dogactivitylog WHERE actlog_dogid = $1 AND actlog_dailyid = $2 AND actlog_date >= current_date;`
+`GET /api/dogs/:dogId/checklist` and `POST /api/dogs/:dogId/checklist` require a
+signed-in owner. Each save runs in a transaction and replaces the previous checklist
+snapshot for that dog: old checklist activity rows, medication dose rows, and training
+checklist rows are removed before the current state is written. Other activity journal
+entries are preserved. The next page load reads the latest state and its save timestamp
+from the logs. The SQL backup includes mock history in `dogactivitylog`,
+`dogmedicationlog`, and `dogweightlog` for the class presentation; `dogtraininglog`
+starts empty and is populated by checklist saves.
 
 ## Alerts (daily reminders)
 

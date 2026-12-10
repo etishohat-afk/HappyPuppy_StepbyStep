@@ -47,7 +47,7 @@ function clearSessionCookie(res) {
 
 // Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
 // which must never be public, so there is no blanket express.static(ROOT).
-for (const file of ['index.css', 'index.js', 'app.js', 'ai-chat.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
+for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'ai-chat.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
     app.get(`/${file}`, (req, res) => res.sendFile(path.join(ROOT, file)));
 }
 
@@ -76,6 +76,20 @@ app.get('/app', async (req, res, next) => {
     }
 });
 
+app.get('/app/actions', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        if (!await getSessionUser(token)) {
+            if (token) clearSessionCookie(res);
+            return res.redirect('/');
+        }
+        res.set('Cache-Control', 'no-store');
+        res.sendFile(path.join(ROOT, 'checklist.html'));
+    } catch (err) {
+        next(err);
+    }
+});
+
 // Same rules as the form in index.js, enforced again here because the browser can't be trusted.
 const NAME_RE = /^\S+$/;
 const EMAIL_RE = /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/i;
@@ -93,6 +107,14 @@ const AI_MAX_RATE_LIMIT_KEYS = 5000;
 const aiRateLimits = new Map();
 
 const isString = (v) => typeof v === 'string';
+
+function getDailyDoseCount(frequency) {
+    if (!isString(frequency)) return null;
+    const match = /^\s*(\d+)\s*(?:פעמים|פעם)\s*(?:ביום|ליום)\s*$/u.exec(frequency);
+    if (!match) return null;
+    const count = Number(match[1]);
+    return Number.isSafeInteger(count) && count > 0 ? count : null;
+}
 
 // Conversation ids are positive integers that fit the integer column; anything else gives null.
 function parseConversationId(value) {
@@ -377,6 +399,336 @@ app.get('/api/dogs/:dogId/program', async (req, res, next) => {
         });
     } catch (err) {
         next(err);
+    }
+});
+
+app.get('/api/dogs/:dogId/checklist', async (req, res, next) => {
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+
+        const { rows: dogs } = await pool.query(
+            `SELECT dog_id AS id, dog_name AS name, dog_activitylevel AS activity_level
+               FROM public.dogs
+              WHERE dog_id = $1 AND dog_owner = $2`,
+            [dogId, user.user_id]
+        );
+        if (dogs.length === 0) {
+            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        }
+        const dog = dogs[0];
+
+        const [activitiesResult, trainingResult, medicationResult, activityStateResult,
+            trainingStateResult, medicationStateResult, feedingStateResult, latestActivityResult,
+            latestTrainingResult, latestMedicationResult] = await Promise.all([
+            pool.query(
+                `SELECT a.dact_id AS id, a.dact_name AS name
+                   FROM public.dailyactivity AS a
+                  WHERE a.dact_activitylevel = $1
+                  ORDER BY a.dact_id`,
+                [dog.activity_level]
+            ),
+            pool.query(
+                `SELECT t.trn_id AS id, t.trn_level AS level,
+                        t.trn_name AS name, t.trn_description AS description
+                   FROM public.training AS t
+                  WHERE NOT EXISTS (
+                        SELECT 1
+                          FROM public.dogtraining AS x
+                         WHERE x.dtrn_trainingid = t.trn_id AND x.dtrn_dogid = $1
+                  )
+                  ORDER BY t.trn_level, t.trn_id`,
+                [dog.id]
+            ),
+            pool.query(
+                `SELECT dogmed_id AS id, dogmed_medication AS name,
+                        dogmed_dosage::text AS dosage, dogmed_unit AS unit,
+                        dogmed_frequency AS frequency
+                   FROM public.dogmedications
+                  WHERE dogmed_dogid = $1
+                    AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
+                    AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)
+                  ORDER BY dogmed_id`,
+                [dog.id]
+            ),
+            pool.query(
+                `SELECT DISTINCT ON (actlog_dailyid)
+                        actlog_dailyid AS id, actlog_completed AS completed
+                   FROM public.dogactivitylog
+                  WHERE actlog_dogid = $1 AND actlog_dailyid IS NOT NULL
+                  ORDER BY actlog_dailyid, actlog_date DESC, actlog_id DESC`,
+                [dog.id]
+            ),
+            pool.query(
+                `SELECT dtrnlog_trainingid AS id, dtrnlog_completed AS completed
+                   FROM public.dogtraininglog
+                  WHERE dtrnlog_dogid = $1`,
+                [dog.id]
+            ),
+            pool.query(
+                `SELECT l.medlog_medid AS id, count(*)::integer AS doses
+                   FROM public.dogmedicationlog AS l
+                   JOIN public.dogmedications AS m ON m.dogmed_id = l.medlog_medid
+                  WHERE m.dogmed_dogid = $1
+                    AND l.medlog_givendt::date = (
+                        SELECT max(latest.medlog_givendt::date)
+                          FROM public.dogmedicationlog AS latest
+                          JOIN public.dogmedications AS latest_med
+                            ON latest_med.dogmed_id = latest.medlog_medid
+                         WHERE latest_med.dogmed_dogid = $1
+                    )
+                  GROUP BY l.medlog_medid`,
+                [dog.id]
+            ),
+            pool.query(
+                `SELECT actlog_notes, actlog_completed
+                   FROM public.dogactivitylog
+                  WHERE actlog_dogid = $1
+                    AND actlog_type = (SELECT acttype_id FROM public.activitytype
+                                        WHERE acttype_name = 'האכלה')
+                    AND actlog_notes ~ '^האכלה [1-5]$'`,
+                [dog.id]
+            ),
+            pool.query(
+                `SELECT max(actlog_date) AT TIME ZONE current_setting('TIMEZONE') AS updated_at
+                   FROM public.dogactivitylog
+                  WHERE actlog_dogid = $1
+                    AND (actlog_dailyid IS NOT NULL OR
+                         (actlog_type = (SELECT acttype_id FROM public.activitytype
+                                          WHERE acttype_name = 'האכלה')
+                          AND actlog_notes ~ '^האכלה [1-5]$'))`,
+                [dog.id]
+            ),
+            pool.query(
+                'SELECT max(dtrnlog_savedt) AS updated_at FROM public.dogtraininglog WHERE dtrnlog_dogid = $1',
+                [dog.id]
+            ),
+            pool.query(
+                `SELECT max(l.medlog_givendt) AT TIME ZONE current_setting('TIMEZONE') AS updated_at
+                   FROM public.dogmedicationlog AS l
+                   JOIN public.dogmedications AS m ON m.dogmed_id = l.medlog_medid
+                  WHERE m.dogmed_dogid = $1`,
+                [dog.id]
+            ),
+        ]);
+
+        const activityState = new Map(activityStateResult.rows.map((row) => [row.id, row.completed === 1]));
+        const trainingState = new Map(trainingStateResult.rows.map((row) => [row.id, row.completed === 1]));
+        const medicationState = new Map(medicationStateResult.rows.map((row) => [row.id, row.doses]));
+        const completedFeedings = new Set(feedingStateResult.rows
+            .filter((row) => row.actlog_completed === 1)
+            .map((row) => Number(row.actlog_notes.match(/\d+$/)[0])));
+        const lastUpdated = [
+            latestActivityResult.rows[0].updated_at,
+            latestTrainingResult.rows[0].updated_at,
+            latestMedicationResult.rows[0].updated_at,
+        ].filter(Boolean).sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] || null;
+
+        res.json({
+            dog,
+            activities: activitiesResult.rows.map((activity) => ({
+                ...activity,
+                completed: activityState.get(activity.id) || false,
+            })),
+            training: trainingResult.rows.map((exercise) => ({
+                ...exercise,
+                completed: trainingState.get(exercise.id) || false,
+            })),
+            medications: medicationResult.rows.map((medication) => ({
+                ...medication,
+                dailyDoses: getDailyDoseCount(medication.frequency),
+                completedDoses: medicationState.get(medication.id) || 0,
+            })),
+            feedings: Array.from({ length: 5 }, (_, index) => ({
+                slot: index + 1,
+                completed: completedFeedings.has(index + 1),
+            })),
+            lastUpdated: lastUpdated ? new Date(lastUpdated).toISOString() : null,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
+    const client = await pool.connect();
+    let inTransaction = false;
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+
+        const body = req.body;
+        const isEntryList = (value) => Array.isArray(value) &&
+            value.every((entry) => entry && Number.isSafeInteger(entry.id) && entry.id > 0 &&
+                typeof entry.completed === 'boolean');
+        if (!body || !isEntryList(body.activities) || !isEntryList(body.training) ||
+            !Array.isArray(body.feedings) || body.feedings.length !== 5 ||
+            !body.feedings.every((completed) => typeof completed === 'boolean') ||
+            !Array.isArray(body.medications) ||
+            !body.medications.every((entry) => entry && Number.isSafeInteger(entry.id) &&
+                entry.id > 0 && Number.isSafeInteger(entry.doses) && entry.doses >= 0)) {
+            return res.status(400).json({ error: 'נתוני הפעילות אינם תקינים. רעננו את הדף ונסו שוב.' });
+        }
+
+        await client.query('BEGIN');
+        inTransaction = true;
+        const { rows: [{ saved_at: savedAt }] } = await client.query(
+            'SELECT CURRENT_TIMESTAMP AS saved_at'
+        );
+        const { rows: dogs } = await client.query(
+            `SELECT dog_id AS id, dog_activitylevel AS activity_level
+               FROM public.dogs
+              WHERE dog_id = $1 AND dog_owner = $2
+              FOR UPDATE`,
+            [dogId, user.user_id]
+        );
+        if (dogs.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        }
+        const dog = dogs[0];
+        const [activitiesResult, trainingResult, medicationsResult, feedingTypeResult] = await Promise.all([
+            client.query(
+                'SELECT dact_id AS id, dact_type AS type FROM public.dailyactivity WHERE dact_activitylevel = $1',
+                [dog.activity_level]
+            ),
+            client.query(
+                `SELECT t.trn_id AS id
+                   FROM public.training AS t
+                  WHERE NOT EXISTS (
+                        SELECT 1 FROM public.dogtraining AS x
+                         WHERE x.dtrn_trainingid = t.trn_id AND x.dtrn_dogid = $1
+                  )`,
+                [dog.id]
+            ),
+            client.query(
+                `SELECT dogmed_id AS id, dogmed_medication AS name, dogmed_frequency AS frequency
+                   FROM public.dogmedications
+                  WHERE dogmed_dogid = $1
+                    AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
+                    AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)`,
+                [dog.id]
+            ),
+            client.query("SELECT acttype_id AS id FROM public.activitytype WHERE acttype_name = 'האכלה'"),
+        ]);
+        if (feedingTypeResult.rows.length === 0) {
+            throw new Error('The feeding activity type is missing from the database');
+        }
+
+        const validateEntries = (entries, rows) => {
+            const allowed = new Set(rows.map((row) => row.id));
+            const received = entries.map((entry) => entry.id);
+            return received.length === allowed.size && new Set(received).size === received.length &&
+                received.every((id) => allowed.has(id));
+        };
+        const supportedMedications = medicationsResult.rows
+            .map((medication) => ({ ...medication, dailyDoses: getDailyDoseCount(medication.frequency) }))
+            .filter((medication) => medication.dailyDoses !== null);
+        if (!validateEntries(body.activities, activitiesResult.rows) ||
+            !validateEntries(body.training, trainingResult.rows) ||
+            !validateEntries(body.medications, supportedMedications) ||
+            body.medications.some((entry) => {
+                const medication = supportedMedications.find((candidate) => candidate.id === entry.id);
+                return medication && entry.doses > medication.dailyDoses;
+            })) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'רשימת הפעילויות השתנתה. רעננו את הדף ונסו שוב.' });
+        }
+
+        await client.query(
+            `DELETE FROM public.dogactivitylog
+              WHERE actlog_dogid = $1
+                AND (actlog_dailyid IS NOT NULL OR
+                     (actlog_type = $2 AND actlog_notes ~ '^האכלה [1-5]$'))`,
+            [dog.id, feedingTypeResult.rows[0].id]
+        );
+        await client.query(
+            `DELETE FROM public.dogmedicationlog
+              WHERE medlog_medid IN (
+                    SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = $1
+              )`,
+            [dog.id]
+        );
+        await client.query('DELETE FROM public.dogtraininglog WHERE dtrnlog_dogid = $1', [dog.id]);
+
+        for (const activity of body.activities) {
+            const definition = activitiesResult.rows.find((row) => row.id === activity.id);
+            await client.query(
+                `INSERT INTO public.dogactivitylog
+                    (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed, actlog_dailyid)
+                 SELECT $1, dact_type, CURRENT_TIMESTAMP::timestamp, dact_name, $3, dact_id
+                   FROM public.dailyactivity
+                  WHERE dact_id = $2`,
+                [dog.id, definition.id, activity.completed ? 1 : 0]
+            );
+        }
+        for (let index = 0; index < body.feedings.length; index++) {
+            if (!body.feedings[index]) continue;
+            await client.query(
+                `INSERT INTO public.dogactivitylog
+                    (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
+                 VALUES ($1, $2, CURRENT_TIMESTAMP::timestamp, $3, 1)`,
+                [dog.id, feedingTypeResult.rows[0].id, `האכלה ${index + 1}`]
+            );
+        }
+        for (const exercise of body.training) {
+            await client.query(
+                `INSERT INTO public.dogtraininglog
+                    (dtrnlog_dogid, dtrnlog_trainingid, dtrnlog_date, dtrnlog_savedt, dtrnlog_completed)
+                 VALUES ($1, $2, current_date, CURRENT_TIMESTAMP, $3)`,
+                [dog.id, exercise.id, exercise.completed ? 1 : 0]
+            );
+        }
+        for (const medication of body.medications) {
+            for (let dose = 0; dose < medication.doses; dose++) {
+                await client.query(
+                    `INSERT INTO public.dogmedicationlog (medlog_medid, medlog_givendt)
+                     VALUES ($1, CURRENT_TIMESTAMP::timestamp)`,
+                    [medication.id]
+                );
+            }
+        }
+
+        await client.query('COMMIT');
+        inTransaction = false;
+        res.json({
+            ok: true,
+            lastUpdated: new Date(savedAt).toISOString(),
+            warnings: medicationsResult.rows
+                .filter((medication) => getDailyDoseCount(medication.frequency) === null)
+                .map((medication) => `לא ניתן לפענח את תדירות התרופה ${medication.name || medication.id}; היא לא נכללה בשמירה.`),
+        });
+    } catch (err) {
+        if (inTransaction) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                return next(rollbackError);
+            }
+        }
+        next(err);
+    } finally {
+        client.release();
     }
 });
 
