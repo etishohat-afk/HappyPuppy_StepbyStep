@@ -537,6 +537,121 @@ input:focus-visible {
     gap: 5px;
 }
 
+.checklist-page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 26px 0 40px;
+}
+
+.checklist-page h1 {
+    margin: 0 0 8px;
+}
+
+.checklist-back {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--green-dark);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.checklist-back:hover {
+    text-decoration: underline;
+}
+
+.checklist-updated,
+.checklist-hint {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.checklist-message {
+    min-height: 1.5em;
+    color: var(--green-dark);
+    font-size: 14px;
+}
+
+.checklist-message.error {
+    color: #a33131;
+}
+
+.checklist-form {
+    display: grid;
+    gap: 14px;
+}
+
+.checklist-card {
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+}
+
+.checklist-card h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+.checklist-hint {
+    margin-bottom: 12px;
+}
+
+.checklist-items {
+    display: grid;
+    gap: 10px;
+}
+
+.checklist-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fffefa;
+    line-height: 1.55;
+}
+
+.checklist-item input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    margin: 1px 0 0;
+    accent-color: var(--green);
+}
+
+.checklist-item input[type="number"] {
+    width: 86px;
+    min-height: 42px;
+    flex: 0 0 auto;
+    padding: 7px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.checklist-medication {
+    align-items: center;
+    justify-content: space-between;
+}
+
+.checklist-medication span span,
+.checklist-medication small,
+.checklist-description {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.checklist-actions {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.checklist-actions button {
+    min-width: 150px;
+}
+
 .program-update-placeholder .secondary-button:disabled {
     cursor: not-allowed;
     opacity: 0.72;
@@ -1103,6 +1218,22 @@ input:focus-visible {
     }
 
     .program-update-placeholder .secondary-button {
+        width: 100%;
+    }
+
+    .checklist-page {
+        padding: 18px 0 30px;
+    }
+
+    .checklist-card {
+        padding: 15px;
+    }
+
+    .checklist-item {
+        padding: 10px;
+    }
+
+    .checklist-actions button {
         width: 100%;
     }
 

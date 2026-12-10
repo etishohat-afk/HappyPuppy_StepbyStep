@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f8f6ef">
+    <title>Happy Puppy | עדכון פעולות</title>
+    <link rel="stylesheet" href="/index.css">
+    <script src="/checklist.js" defer></script>
+</head>
+
+<body>
+    <main class="page-shell">
+        <header class="site-header">
+            <a class="brand" href="/app" aria-label="Happy Puppy">
+                <span class="brand-mark" aria-hidden="true"><img src="/Puf1.png" alt=""></span>
+                <span>happy puppy</span>
+            </a>
+            <button class="secondary-button app-logout" id="logout-button" type="button">יציאה</button>
+        </header>
+
+        <section class="checklist-page" aria-labelledby="checklist-title">
+            <a class="checklist-back" id="back-to-plan" href="/app">חזרה לתוכנית האישית</a>
+            <p class="eyebrow">המעקב היומי</p>
+            <h1 id="checklist-title">מה עשינו היום עם <span id="checklist-dog-name">הכלב</span>?</h1>
+            <p class="checklist-updated">עודכן לאחרונה ב <time id="checklist-updated-at">עדיין לא נשמר</time></p>
+            <p class="checklist-message" id="checklist-message" role="status" aria-live="polite"></p>
+
+            <form id="checklist-form" class="checklist-form" hidden>
+                <section class="checklist-card" aria-labelledby="activities-title">
+                    <h2 id="activities-title">פעילויות מומלצות</h2>
+                    <div class="checklist-items" id="activity-items"></div>
+                </section>
+
+                <section class="checklist-card" aria-labelledby="feedings-title">
+                    <h2 id="feedings-title">האכלות</h2>
+                    <p class="checklist-hint">סמנו כל אחת מחמש ההאכלות שבוצעה.</p>
+                    <div class="checklist-items" id="feeding-items"></div>
+                </section>
+
+                <section class="checklist-card" aria-labelledby="training-title">
+                    <h2 id="training-title">אילוף</h2>
+                    <div class="checklist-items" id="training-items"></div>
+                </section>
+
+                <section class="checklist-card" aria-labelledby="medications-title">
+                    <h2 id="medications-title">תרופות</h2>
+                    <p class="checklist-hint">הזינו כמה מנות ניתנו היום, עד לתדירות היומית הרשומה.</p>
+                    <div class="checklist-items" id="medication-items"></div>
+                </section>
+
+                <div class="checklist-actions">
+                    <button class="primary-button" id="save-checklist" type="submit">שמירה</button>
+                </div>
+            </form>
+        </section>
+
+        <footer class="site-footer">
+            <span>נוצר באהבה לכלבים <span aria-hidden="true">♥</span></span>
+            <span>Happy Puppy</span>
+        </footer>
+    </main>
+</body>
+
+</html>

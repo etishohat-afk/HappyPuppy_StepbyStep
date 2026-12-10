@@ -12,6 +12,16 @@ class, so the data does not need to be accurate or complete.
   values as mock/placeholder in a comment.
 - Keep things simple and easy to explain in a presentation.
 
+## Tests
+
+- For every code change, add at least one relevant automated test (or more when
+  needed) under the project's existing `tests/` folder. Tests should verify the
+  behavior changed, not merely repeat implementation details.
+- Run the relevant tests after making the change.
+- If adding a meaningful test is not possible or would be unusually difficult or
+  complicated, stop and ask me before proceeding. Explain why a test cannot be
+  added and ask how I want to proceed.
+
 ## database_backup.sql
 
 This file is the single source of truth for the database schema and seed data.

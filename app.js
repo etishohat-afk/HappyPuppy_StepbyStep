@@ -11,8 +11,10 @@ const existingDogForm = document.querySelector("#existing-dog-form");
 const existingDogSelect = document.querySelector("#existing-dog-select");
 const growthPlan = document.querySelector("#growth-plan");
 const dogPlanSummary = document.querySelector("#dog-plan-summary");
+const updateActionsButton = document.querySelector("#update-actions-button");
 const dogSetupMode = new URLSearchParams(window.location.search).get("setup") === "dog";
 const dogIdFromUrl = new URLSearchParams(window.location.search).get("dogId");
+let currentDogId = null;
 
 async function loadCurrentUser() {
     const response = await fetch("/api/me");
@@ -55,6 +57,7 @@ function addMessageItem(list, message) {
 
 function renderGrowthPlan(data) {
     const { dog } = data;
+    currentDogId = dog.id;
     document.querySelector("#program-dog-name").textContent = dog.name;
     document.querySelector("#welcome-intro").textContent = `הנה התוכנית האישית של ${dog.name}.`;
     document.querySelector("#activity-plan-title").textContent = `פעילויות מומלצות ל${dog.name}`;
@@ -116,6 +119,11 @@ function renderGrowthPlan(data) {
     dogSetup.hidden = true;
     growthPlan.hidden = false;
 }
+
+updateActionsButton.addEventListener("click", () => {
+    if (currentDogId === null) return;
+    window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
+});
 
 async function loadGrowthPlan(dogId) {
     const response = await fetch(`/api/dogs/${encodeURIComponent(dogId)}/program`);

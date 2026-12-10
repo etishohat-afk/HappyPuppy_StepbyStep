@@ -1,0 +1,212 @@
+const params = new URLSearchParams(window.location.search);
+const dogId = params.get("dogId");
+const checklistForm = document.querySelector("#checklist-form");
+const checklistMessage = document.querySelector("#checklist-message");
+const saveButton = document.querySelector("#save-checklist");
+
+function showMessage(message, isError = false) {
+    checklistMessage.textContent = message;
+    checklistMessage.classList.toggle("error", isError);
+}
+
+function createChecklistItem(labelText, checked, kind, id) {
+    const label = document.createElement("label");
+    label.className = "checklist-item";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.dataset.kind = kind;
+    input.value = String(id);
+    const text = document.createElement("span");
+    text.textContent = labelText;
+    label.append(input, text);
+    return label;
+}
+
+function renderActivities(activities) {
+    const list = document.querySelector("#activity-items");
+    if (activities.length === 0) {
+        list.textContent = "לא נמצאו פעילויות מומלצות.";
+        return;
+    }
+    list.replaceChildren(...activities.map((activity) =>
+        createChecklistItem(activity.name, activity.completed, "activity", activity.id)));
+}
+
+function renderFeedings(feedings) {
+    const list = document.querySelector("#feeding-items");
+    list.replaceChildren(...feedings.map((feeding) =>
+        createChecklistItem(`האכלה ${feeding.slot}`, feeding.completed, "feeding", feeding.slot)));
+}
+
+function renderTraining(training) {
+    const list = document.querySelector("#training-items");
+    if (training.length === 0) {
+        list.textContent = "כל תרגילי האילוף שבתוכנית כבר הושלמו.";
+        return;
+    }
+    list.replaceChildren(...training.map((exercise) => {
+        const label = createChecklistItem(exercise.name, exercise.completed, "training", exercise.id);
+        if (exercise.description) {
+            const description = document.createElement("span");
+            description.className = "checklist-description";
+            description.textContent = exercise.description;
+            label.append(description);
+        }
+        return label;
+    }));
+}
+
+function renderMedications(medications) {
+    const list = document.querySelector("#medication-items");
+    if (medications.length === 0) {
+        list.textContent = "לא הוגדרו תרופות פעילות לכלב.";
+        return;
+    }
+    list.replaceChildren(...medications.map((medication) => {
+        const row = document.createElement("label");
+        row.className = "checklist-item checklist-medication";
+        const details = document.createElement("span");
+        const name = document.createElement("strong");
+        name.textContent = medication.name || "תרופה ללא שם";
+        const dosage = document.createElement("span");
+        dosage.textContent = [medication.dosage, medication.unit, medication.frequency]
+            .filter(Boolean).join(" ");
+        details.append(name, dosage);
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.step = "1";
+        input.value = String(medication.completedDoses);
+        input.dataset.kind = "medication";
+        input.dataset.id = String(medication.id);
+        if (medication.dailyDoses === null) {
+            input.disabled = true;
+            input.value = "0";
+            const warning = document.createElement("small");
+            warning.textContent = "תדירות לא מזוהה; התרופה לא תישמר עד לעדכון התדירות.";
+            details.append(warning);
+        } else {
+            input.max = String(medication.dailyDoses);
+            input.setAttribute("aria-label", `מספר מנות שניתנו היום של ${medication.name}`);
+        }
+        row.append(details, input);
+        return row;
+    }));
+}
+
+function updateLastSaved(value) {
+    const time = document.querySelector("#checklist-updated-at");
+    if (!value) {
+        time.textContent = "עדיין לא נשמר";
+        time.removeAttribute("datetime");
+        return;
+    }
+    const date = new Date(value);
+    time.dateTime = date.toISOString();
+    time.textContent = new Intl.DateTimeFormat("he-IL", {
+        dateStyle: "short",
+        timeStyle: "short",
+    }).format(date);
+}
+
+async function loadChecklist() {
+    if (!dogId || !/^\d+$/.test(dogId) || Number(dogId) < 1) {
+        throw new Error("קישור הכלב אינו תקין.");
+    }
+    const response = await fetch(`/api/dogs/${encodeURIComponent(dogId)}/checklist`);
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+        window.location.replace("/");
+        return;
+    }
+    if (!response.ok) {
+        throw new Error(data.error || "לא ניתן לטעון את הפעילויות.");
+    }
+
+    document.querySelector("#checklist-dog-name").textContent = data.dog.name;
+    document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(data.dog.id)}`;
+    renderActivities(data.activities);
+    renderFeedings(data.feedings);
+    renderTraining(data.training);
+    renderMedications(data.medications);
+    updateLastSaved(data.lastUpdated);
+    checklistForm.hidden = false;
+
+    const unsupportedCount = data.medications.filter((medication) => medication.dailyDoses === null).length;
+    if (unsupportedCount > 0) {
+        showMessage(`לא ניתן לפענח תדירות של ${unsupportedCount} תרופה/ות. התרופות האלה לא יישמרו.`, true);
+    }
+}
+
+checklistForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!checklistForm.reportValidity()) return;
+
+    const body = {
+        activities: Array.from(checklistForm.querySelectorAll('[data-kind="activity"]'), (input) => ({
+            id: Number(input.value),
+            completed: input.checked,
+        })),
+        training: Array.from(checklistForm.querySelectorAll('[data-kind="training"]'), (input) => ({
+            id: Number(input.value),
+            completed: input.checked,
+        })),
+        feedings: Array.from(checklistForm.querySelectorAll('[data-kind="feeding"]'), (input) => input.checked),
+        medications: Array.from(checklistForm.querySelectorAll('[data-kind="medication"]:not(:disabled)'), (input) => ({
+            id: Number(input.dataset.id),
+            doses: Number(input.value),
+        })),
+    };
+
+    saveButton.disabled = true;
+    showMessage("שומרים את העדכון...");
+    try {
+        const response = await fetch(`/api/dogs/${encodeURIComponent(dogId)}/checklist`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            window.location.replace("/");
+            return;
+        }
+        if (!response.ok) {
+            throw new Error(data.error || "לא ניתן לשמור את העדכון.");
+        }
+        try {
+            await loadChecklist();
+        } catch {
+            updateLastSaved(data.lastUpdated);
+            showMessage("העדכון נשמר, אך לא ניתן לרענן את הטופס. רעננו את הדף כדי לטעון את המצב השמור.", true);
+            return;
+        }
+        showMessage(Array.isArray(data.warnings) && data.warnings.length > 0
+            ? `הפעילויות נשמרו. ${data.warnings.join(" ")}`
+            : "הפעילויות נשמרו בהצלחה.");
+    } catch (error) {
+        showMessage(error.message || "לא ניתן לשמור את העדכון. נסו שוב.", true);
+    } finally {
+        saveButton.disabled = false;
+    }
+});
+
+document.querySelector("#logout-button").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+        const response = await fetch("/api/logout", { method: "POST" });
+        if (!response.ok) throw new Error("Could not log out");
+        window.location.assign("/");
+    } catch {
+        button.disabled = false;
+        showMessage("לא ניתן להתנתק כרגע. נסו שוב.", true);
+    }
+});
+
+loadChecklist().catch((error) => {
+    showMessage(error.message || "לא ניתן לטעון את הפעילויות. נסו שוב.", true);
+    checklistForm.hidden = true;
+});
