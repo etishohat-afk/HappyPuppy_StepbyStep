@@ -4,7 +4,7 @@ Four layers. All DB-backed tests use a **separate Neon branch**, never the share
 
 | Layer | Folder | Needs DB | Run |
 |---|---|---|---|
-| Unit (password rules, hashing) | `tests/unit` | no | `npm run test:unit` |
+| Unit (password rules, hashing, AI provider calls) | `tests/unit` | no | `npm run test:unit` |
 | Database (seed, SQL functions, constraints) | `tests/db` | test DB | `npm run test:db` |
 | API (routes, sessions, validation, erasure) | `tests/api` | test DB | `npm run test:api` |
 | End-to-end (Playwright, Chrome + Firefox) | `tests/e2e` | test DB | `npm run test:e2e` |
@@ -29,6 +29,20 @@ database as `DATABASE_URL`.
 
 For the Docker setup at the end: set `TEST_DATABASE_URL` to the Docker Postgres URL. Nothing
 else changes.
+
+## AI chat tests
+
+- **No real AI calls.** Every AI test replaces `fetch` with a fake answer and uses a mock `OPENAI_API_KEY`,
+  so nothing reaches OpenAI and nothing costs money, even if your `.env` has a real key. Keep it that way.
+- `tests/unit/ai-service.test.js` tests the call to the provider (request details, error codes).
+- `tests/api/ai-chat.test.js` tests the chat routes: consent, conversations, input rules, provider
+  errors and the conversation list. Most AI API tests live in this one file.
+- **Why `tests/api/ai-chat-rate-limit.test.js` is a separate file:** the AI limit (20 requests per IP
+  per 15 minutes) is kept in the server's memory, and each test file runs in its own process.
+  That test uses up the whole limit on purpose, so it must not share a process with other AI tests.
+  The other file sets `AI_RATE_LIMIT_MAX=1000` to avoid the limit. The rate-limit file tests the
+  default of 20 and the env var itself. Its tests run in order and share one counter.
+- Other limits kept in memory work the same way: a test that uses one up needs its own file.
 
 ## Spec traceability
 
