@@ -43,5 +43,5 @@ only the last 6 messages of the conversation are sent with each question. A new
 conversation is sent without any history.
 
 The chat endpoints require a signed-in session. The chat route limits each IP
-address to 20 requests per 15 minutes and each message to 2,000 characters. The assistant is instructed to provide general information only and
+address to 20 requests per 15 minutes (optional env var `AI_RATE_LIMIT_MAX` changes the 20; a value that is not a positive whole number is ignored; the tests use it) and each message to 2,000 characters. The assistant is instructed to provide general information only and
 not to diagnose or prescribe treatment.

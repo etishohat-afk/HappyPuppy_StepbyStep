@@ -112,7 +112,7 @@ const MAX_PASSWORD = 128; // caps scrypt work per request
 const CONSENT_VERSION = 'v1';
 const MAX_AI_MESSAGE_LENGTH = 2000;
 const AI_RATE_WINDOW_MS = 15 * 60 * 1000;
-const AI_MAX_REQUESTS_PER_WINDOW = 20;
+const AI_DEFAULT_MAX_REQUESTS_PER_WINDOW = 20;
 const AI_MAX_RATE_LIMIT_KEYS = 5000;
 const aiRateLimits = new Map();
 
@@ -132,6 +132,15 @@ function parseConversationId(value) {
     return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 }
 
+// Requests allowed per IP in one window. Optional env var AI_RATE_LIMIT_MAX overrides the default of 20
+// (the tests raise it so many AI tests can share one server process). Anything that is not a
+// positive whole number is ignored, so a typo can never switch the limit off.
+// It is read on every request, so it can be changed while the server is running.
+function getAIMaxRequestsPerWindow() {
+    const configured = process.env.AI_RATE_LIMIT_MAX;
+    return /^[1-9]\d{0,8}$/.test(configured || '') ? Number(configured) : AI_DEFAULT_MAX_REQUESTS_PER_WINDOW;
+}
+
 function limitAIRequests(req, res, next) {
     const now = Date.now();
     const clientKey = req.ip;
@@ -148,7 +157,7 @@ function limitAIRequests(req, res, next) {
         rateLimit = { count: 0, expiresAt: now + AI_RATE_WINDOW_MS };
         aiRateLimits.set(clientKey, rateLimit);
     }
-    if (rateLimit.count >= AI_MAX_REQUESTS_PER_WINDOW) {
+    if (rateLimit.count >= getAIMaxRequestsPerWindow()) {
         return res.status(429).json({ error: 'שלחתם הרבה שאלות בזמן קצר. נסו שוב בעוד כמה דקות.' });
     }
     rateLimit.count += 1;
@@ -1296,6 +1305,10 @@ app.post('/api/delete-account', async (req, res, next) => {
 app.use((err, req, res, next) => {
     if (err && err.type === 'entity.parse.failed') {
         return res.status(400).json({ error: 'בקשה לא תקינה.' });
+    }
+    // The JSON body is bigger than the express.json limit: the client's mistake, not a server error.
+    if (err && err.type === 'entity.too.large') {
+        return res.status(413).json({ error: 'הבקשה גדולה מדי.' });
     }
     console.error(err);
     res.status(500).json({ error: 'אירעה שגיאה בשרת. נסו שוב מאוחר יותר.' });

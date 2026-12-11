@@ -1,6 +1,6 @@
 'use strict';
 
-// API TESTS: signup, login, sessions, logout, page access.
+// API TESTS: signup, login, sessions, logout, page access, JSON body size limit.
 // --------------------------------------------------------
 // These start the real Express app and send real HTTP requests to it, against the TEST
 // database. They cover the backend rules in backend/server.js and backend/passwordService.js:
@@ -179,4 +179,18 @@ test('server: malformed JSON gives 400 and private files are not served', async 
     for (const p of ['/database_backup.sql', '/backend/server.js', '/.env', '/docs/APP.md']) {
         assert.equal((await fetch(server.base + p)).status, 404, p);
     }
+});
+
+// JSON body size limit (express.json({ limit: '40kb' })). A body that is too big is the client's
+// mistake, so the answer must be 413 and never 500. /api/login is used because it fails cleanly
+// without needing a user. Status 413 = request too large.
+test('body limit: a 50 KB JSON body is rejected with 413, not 500', async () => {
+    const res = await createClient(server.base).post('/api/login', { email: 'a@x.com', password: 'x', padding: 'x'.repeat(50 * 1024) });
+    assert.equal(res.status, 413);
+});
+
+// A body just under the limit must still be handled by the route (wrong login -> 401).
+test('body limit: a 39 KB JSON body is still processed normally', async () => {
+    const res = await createClient(server.base).post('/api/login', { email: 'nobody@example.com', password: 'wrong-pass-1', padding: 'x'.repeat(39 * 1024) });
+    assert.equal(res.status, 401);
 });
