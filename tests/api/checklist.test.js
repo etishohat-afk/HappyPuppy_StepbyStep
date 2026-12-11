@@ -6,6 +6,7 @@ const { startServer, createClient, newUser, pool } = require('./helpers');
 
 let server;
 let client;
+let ownerName;
 let dogId;
 let supportedMedicationId;
 let unsupportedMedicationId;
@@ -13,7 +14,9 @@ let unsupportedMedicationId;
 test.before(async () => {
     server = await startServer();
     client = createClient(server.base);
-    assert.equal((await client.post('/api/signup', newUser())).status, 201);
+    const user = newUser();
+    ownerName = user.name;
+    assert.equal((await client.post('/api/signup', user)).status, 201);
 
     const breeds = await client.get('/api/dogs/params');
     const dog = await client.post('/api/dogs', {
@@ -58,6 +61,7 @@ test('checklist: owner can save and reload the latest state without replacing un
     const initial = await client.get(`/api/dogs/${dogId}/checklist`);
     assert.equal(initial.status, 200);
     assert.equal(initial.json.lastUpdated, null);
+    assert.equal(initial.json.dog.ownerName, ownerName);
     assert.ok(initial.json.activities.length > 0);
     assert.ok(initial.json.training.length > 0);
     assert.ok(initial.json.activities.every((item) => !item.completed));
@@ -77,6 +81,9 @@ test('checklist: owner can save and reload the latest state without replacing un
     assert.ok(Number.isFinite(Date.parse(firstSave.json.lastUpdated)));
     assert.equal(firstSave.json.warnings.length, 1);
     assert.match(firstSave.json.warnings[0], /Unsupported schedule/);
+    const updatedProgram = await client.get(`/api/dogs/${dogId}/program`);
+    assert.equal(updatedProgram.status, 200);
+    assert.equal(updatedProgram.json.training.some((item) => item.id === initial.json.training[0].id), false);
 
     await pool.query(
         `INSERT INTO public.dogactivitylog
@@ -95,6 +102,7 @@ test('checklist: owner can save and reload the latest state without replacing un
     assert.equal(checklist.json.activities[0].completed, true);
     assert.equal(checklist.json.activities.slice(1).some((item) => item.completed), false);
     assert.deepEqual(checklist.json.feedings.map((item) => item.completed), [true, false, true, false, false]);
+    assert.equal(checklist.json.training[0].id, initial.json.training[0].id);
     assert.equal(checklist.json.training[0].completed, true);
     assert.equal(checklist.json.medications.find((item) => item.id === supportedMedicationId).completedDoses, 2);
 
@@ -135,6 +143,48 @@ test('checklist: owner can save and reload the latest state without replacing un
     assert.equal(invalid.status, 400);
     const stillLatest = await client.get(`/api/dogs/${dogId}/checklist`);
     assert.deepEqual(stillLatest.json.feedings.map((item) => item.completed), [false, false, false, false, true]);
+});
+
+test('checklist: previous-day activity, feeding, and training states start unchecked today', async () => {
+    const breeds = await client.get('/api/dogs/params');
+    const saved = await client.post('/api/dogs', {
+        name: 'Daily',
+        typeId: breeds.json.breeds[0].id,
+        weight: '9',
+        birthdate: '2024-01-15',
+        activityLevel: 2,
+        isMale: false,
+        isFirst: false,
+        isSpayed: false,
+        hasSpecialNeeds: false,
+    });
+    assert.equal(saved.status, 201);
+    const freshDogId = saved.json.dogId;
+    const initial = await client.get(`/api/dogs/${freshDogId}/checklist`);
+    const feedingType = await pool.query(
+        "SELECT acttype_id FROM public.activitytype WHERE acttype_name = 'האכלה'"
+    );
+    await pool.query(
+        `INSERT INTO public.dogactivitylog
+            (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed, actlog_dailyid)
+         SELECT $1, dact_type, CURRENT_DATE - interval '1 day', dact_name, 1, dact_id
+           FROM public.dailyactivity WHERE dact_id = $2`,
+        [freshDogId, initial.json.activities[0].id]);
+    await pool.query(
+        `INSERT INTO public.dogactivitylog
+            (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
+         VALUES ($1, $2, CURRENT_DATE - interval '1 day', 'האכלה 1', 1)`,
+        [freshDogId, feedingType.rows[0].acttype_id]);
+    await pool.query(
+        `INSERT INTO public.dogtraininglog
+            (dtrnlog_dogid, dtrnlog_trainingid, dtrnlog_date, dtrnlog_completed)
+         VALUES ($1, $2, CURRENT_DATE - 1, 1)`,
+        [freshDogId, initial.json.training[0].id]);
+
+    const today = await client.get(`/api/dogs/${freshDogId}/checklist`);
+    assert.equal(today.json.activities[0].completed, false);
+    assert.equal(today.json.feedings[0].completed, false);
+    assert.equal(today.json.training[0].completed, false);
 });
 
 test('checklist: requires login and only the owner can load or save it', async () => {

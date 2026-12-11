@@ -236,6 +236,39 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#program-dog-name')).toHaveText('Buddy');
     });
 
+    test('dog update replaces the plan and the checklist has AI and readable feeding labels', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+
+        await page.locator('#menu-update-dog').click();
+        await expect(page.locator('#dog-form')).toBeVisible();
+        await page.locator('#dog-form [name=name]').fill('Buddy');
+        await page.locator('#dog-form [name=hasSpecialNeeds]').check();
+        await page.locator('#dog-form .dog-submit').click();
+        await expect(page.locator('#dog-update-dialog')).toBeVisible();
+        await expect(page.locator('#dog-update-dialog > p')).toHaveText(
+            'שמירת השינויים תחליף את התוכנית האישית הנוכחית ותעדכן את המעקב היומי בהתאם. התוכנית הישנה לא תישמר.'
+        );
+        await page.locator('#confirm-dog-update').click();
+        await expect(page.locator('#program-dog-name')).toHaveText('Buddy');
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator('#update-actions-button')).toBeVisible();
+        await page.locator('#update-actions-button').click();
+        await expect(page.locator('#checklist-form')).toBeVisible();
+        await expect(page.locator('#feeding-items .checklist-item')).toHaveText([
+            'האכלה ראשונה', 'האכלה שניה', 'האכלה שלישית', 'האכלה רביעית', 'האכלה חמישית',
+        ]);
+        await expect(page.locator('[data-ai-launcher]')).toBeVisible();
+
+        await page.evaluate(() => fetch('/api/ai/consent', { method: 'POST' }));
+        await page.locator('[data-ai-launcher]').click();
+        await expect(page.locator('#ai-chat')).toBeVisible();
+        await expect(page.locator('#ai-consent')).toBeHidden();
+    });
+
     // Spec 7.3 (consent management): the explicit consent checkbox must be shown in the signup
     // dialog. (The API tests check that signup is refused without it.)
     test('7.3 consent: signup shows the privacy checkbox', async ({ page }) => {

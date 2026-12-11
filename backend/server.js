@@ -334,6 +334,40 @@ app.get('/api/dogs', async (req, res, next) => {
     }
 });
 
+app.get('/api/dogs/:dogId/profile', async (req, res, next) => {
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+        const { rows } = await pool.query(
+            `SELECT d.dog_id AS id, d.dog_name AS name, d.dog_type AS "typeId",
+                    p.doprm_type AS type, d.dog_weight::text AS weight,
+                    d.dog_birthdate AS birthdate, d.dog_isfirst = 1 AS "isFirst",
+                    d.dog_isspecialneeds = 1 AS "hasSpecialNeeds",
+                    d.dog_activitylevel AS "activityLevel", d.dog_ismale = 1 AS "isMale",
+                    d.dog_isspayed = 1 AS "isSpayed"
+               FROM public.dogs AS d
+               JOIN public.dogsparams AS p ON p.doprm_id = d.dog_type
+              WHERE d.dog_id = $1 AND d.dog_owner = $2`,
+            [dogId, user.user_id]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        }
+        res.json({ dog: rows[0] });
+    } catch (err) {
+        next(err);
+    }
+});
+
 app.get('/api/dogs/:dogId/program', async (req, res, next) => {
     try {
         const token = getSessionToken(req);
@@ -416,9 +450,11 @@ app.get('/api/dogs/:dogId/checklist', async (req, res, next) => {
         }
 
         const { rows: dogs } = await pool.query(
-            `SELECT dog_id AS id, dog_name AS name, dog_activitylevel AS activity_level
-               FROM public.dogs
-              WHERE dog_id = $1 AND dog_owner = $2`,
+            `SELECT d.dog_id AS id, d.dog_name AS name, d.dog_activitylevel AS activity_level,
+                    u.user_name AS "ownerName"
+               FROM public.dogs AS d
+               JOIN public.users AS u ON u.user_id = d.dog_owner
+              WHERE d.dog_id = $1 AND d.dog_owner = $2`,
             [dogId, user.user_id]
         );
         if (dogs.length === 0) {
@@ -445,6 +481,14 @@ app.get('/api/dogs/:dogId/checklist', async (req, res, next) => {
                           FROM public.dogtraining AS x
                          WHERE x.dtrn_trainingid = t.trn_id AND x.dtrn_dogid = $1
                   )
+                    OR EXISTS (
+                        SELECT 1
+                          FROM public.dogtraininglog AS l
+                         WHERE l.dtrnlog_trainingid = t.trn_id
+                           AND l.dtrnlog_dogid = $1
+                           AND l.dtrnlog_completed = 1
+                           AND l.dtrnlog_date = current_date
+                  )
                   ORDER BY t.trn_level, t.trn_id`,
                 [dog.id]
             ),
@@ -464,13 +508,15 @@ app.get('/api/dogs/:dogId/checklist', async (req, res, next) => {
                         actlog_dailyid AS id, actlog_completed AS completed
                    FROM public.dogactivitylog
                   WHERE actlog_dogid = $1 AND actlog_dailyid IS NOT NULL
+                    AND actlog_date::date = current_date
                   ORDER BY actlog_dailyid, actlog_date DESC, actlog_id DESC`,
                 [dog.id]
             ),
             pool.query(
                 `SELECT dtrnlog_trainingid AS id, dtrnlog_completed AS completed
                    FROM public.dogtraininglog
-                  WHERE dtrnlog_dogid = $1`,
+                  WHERE dtrnlog_dogid = $1
+                    AND dtrnlog_date = current_date`,
                 [dog.id]
             ),
             pool.query(
@@ -494,6 +540,7 @@ app.get('/api/dogs/:dogId/checklist', async (req, res, next) => {
                   WHERE actlog_dogid = $1
                     AND actlog_type = (SELECT acttype_id FROM public.activitytype
                                         WHERE acttype_name = 'האכלה')
+                    AND actlog_date::date = current_date
                     AND actlog_notes ~ '^האכלה [1-5]$'`,
                 [dog.id]
             ),
@@ -616,6 +663,13 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
                   WHERE NOT EXISTS (
                         SELECT 1 FROM public.dogtraining AS x
                          WHERE x.dtrn_trainingid = t.trn_id AND x.dtrn_dogid = $1
+                  )
+                    OR EXISTS (
+                        SELECT 1 FROM public.dogtraininglog AS l
+                         WHERE l.dtrnlog_trainingid = t.trn_id
+                           AND l.dtrnlog_dogid = $1
+                           AND l.dtrnlog_completed = 1
+                           AND l.dtrnlog_date = current_date
                   )`,
                 [dog.id]
             ),
@@ -697,6 +751,14 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
                  VALUES ($1, $2, current_date, CURRENT_TIMESTAMP, $3)`,
                 [dog.id, exercise.id, exercise.completed ? 1 : 0]
             );
+            if (exercise.completed) {
+                await client.query(
+                    `INSERT INTO public.dogtraining (dtrn_dogid, dtrn_trainingid)
+                     VALUES ($1, $2)
+                     ON CONFLICT (dtrn_dogid, dtrn_trainingid) DO NOTHING`,
+                    [dog.id, exercise.id]
+                );
+            }
         }
         for (const medication of body.medications) {
             for (let dose = 0; dose < medication.doses; dose++) {
@@ -731,6 +793,162 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
     }
 });
 
+function parseDogInput(body) {
+    const {
+        name, typeId, weight, birthdate, isFirst, hasSpecialNeeds,
+        activityLevel, isMale, isSpayed, medication,
+    } = body || {};
+    const cleanName = isString(name) ? name.trim() : '';
+    if (!cleanName || cleanName.length > 15) {
+        return { error: 'יש להזין שם כלב באורך של 1 עד 15 תווים.' };
+    }
+    if (!Number.isSafeInteger(typeId) || typeId < 1) {
+        return { error: 'יש לבחור סוג ותת-סוג כלב.' };
+    }
+    if (!isString(weight) || !/^(?:0|[1-9]\d?)(?:\.\d{1,2})?$/.test(weight) || Number(weight) <= 0) {
+        return { error: 'יש להזין משקל תקין בין 0.01 ל-99.99 ק״ג.' };
+    }
+    if (!isString(birthdate) || !/^\d{4}-\d{2}-\d{2}$/.test(birthdate)) {
+        return { error: 'יש להזין תאריך לידה תקין.' };
+    }
+    const parsedBirthdate = new Date(`${birthdate}T00:00:00.000Z`);
+    if (Number.isNaN(parsedBirthdate.getTime())
+        || parsedBirthdate.toISOString().slice(0, 10) !== birthdate
+        || birthdate > new Date().toISOString().slice(0, 10)) {
+        return { error: 'תאריך הלידה אינו תקין או שהוא בעתיד.' };
+    }
+    const optionalBoolean = (value) => value === undefined ? 0
+        : typeof value === 'boolean' ? Number(value) : null;
+    const firstValue = optionalBoolean(isFirst);
+    const specialNeedsValue = optionalBoolean(hasSpecialNeeds);
+    const spayedValue = optionalBoolean(isSpayed);
+    if (firstValue === null || specialNeedsValue === null || spayedValue === null) {
+        return { error: 'אחד מערכי תיבות הסימון אינו תקין.' };
+    }
+    if (!Number.isInteger(activityLevel) || activityLevel < 1 || activityLevel > 3) {
+        return { error: 'יש לבחור רמת פעילות.' };
+    }
+    if (typeof isMale !== 'boolean') {
+        return { error: 'יש לבחור זכר או נקבה.' };
+    }
+    if (medication !== undefined && medication !== null &&
+        (typeof medication !== 'object' || Array.isArray(medication))) {
+        return { error: 'פרטי הטיפול התרופתי אינם תקינים.' };
+    }
+    const medicationInput = medication || {};
+    const medicationText = (value) => value === undefined || value === null
+        ? '' : isString(value) ? value.trim() : null;
+    const medicationName = medicationText(medicationInput.name);
+    const medicationFrequency = medicationText(medicationInput.frequency);
+    const medicationDosage = medicationText(medicationInput.dosage);
+    const medicationUnit = medicationText(medicationInput.unit);
+    const hasMedicationDetails = [
+        medicationName, medicationFrequency, medicationDosage, medicationUnit,
+    ].some((value) => value !== '');
+    if ([medicationName, medicationFrequency, medicationDosage, medicationUnit].includes(null) ||
+        (hasMedicationDetails && (
+            !medicationName || medicationName.length > 100 ||
+            !/^[1-9]\d*$/.test(medicationFrequency) ||
+            !Number.isSafeInteger(Number(medicationFrequency)) ||
+            !/^[1-9]\d*$/.test(medicationDosage) ||
+            !Number.isSafeInteger(Number(medicationDosage)) || Number(medicationDosage) > 2147483647 ||
+            !medicationUnit || medicationUnit.length > 20
+        ))) {
+        return { error: 'יש למלא את כל פרטי הטיפול התרופתי בערכים תקינים.' };
+    }
+    return {
+        value: {
+            name: cleanName, typeId, weight, birthdate, firstValue, specialNeedsValue,
+            activityLevel, isMale, spayedValue, medicationName, medicationFrequency,
+            medicationDosage, medicationUnit, hasMedicationDetails,
+        },
+    };
+}
+
+app.put('/api/dogs/:dogId', async (req, res, next) => {
+    let client;
+    let inTransaction = false;
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+        const parsed = parseDogInput(req.body);
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
+        const dog = parsed.value;
+
+        client = await pool.connect();
+        await client.query('BEGIN');
+        inTransaction = true;
+        const { rows: ownedDogs } = await client.query(
+            `SELECT dog_id FROM public.dogs
+              WHERE dog_id = $1 AND dog_owner = $2
+              FOR UPDATE`,
+            [dogId, user.user_id]
+        );
+        if (ownedDogs.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        }
+        const { rows: breeds } = await client.query(
+            'SELECT doprm_id FROM public.dogsparams WHERE doprm_id = $1',
+            [dog.typeId]
+        );
+        if (breeds.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'סוג או תת-סוג הכלב שנבחרו אינם קיימים.' });
+        }
+
+        await client.query(
+            `UPDATE public.dogs
+                SET dog_name = $2, dog_type = $3, dog_weight = $4, dog_birthdate = $5,
+                    dog_isfirst = $6, dog_isspecialneeds = $7, dog_activitylevel = $8,
+                    dog_ismale = $9, dog_isspayed = $10, dog_updatedt = CURRENT_TIMESTAMP
+              WHERE dog_id = $1`,
+            [
+                dogId, dog.name, dog.typeId, dog.weight, dog.birthdate, dog.firstValue,
+                dog.specialNeedsValue, dog.activityLevel, Number(dog.isMale), dog.spayedValue,
+            ]
+        );
+        await client.query(
+            `DELETE FROM public.dogactivitylog
+              WHERE actlog_dogid = $1
+                AND (actlog_dailyid IS NOT NULL OR actlog_notes ~ '^האכלה [1-5]$')`,
+            [dogId]
+        );
+        await client.query('DELETE FROM public.dogtraininglog WHERE dtrnlog_dogid = $1', [dogId]);
+        await client.query('DELETE FROM public.dogtraining WHERE dtrn_dogid = $1', [dogId]);
+        await client.query(
+            `DELETE FROM public.dogmedicationlog
+              WHERE medlog_medid IN (
+                    SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = $1
+              )`,
+            [dogId]
+        );
+        await client.query('COMMIT');
+        inTransaction = false;
+        res.json({ ok: true, dogId });
+    } catch (err) {
+        if (client && inTransaction) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                return next(rollbackError);
+            }
+        }
+        next(err);
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.post('/api/dogs', async (req, res, next) => {
     let client;
     let inTransaction = false;
@@ -742,67 +960,13 @@ app.post('/api/dogs', async (req, res, next) => {
             return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
         }
 
+        const parsed = parseDogInput(req.body);
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
         const {
-            name, typeId, weight, birthdate, isFirst, activityLevel, isMale, isSpayed, medication,
-        } = req.body || {};
-        const cleanName = isString(name) ? name.trim() : '';
-        if (!cleanName || cleanName.length > 15) {
-            return res.status(400).json({ error: 'יש להזין שם כלב באורך של 1 עד 15 תווים.' });
-        }
-        if (!Number.isSafeInteger(typeId) || typeId < 1) {
-            return res.status(400).json({ error: 'יש לבחור סוג ותת-סוג כלב.' });
-        }
-        if (!isString(weight) || !/^(?:0|[1-9]\d?)(?:\.\d{1,2})?$/.test(weight) || Number(weight) <= 0) {
-            return res.status(400).json({ error: 'יש להזין משקל תקין בין 0.01 ל-99.99 ק״ג.' });
-        }
-        if (!isString(birthdate) || !/^\d{4}-\d{2}-\d{2}$/.test(birthdate)) {
-            return res.status(400).json({ error: 'יש להזין תאריך לידה תקין.' });
-        }
-        const parsedBirthdate = new Date(`${birthdate}T00:00:00.000Z`);
-        if (Number.isNaN(parsedBirthdate.getTime())
-            || parsedBirthdate.toISOString().slice(0, 10) !== birthdate
-            || birthdate > new Date().toISOString().slice(0, 10)) {
-            return res.status(400).json({ error: 'תאריך הלידה אינו תקין או שהוא בעתיד.' });
-        }
-        const optionalBoolean = (value) => value === undefined ? 0
-            : typeof value === 'boolean' ? Number(value) : null;
-        const firstValue = optionalBoolean(isFirst);
-        const spayedValue = optionalBoolean(isSpayed);
-        if (firstValue === null || spayedValue === null) {
-            return res.status(400).json({ error: 'אחד מערכי תיבות הסימון אינו תקין.' });
-        }
-        if (!Number.isInteger(activityLevel) || activityLevel < 1 || activityLevel > 3) {
-            return res.status(400).json({ error: 'יש לבחור רמת פעילות.' });
-        }
-        if (typeof isMale !== 'boolean') {
-            return res.status(400).json({ error: 'יש לבחור זכר או נקבה.' });
-        }
-
-        if (medication !== undefined && medication !== null &&
-            (typeof medication !== 'object' || Array.isArray(medication))) {
-            return res.status(400).json({ error: 'פרטי הטיפול התרופתי אינם תקינים.' });
-        }
-        const medicationInput = medication || {};
-        const medicationText = (value) => value === undefined || value === null
-            ? '' : isString(value) ? value.trim() : null;
-        const medicationName = medicationText(medicationInput.name);
-        const medicationFrequency = medicationText(medicationInput.frequency);
-        const medicationDosage = medicationText(medicationInput.dosage);
-        const medicationUnit = medicationText(medicationInput.unit);
-        const hasMedicationDetails = [
-            medicationName, medicationFrequency, medicationDosage, medicationUnit,
-        ].some((value) => value !== '');
-        if ([medicationName, medicationFrequency, medicationDosage, medicationUnit].includes(null) ||
-            (hasMedicationDetails && (
-                !medicationName || medicationName.length > 100 ||
-                !/^[1-9]\d*$/.test(medicationFrequency) ||
-                !Number.isSafeInteger(Number(medicationFrequency)) ||
-                !/^[1-9]\d*$/.test(medicationDosage) ||
-                !Number.isSafeInteger(Number(medicationDosage)) || Number(medicationDosage) > 2147483647 ||
-                !medicationUnit || medicationUnit.length > 20
-            ))) {
-            return res.status(400).json({ error: 'יש למלא את כל פרטי הטיפול התרופתי בערכים תקינים.' });
-        }
+            name, typeId, weight, birthdate, firstValue, specialNeedsValue,
+            activityLevel, isMale, spayedValue, medicationName, medicationFrequency,
+            medicationDosage, medicationUnit, hasMedicationDetails,
+        } = parsed.value;
 
         client = await pool.connect();
         await client.query('BEGIN');
@@ -811,13 +975,13 @@ app.post('/api/dogs', async (req, res, next) => {
             `INSERT INTO public.dogs
                  (dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst,
                   dog_isspecialneeds, dog_isactive, dog_activitylevel, dog_ismale, dog_isspayed)
-             SELECT $1, $2, p.doprm_id, $4, $5, $6, 0, 1, $7, $8, $9
+                 SELECT $1, $2, p.doprm_id, $4, $5, $6, $10, 1, $7, $8, $9
                FROM public.dogsparams AS p
               WHERE p.doprm_id = $3
              RETURNING dog_id`,
             [
-                user.user_id, cleanName, typeId, weight, birthdate, firstValue,
-                activityLevel, Number(isMale), spayedValue,
+                user.user_id, name, typeId, weight, birthdate, firstValue,
+                activityLevel, Number(isMale), spayedValue, specialNeedsValue,
             ]
         );
         if (rows.length === 0) {

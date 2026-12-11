@@ -38,10 +38,10 @@ transaction. Login creates a new session. Requests to `/app` and `/api/me`
 require a valid, unexpired session; visiting `/` while signed in redirects to
 `/app`. `POST /api/logout` revokes the current session and clears the cookie.
 The signed-in app has a permanent side menu on desktop and a hamburger menu on
-mobile. It links to the daily-actions checklist, opens the existing AI chat, and
-starts account deletion after collecting the user's email, password and explicit
-confirmation. User-profile and dog-profile editing are not implemented yet, so
-those menu items are disabled.
+mobile. It links to the daily-actions checklist and dog-profile editor, opens the
+existing AI chat, and starts account deletion after collecting the user's email,
+password and explicit confirmation. The personal plan also has a prominent
+daily-actions button.
 
 After signup, `/app?setup=dog` welcomes the new user by name and collects their
 dog's details. Dog type and subtype options come from `public.dogsparams`; the
@@ -56,12 +56,17 @@ which plan to view. The list endpoint requires a valid session and scopes its
 query to that user's `dog_owner`.
 
 The dog form requires a name, type, subtype, weight, birthdate, activity level,
-and sex. Optional checkboxes default to `0`. The special-needs checkbox is
-disabled until that feature is implemented and new dogs are saved with
-`dog_isspecialneeds = 0`. Medication details are optional; when entered, all
+and sex. Optional checkboxes default to `0`; the special-needs checkbox is
+available in both signup and profile editing. Medication details are optional; when entered, all
 four fields (name, daily frequency, integer dosage, and unit) are required and
 saved with the dog in one transaction. `dog_activitylevel` is required in both
 the form and `database_backup.sql`.
+
+The dog-profile editor is opened from the side menu. Saving changes replaces the
+current plan and clears its daily checklist state and completed-training records;
+the confirmation dialog explains that the old plan is not retained. The API only
+allows the owner to read or update their own dog: `GET /api/dogs/:dogId/profile`
+loads the editable fields and `PUT /api/dogs/:dogId` saves them.
 
 After saving the first dog, the app opens its personal growth plan and stores the
 dog ID in the `/app?dogId=<id>` URL so the plan can be loaded again after a
@@ -78,8 +83,9 @@ their level and ID. If the dog is less than one month old, no food level is
 available and the screen says so instead of inventing a recommendation.
 
 The profile summary displays activity, sex, first-dog and spayed/neutered
-values. Special-needs information is not shown in the plan while that feature is
-unavailable. The plan does not include medication recommendations;
+values. Special-needs status is saved with the dog but is not yet used to create
+recommendations; the special-condition recommendation feature is not implemented.
+The plan does not include medication recommendations;
 `dogmedications` records user-entered medication and is shown only in the daily
 checklist. The update button is a disabled placeholder until the dog-edit flow
 is implemented. All recommendation texts and data are mock course-project
@@ -140,8 +146,8 @@ for that dog. It does not collect or update weight.
 |----------------|---------|
 | `dailyactivity` | Recommended activities by `dact_activitylevel`; `dact_type` references `activitytype`. |
 | `dogactivitylog.actlog_dailyid` | Latest completed/not-completed state for each recommended activity. A row is saved for every recommended item, including unchecked items. |
-| `dogactivitylog.actlog_notes` | The five feeding slots use the readable labels `האכלה 1` through `האכלה 5`. |
-| `dogtraining` | The existing permanent record of exercises completed; checklist updates do not change it. |
+| `dogactivitylog.actlog_notes` | The five feeding slots use numeric labels in storage and Hebrew ordinal labels on screen. |
+| `dogtraining` | The permanent record of exercises completed; a successful checklist action adds the exercise here. |
 | `dogtraininglog` | Latest daily completion state for each currently recommended exercise, including date and save timestamp. Unique per dog and exercise. |
 | `dogmedicationlog` | One row per dose marked as given. The number of available doses is parsed from clear `dogmed_frequency` values such as `4 פעמים ביום`. Unsupported frequencies are shown with a warning and skipped. |
 
@@ -149,10 +155,14 @@ for that dog. It does not collect or update weight.
 signed-in owner. Each save runs in a transaction and replaces the previous checklist
 snapshot for that dog: old checklist activity rows, medication dose rows, and training
 checklist rows are removed before the current state is written. Other activity journal
-entries are preserved. The next page load reads the latest state and its save timestamp
-from the logs. The SQL backup includes mock history in `dogactivitylog`,
+entries are preserved. Activity, feeding and training checkboxes only use rows dated
+today, so a new day starts unchecked. The latest save time is shown with the account
+name. The next page load reads the latest state and its save timestamp from the logs.
+The SQL backup includes mock history in `dogactivitylog`,
 `dogmedicationlog`, and `dogweightlog` for the class presentation; `dogtraininglog`
-starts empty and is populated by checklist saves.
+starts empty and is populated by checklist saves. Exercises completed in training
+are removed from the personal plan; editing the dog's profile clears these completion
+records so exercises can reappear in the replacement plan.
 
 ## Alerts (daily reminders)
 

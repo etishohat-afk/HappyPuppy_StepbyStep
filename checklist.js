@@ -35,8 +35,9 @@ function renderActivities(activities) {
 
 function renderFeedings(feedings) {
     const list = document.querySelector("#feeding-items");
+    const labels = ["ראשונה", "שניה", "שלישית", "רביעית", "חמישית"];
     list.replaceChildren(...feedings.map((feeding) =>
-        createChecklistItem(`האכלה ${feeding.slot}`, feeding.completed, "feeding", feeding.slot)));
+        createChecklistItem(`האכלה ${labels[feeding.slot - 1]}`, feeding.completed, "feeding", feeding.slot)));
 }
 
 function renderTraining(training) {
@@ -99,7 +100,7 @@ function renderMedications(medications) {
     }));
 }
 
-function updateLastSaved(value) {
+function updateLastSaved(value, userName) {
     const time = document.querySelector("#checklist-updated-at");
     if (!value) {
         time.textContent = "עדיין לא נשמר";
@@ -108,10 +109,17 @@ function updateLastSaved(value) {
     }
     const date = new Date(value);
     time.dateTime = date.toISOString();
-    time.textContent = new Intl.DateTimeFormat("he-IL", {
-        dateStyle: "short",
-        timeStyle: "short",
+    const dateText = new Intl.DateTimeFormat("he-IL", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
     }).format(date);
+    const timeText = new Intl.DateTimeFormat("he-IL", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    }).format(date);
+    time.textContent = `${dateText}, בשעה ${timeText} ע"י ${userName}`;
 }
 
 async function loadChecklist() {
@@ -129,12 +137,13 @@ async function loadChecklist() {
     }
 
     document.querySelector("#checklist-dog-name").textContent = data.dog.name;
+    document.querySelector("#checklist-updated-at").dataset.userName = data.dog.ownerName;
     document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(data.dog.id)}`;
     renderActivities(data.activities);
     renderFeedings(data.feedings);
     renderTraining(data.training);
     renderMedications(data.medications);
-    updateLastSaved(data.lastUpdated);
+    updateLastSaved(data.lastUpdated, data.dog.ownerName);
     checklistForm.hidden = false;
 
     const unsupportedCount = data.medications.filter((medication) => medication.dailyDoses === null).length;
@@ -182,7 +191,7 @@ checklistForm.addEventListener("submit", async (event) => {
         try {
             await loadChecklist();
         } catch {
-            updateLastSaved(data.lastUpdated);
+            updateLastSaved(data.lastUpdated, document.querySelector("#checklist-updated-at").dataset.userName);
             showMessage("העדכון נשמר, אך לא ניתן לרענן את הטופס. רעננו את הדף כדי לטעון את המצב השמור.", true);
             return;
         }
