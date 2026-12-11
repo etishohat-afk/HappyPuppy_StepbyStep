@@ -95,7 +95,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         const attempt = uniqueUser();
         await page.locator('[data-auth="signup"]').click();
         const form = page.locator('form.email-form');
-        const message = page.locator('.auth-dialog .form-message');
+        const message = page.locator('.auth-dialog .form-message:not(.delete-message)');
         await form.locator('[name=name]').fill(attempt.name);
         await form.locator('[name=email]').fill(existing.email);
         await form.locator('[name=phone]').fill(attempt.phone);
@@ -146,7 +146,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await page.locator('#app-menu-toggle').click();
         await expect(page.locator('#app-menu-toggle')).toHaveAttribute('aria-expanded', 'true');
         await expect(page.locator('#app-sidebar')).toBeVisible();
-        await expect(page.getByRole('button', { name: /עדכון פרטי משתמש/ })).toBeDisabled();
+        await expect(page.getByRole('button', { name: /עדכון פרטי משתמש/ })).toBeEnabled();
         await page.locator('#menu-delete-account').click();
         await expect(page.locator('#account-delete-dialog')).toBeVisible();
         await page.locator('#account-delete-cancel').click();
@@ -240,13 +240,13 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         const u = uniqueUser();
         await signUp(page, u);
         await expect(page.locator('.dog-owner')).toContainText('שם משתמש');
-        await expect(page.locator('#dog-form [name=medicationFrequency]')).not.toBeRequired();
+        await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', false);
         await page.locator('#dog-form [name=medicationName]').fill('Mock treatment');
-        await expect(page.locator('#dog-form [name=medicationFrequency]')).toBeRequired();
-        await expect(page.locator('#dog-form [name=medicationDosage]')).toBeRequired();
-        await expect(page.locator('#dog-form [name=medicationUnit]')).toBeRequired();
+        await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', true);
+        await expect(page.locator('#dog-form [name=medicationDosage]')).toHaveJSProperty('required', true);
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveJSProperty('required', true);
         await page.locator('#dog-form [name=medicationName]').fill('');
-        await expect(page.locator('#dog-form [name=medicationFrequency]')).not.toBeRequired();
+        await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', false);
         await fillDog(page, 'Rex');
         await expect(page.locator('#growth-plan')).toBeVisible();
         await expect(page.locator('#dog-edit-back')).toBeHidden();

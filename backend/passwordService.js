@@ -134,7 +134,7 @@ async function getSessionUser(sessionToken) {
         return null;
     }
     const { rows } = await pool.query(
-        `SELECT u.user_id, u.user_name
+        `SELECT u.user_id, u.user_name, u.user_email, u.user_phone
            FROM public.app_sessions AS s
            JOIN public.users AS u ON u.user_id = s.user_id
           WHERE s.token_hash = $1 AND s.expires_at > now()`,
@@ -277,6 +277,51 @@ async function authenticate(email, password) {
 }
 
 /**
+ * Updates the personal details of a user. `changes` holds only the fields to change: name, email, phone
+ * and/or password (a new password is hashed here). If the password changes, every other session of the
+ * user is deleted (the one in keepSessionToken stays). Returns the updated { name, email, phone }.
+ * A taken email/phone raises the unique_violation error (23505), which the caller turns into a 409.
+ */
+async function updateUserDetails(userId, changes, keepSessionToken = null) {
+    const columns = [];
+    const values = [];
+    const add = (column, value) => { values.push(value); columns.push(`${column} = $${values.length}`); };
+    if (changes.name !== undefined) add('user_name', changes.name);
+    if (changes.email !== undefined) add('user_email', changes.email);
+    if (changes.phone !== undefined) add('user_phone', changes.phone);
+    if (changes.password !== undefined) {
+        const { hash, salt } = await hashPassword(changes.password);
+        add('user_password_hash', hash);
+        add('user_password_salt', salt);
+    }
+    values.push(userId);
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(
+            `UPDATE public.users SET ${columns.join(', ')}, user_updatedt = now()
+              WHERE user_id = $${values.length}
+          RETURNING user_name, user_email, user_phone`,
+            values
+        );
+        if (changes.password !== undefined) {
+            await client.query(
+                'DELETE FROM public.app_sessions WHERE user_id = $1 AND token_hash <> $2',
+                [userId, hashSessionToken(keepSessionToken || '')]
+            );
+        }
+        await client.query('COMMIT');
+        const row = rows[0];
+        return { name: row.user_name, email: row.user_email, phone: row.user_phone };
+    } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+/**
  * Right to be forgotten (spec 7.3). Re-checks the password, then deletes the user and all of their
  * data immediately. Returns true if the account was deleted, false if the credentials are wrong.
  */
@@ -289,6 +334,6 @@ async function eraseAccount(email, password) {
 
 module.exports = {
     hashPassword, verifyPassword, createUser, emailExists, phoneExists, setUserPassword, authenticate,
-    eraseAccount, getPasswordValidationError, createSession, getSessionUser, deleteSession,
+    eraseAccount, updateUserDetails, getPasswordValidationError, createSession, getSessionUser, deleteSession,
     createPasswordReset, resetPasswordWithToken, RESET_LIFETIME_MS, SESSION_LIFETIME_MS, pool,
 };

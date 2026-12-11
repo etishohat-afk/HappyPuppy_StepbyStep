@@ -3,7 +3,7 @@
 const path = require('path');
 const express = require('express');
 const {
-    createUser, emailExists, phoneExists, authenticate, eraseAccount, getPasswordValidationError,
+    createUser, emailExists, phoneExists, authenticate, eraseAccount, updateUserDetails, getPasswordValidationError,
     createSession, getSessionUser, deleteSession, createPasswordReset, resetPasswordWithToken,
     SESSION_LIFETIME_MS, pool,
 } = require('./passwordService');
@@ -181,8 +181,66 @@ app.get('/api/me', async (req, res, next) => {
             if (token) clearSessionCookie(res);
             return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
         }
-        res.json({ user: { name: user.user_name } });
+        res.json({ user: { name: user.user_name, email: user.user_email, phone: user.user_phone } });
     } catch (err) {
+        next(err);
+    }
+});
+
+// Update the personal details (name, email, phone, optionally a new password). The fields are sent as
+// strings; only fields that differ from the stored value are changed. Changing the email or the password
+// needs the current password again, so someone at an unlocked screen can't take over the account.
+app.put('/api/me', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        const user = await getSessionUser(token);
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (token) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const { name, email, phone, newPassword, currentPassword } = req.body || {};
+
+        if (!isString(name) || !name || name.length > MAX_NAME || !NAME_RE.test(name)) {
+            return res.status(400).json({ error: 'יש להזין שם משתמש ללא רווחים ועד 50 תווים.' });
+        }
+        if (!isString(email) || !email.trim() || email.trim().length > MAX_EMAIL || !EMAIL_RE.test(email.trim())) {
+            return res.status(400).json({ error: 'כתובת הדוא״ל אינה תקינה.' });
+        }
+        if (!isString(phone) || !PHONE_RE.test(phone)) {
+            return res.status(400).json({ error: 'יש להזין מספר טלפון נייד תקין (10 ספרות, למשל 0501234567).' });
+        }
+        const wantsNewPassword = newPassword !== undefined && newPassword !== null && newPassword !== '';
+        if (wantsNewPassword) {
+            const passwordError = isString(newPassword)
+                ? getPasswordErrorMessage(getPasswordValidationError(newPassword))
+                : 'הסיסמה החדשה אינה תקינה.';
+            if (passwordError) return res.status(400).json({ error: passwordError });
+        }
+
+        const cleanEmail = email.trim().toLowerCase();
+        const changes = {};
+        if (name !== user.user_name) changes.name = name;
+        if (cleanEmail !== user.user_email.toLowerCase()) changes.email = cleanEmail;
+        if (phone !== user.user_phone) changes.phone = phone;
+        if (wantsNewPassword) changes.password = newPassword;
+
+        if (changes.email !== undefined || changes.password !== undefined) {
+            if (!isString(currentPassword) || currentPassword.length > MAX_PASSWORD
+                || !(await authenticate(user.user_email, currentPassword))) {
+                return res.status(403).json({ error: 'לשינוי הדוא״ל או הסיסמה יש להזין את הסיסמה הנוכחית הנכונה.' });
+            }
+        }
+
+        if (Object.keys(changes).length === 0) {
+            return res.json({ ok: true, user: { name: user.user_name, email: user.user_email, phone: user.user_phone } });
+        }
+        res.json({ ok: true, user: await updateUserDetails(user.user_id, changes, token) });
+    } catch (err) {
+        if (err && err.code === '23505') {
+            const phoneTaken = err.constraint === 'users_user_phone_key';
+            return res.status(409).json({ error: phoneTaken ? 'מספר הטלפון כבר רשום.' : 'כתובת הדוא״ל כבר רשומה.' });
+        }
         next(err);
     }
 });
@@ -360,7 +418,7 @@ app.get('/api/dogs/:dogId/profile', async (req, res, next) => {
         const { rows } = await pool.query(
             `SELECT d.dog_id AS id, d.dog_name AS name, d.dog_type AS "typeId",
                     p.doprm_type AS type, d.dog_weight::text AS weight,
-                    d.dog_birthdate AS birthdate, d.dog_isfirst = 1 AS "isFirst",
+                    d.dog_birthdate::text AS birthdate, d.dog_isfirst = 1 AS "isFirst",
                     d.dog_isspecialneeds = 1 AS "hasSpecialNeeds",
                     d.dog_activitylevel AS "activityLevel", d.dog_ismale = 1 AS "isMale",
                     d.dog_isspayed = 1 AS "isSpayed"
