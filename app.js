@@ -9,6 +9,9 @@ const dogEditBack = document.querySelector("#dog-edit-back");
 const dogType = document.querySelector("#dog-type");
 const dogSubtype = document.querySelector("#dog-subtype");
 const medicationFields = Array.from(document.querySelectorAll("#dog-medication-fields input"));
+const medicationFieldset = medicationFields[0].closest("fieldset");
+const specialNeedsFieldset = dogForm.elements.hasSpecialNeeds.closest("fieldset");
+const dogRequiredFields = Array.from(dogForm.querySelectorAll("[required]"));
 const existingDogs = document.querySelector("#existing-dogs");
 const existingDogForm = document.querySelector("#existing-dog-form");
 const existingDogSelect = document.querySelector("#existing-dog-select");
@@ -152,6 +155,25 @@ function renderGrowthPlan(data) {
     growthPlan.hidden = false;
 }
 
+function updateMedicationRequirements() {
+    const medicationNameEntered = medicationFields[0].value.trim() !== "";
+    medicationFields.forEach((field, index) => {
+        field.required = index > 0 && medicationNameEntered;
+    });
+}
+
+function setDogEditingMode(isEditing) {
+    dogRequiredFields.forEach((field) => { field.required = !isEditing; });
+    dogForm.elements.name.readOnly = isEditing;
+    specialNeedsFieldset.disabled = isEditing;
+    medicationFieldset.hidden = isEditing;
+    if (isEditing) {
+        medicationFields.forEach((field) => { field.required = false; });
+    } else {
+        updateMedicationRequirements();
+    }
+}
+
 updateActionsButton.addEventListener("click", () => {
     if (currentDogId === null) return;
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
@@ -177,8 +199,8 @@ dogEditBack.addEventListener("click", () => {
     growthPlan.hidden = false;
     existingDogs.hidden = !existingDogsVisibleBeforeEditing;
     dogEditBack.hidden = true;
+    setDogEditingMode(false);
     dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
-    medicationFields[0].closest("fieldset").hidden = false;
     dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
 });
 
@@ -203,7 +225,7 @@ async function openDogEditor(dogId) {
     dogForm.querySelector(`[name="isMale"][value="${dog.isMale ? "1" : "0"}"]`).checked = true;
     dogForm.elements.isSpayed.checked = dog.isSpayed;
     dogForm.elements.hasSpecialNeeds.checked = dog.hasSpecialNeeds;
-    medicationFields[0].closest("fieldset").hidden = true;
+    setDogEditingMode(true);
     dogSetupTitle.textContent = `עדכון פרטי ${dog.name}`;
     dogForm.querySelector(".dog-submit").textContent = "שמירת שינויים";
     dogEditBack.hidden = false;
@@ -420,12 +442,7 @@ dogType.addEventListener("change", () => {
 });
 
 medicationFields.forEach((input) => {
-    input.addEventListener("input", () => {
-        const hasMedicationDetails = medicationFields
-            .filter((field) => field.name !== "medicationUnit")
-            .some((field) => field.value.trim() !== "");
-        medicationFields.forEach((field) => { field.required = hasMedicationDetails; });
-    });
+    input.addEventListener("input", updateMedicationRequirements);
 });
 
 dogForm.addEventListener("submit", async (event) => {
@@ -435,19 +452,21 @@ dogForm.addEventListener("submit", async (event) => {
     }
 
     const formData = new FormData(dogForm);
-    const hasMedicationDetails = ["medicationName", "medicationFrequency", "medicationDosage"]
-        .some((name) => formData.get(name).trim() !== "");
+    const medicationName = formData.get("medicationName").trim();
+    const subtype = formData.get("subtype");
+    const activityLevel = formData.get("activityLevel");
+    const isMale = formData.get("isMale");
     const body = {
         name: formData.get("name").trim(),
-        typeId: Number(formData.get("subtype")),
+        typeId: subtype ? Number(subtype) : undefined,
         weight: formData.get("weight"),
         birthdate: formData.get("birthdate"),
         isFirst: formData.has("isFirst"),
-        hasSpecialNeeds: formData.has("hasSpecialNeeds"),
-        activityLevel: Number(formData.get("activityLevel")),
-        isMale: formData.get("isMale") === "1",
+        hasSpecialNeeds: dogForm.elements.hasSpecialNeeds.checked,
+        activityLevel: activityLevel ? Number(activityLevel) : undefined,
+        isMale: isMale === null ? undefined : isMale === "1",
         isSpayed: formData.has("isSpayed"),
-        medication: hasMedicationDetails ? {
+        medication: medicationName ? {
             name: formData.get("medicationName"),
             frequency: formData.get("medicationFrequency"),
             dosage: formData.get("medicationDosage"),
@@ -506,7 +525,7 @@ document.querySelector("#cancel-dog-update").addEventListener("click", () => {
     growthPlan.hidden = false;
     existingDogs.hidden = !existingDogsVisibleBeforeEditing;
     dogEditBack.hidden = true;
-    medicationFields[0].closest("fieldset").hidden = false;
+    setDogEditingMode(false);
     dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
     dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
 });
@@ -531,7 +550,7 @@ confirmDogUpdateButton.addEventListener("click", async () => {
         pendingDogUpdate = null;
         existingDogs.hidden = !existingDogsVisibleBeforeEditing;
         dogEditBack.hidden = true;
-        medicationFields[0].closest("fieldset").hidden = false;
+        setDogEditingMode(false);
         dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
         dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
         window.history.replaceState(null, "", `/app?dogId=${encodeURIComponent(data.dogId)}`);

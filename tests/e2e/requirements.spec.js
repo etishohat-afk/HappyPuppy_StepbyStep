@@ -239,25 +239,43 @@ test.describe('5.1 New puppy parent (Naama)', () => {
     test('dog update replaces the plan and the checklist has AI and readable feeding labels', async ({ page }) => {
         const u = uniqueUser();
         await signUp(page, u);
+        await expect(page.locator('.dog-owner')).toContainText('שם משתמש');
+        await expect(page.locator('#dog-form [name=medicationFrequency]')).not.toBeRequired();
+        await page.locator('#dog-form [name=medicationName]').fill('Mock treatment');
+        await expect(page.locator('#dog-form [name=medicationFrequency]')).toBeRequired();
+        await expect(page.locator('#dog-form [name=medicationDosage]')).toBeRequired();
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toBeRequired();
+        await page.locator('#dog-form [name=medicationName]').fill('');
+        await expect(page.locator('#dog-form [name=medicationFrequency]')).not.toBeRequired();
         await fillDog(page, 'Rex');
         await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#dog-edit-back')).toBeHidden();
 
         await page.locator('#menu-update-dog').click();
         await expect(page.locator('#dog-form')).toBeVisible();
-        await page.locator('#dog-form [name=name]').fill('Buddy');
-        await page.locator('#dog-form [name=hasSpecialNeeds]').check();
+        await expect(page.locator('#dog-form [name=name]')).toHaveAttribute('readonly', '');
+        await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toBeDisabled();
+        await expect(page.locator('#dog-form [required]')).toHaveCount(0);
+        await expect(page.locator('#dog-form [name=birthdate]')).toHaveValue('2024-01-15');
+        await expect(page.locator('#dog-edit-back')).toBeVisible();
+        await expect(page.locator('#dog-edit-back')).toHaveCSS('background-color', 'rgb(83, 124, 96)');
+        expect(await page.locator('#dog-edit-back').evaluate((button) =>
+            button === button.form.lastElementChild)).toBe(true);
         await page.locator('#dog-form .dog-submit').click();
         await expect(page.locator('#dog-update-dialog')).toBeVisible();
         await expect(page.locator('#dog-update-dialog > p')).toHaveText(
             'שמירת השינויים תחליף את התוכנית האישית הנוכחית ותעדכן את המעקב היומי בהתאם. התוכנית הישנה לא תישמר.'
         );
         await page.locator('#confirm-dog-update').click();
-        await expect(page.locator('#program-dog-name')).toHaveText('Buddy');
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
 
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(page.locator('#update-actions-button')).toBeVisible();
         await page.locator('#update-actions-button').click();
         await expect(page.locator('#checklist-form')).toBeVisible();
+        await expect(page.locator('#back-to-plan')).toHaveCSS('background-color', 'rgb(83, 124, 96)');
+        expect(await page.locator('#back-to-plan').evaluate((link) =>
+            link === link.parentElement.lastElementChild)).toBe(true);
         await expect(page.locator('#feeding-items .checklist-item')).toHaveText([
             'האכלה ראשונה', 'האכלה שניה', 'האכלה שלישית', 'האכלה רביעית', 'האכלה חמישית',
         ]);

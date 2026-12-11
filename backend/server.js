@@ -842,10 +842,11 @@ function parseDogInput(body) {
     const medicationFrequency = medicationText(medicationInput.frequency);
     const medicationDosage = medicationText(medicationInput.dosage);
     const medicationUnit = medicationText(medicationInput.unit);
-    const hasMedicationDetails = [
-        medicationName, medicationFrequency, medicationDosage, medicationUnit,
-    ].some((value) => value !== '');
-    if ([medicationName, medicationFrequency, medicationDosage, medicationUnit].includes(null) ||
+    const hasMedicationDetails = medicationName !== '';
+    if (medicationName === null ||
+        (hasMedicationDetails && [
+            medicationFrequency, medicationDosage, medicationUnit,
+        ].includes(null)) ||
         (hasMedicationDetails && (
             !medicationName || medicationName.length > 100 ||
             !/^[1-9]\d*$/.test(medicationFrequency) ||
@@ -878,15 +879,16 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
         if (!Number.isSafeInteger(dogId) || dogId < 1) {
             return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
         }
-        const parsed = parseDogInput(req.body);
-        if (parsed.error) return res.status(400).json({ error: parsed.error });
-        const dog = parsed.value;
-
         client = await pool.connect();
         await client.query('BEGIN');
         inTransaction = true;
         const { rows: ownedDogs } = await client.query(
-            `SELECT dog_id FROM public.dogs
+            `SELECT dog_id, dog_name, dog_type, dog_weight::text AS weight,
+                    dog_birthdate::text AS birthdate, dog_isfirst = 1 AS "isFirst",
+                    dog_isspecialneeds = 1 AS "hasSpecialNeeds",
+                    dog_activitylevel AS "activityLevel", dog_ismale = 1 AS "isMale",
+                    dog_isspayed = 1 AS "isSpayed"
+               FROM public.dogs
               WHERE dog_id = $1 AND dog_owner = $2
               FOR UPDATE`,
             [dogId, user.user_id]
@@ -896,6 +898,42 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
             inTransaction = false;
             return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
         }
+        const existingDog = ownedDogs[0];
+        const input = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+            ? req.body : {};
+        if (input.name !== undefined &&
+            (!isString(input.name) || input.name.trim() !== existingDog.dog_name)) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'לא ניתן לשנות את שם הכלב.' });
+        }
+        if (input.hasSpecialNeeds !== undefined &&
+            (typeof input.hasSpecialNeeds !== 'boolean' ||
+                input.hasSpecialNeeds !== existingDog.hasSpecialNeeds)) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'לא ניתן לשנות את הצרכים המיוחדים בעדכון זה.' });
+        }
+        const keepExistingWhenBlank = (value, existingValue) =>
+            value === undefined || value === null || value === '' ? existingValue : value;
+        const parsed = parseDogInput({
+            ...input,
+            name: existingDog.dog_name,
+            typeId: keepExistingWhenBlank(input.typeId, existingDog.dog_type),
+            weight: keepExistingWhenBlank(input.weight, existingDog.weight),
+            birthdate: keepExistingWhenBlank(input.birthdate, existingDog.birthdate),
+            isFirst: input.isFirst === undefined ? existingDog.isFirst : input.isFirst,
+            hasSpecialNeeds: existingDog.hasSpecialNeeds,
+            activityLevel: keepExistingWhenBlank(input.activityLevel, existingDog.activityLevel),
+            isMale: input.isMale === undefined ? existingDog.isMale : input.isMale,
+            isSpayed: input.isSpayed === undefined ? existingDog.isSpayed : input.isSpayed,
+        });
+        if (parsed.error) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: parsed.error });
+        }
+        const dog = parsed.value;
         const { rows: breeds } = await client.query(
             'SELECT doprm_id FROM public.dogsparams WHERE doprm_id = $1',
             [dog.typeId]
