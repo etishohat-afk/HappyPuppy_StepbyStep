@@ -148,6 +148,51 @@ test('5.1.2 dogs: a user cannot read another owner’s plan', async () => {
     const other = createClient(server.base);
     assert.equal((await other.post('/api/signup', newUser())).status, 201);
     assert.equal((await other.get(`/api/dogs/${saved.json.dogId}/program`)).status, 404);
+    assert.equal((await other.get(`/api/dogs/${saved.json.dogId}/profile`)).status, 404);
+    assert.equal((await other.put(`/api/dogs/${saved.json.dogId}`, validDog())).status, 404);
+});
+
+test('dog profile update replaces the plan and resets completion tracking', async () => {
+    const saved = await client.post('/api/dogs', {
+        ...validDog(),
+        hasSpecialNeeds: true,
+    });
+    assert.equal(saved.status, 201);
+    const dogId = saved.json.dogId;
+    const profile = await client.get(`/api/dogs/${dogId}/profile`);
+    assert.equal(profile.status, 200);
+    assert.equal(profile.json.dog.hasSpecialNeeds, true);
+
+    const checklist = await client.get(`/api/dogs/${dogId}/checklist`);
+    const completedTrainingId = checklist.json.training[0].id;
+    const savedActions = await client.post(`/api/dogs/${dogId}/checklist`, {
+        activities: checklist.json.activities.map((item) => ({ id: item.id, completed: true })),
+        training: checklist.json.training.map((item) => ({
+            id: item.id,
+            completed: item.id === completedTrainingId,
+        })),
+        feedings: [true, false, false, false, false],
+        medications: [],
+    });
+    assert.equal(savedActions.status, 200);
+    const beforeUpdate = await client.get(`/api/dogs/${dogId}/program`);
+    assert.equal(beforeUpdate.json.training.some((item) => item.id === completedTrainingId), false);
+
+    const updated = await client.put(`/api/dogs/${dogId}`, {
+        ...validDog(),
+        name: 'Updated Rex',
+        hasSpecialNeeds: false,
+    });
+    assert.equal(updated.status, 200);
+    const afterUpdate = await client.get(`/api/dogs/${dogId}/program`);
+    assert.equal(afterUpdate.json.dog.name, 'Updated Rex');
+    assert.equal(afterUpdate.json.training.some((item) => item.id === completedTrainingId), true);
+
+    const resetChecklist = await client.get(`/api/dogs/${dogId}/checklist`);
+    assert.equal(resetChecklist.json.activities.every((item) => !item.completed), true);
+    assert.equal(resetChecklist.json.feedings.every((item) => !item.completed), true);
+    assert.equal(resetChecklist.json.training.every((item) => !item.completed), true);
+    assert.equal((await client.get(`/api/dogs/${dogId}/profile`)).json.dog.hasSpecialNeeds, false);
 });
 
 // Each entry is a valid dog with ONE field broken; all must be rejected with 400. The label is

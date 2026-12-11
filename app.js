@@ -4,6 +4,8 @@ const logoutButton = document.querySelector("#logout-button");
 const dogSetup = document.querySelector("#dog-setup");
 const dogForm = document.querySelector("#dog-form");
 const dogFormMessage = document.querySelector("#dog-form-message");
+const dogSetupTitle = document.querySelector("#dog-setup-title");
+const dogEditBack = document.querySelector("#dog-edit-back");
 const dogType = document.querySelector("#dog-type");
 const dogSubtype = document.querySelector("#dog-subtype");
 const medicationFields = Array.from(document.querySelectorAll("#dog-medication-fields input"));
@@ -17,6 +19,11 @@ const menuActionsButton = document.querySelector("#menu-update-actions");
 const dogSetupMode = new URLSearchParams(window.location.search).get("setup") === "dog";
 const dogIdFromUrl = new URLSearchParams(window.location.search).get("dogId");
 let currentDogId = null;
+let editingDogId = null;
+let pendingDogUpdate = null;
+let existingDogsVisibleBeforeEditing = false;
+const dogUpdateDialog = document.querySelector("#dog-update-dialog");
+const confirmDogUpdateButton = document.querySelector("#confirm-dog-update");
 
 const menuToggle = document.querySelector("#app-menu-toggle");
 const menuClose = document.querySelector("#app-menu-close");
@@ -84,6 +91,7 @@ function renderGrowthPlan(data) {
     const { dog } = data;
     currentDogId = dog.id;
     menuActionsButton.disabled = false;
+    document.querySelector("#menu-update-dog").disabled = false;
     document.querySelector("#program-dog-name").textContent = dog.name;
     document.querySelector("#welcome-intro").textContent = `הנה התוכנית האישית של ${dog.name}.`;
     document.querySelector("#activity-plan-title").textContent = `פעילויות מומלצות ל${dog.name}`;
@@ -149,11 +157,63 @@ updateActionsButton.addEventListener("click", () => {
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
 });
 
+document.querySelector("#menu-update-dog").addEventListener("click", () => {
+    if (currentDogId === null) return;
+    closeMenu();
+    openDogEditor(currentDogId).catch(() => {
+        appMessage.textContent = "לא ניתן לטעון את פרטי הכלב לעריכה. נסו שוב.";
+    });
+});
+
 menuActionsButton.addEventListener("click", () => {
     if (currentDogId === null) return;
     closeMenu();
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
 });
+
+dogEditBack.addEventListener("click", () => {
+    editingDogId = null;
+    dogSetup.hidden = true;
+    growthPlan.hidden = false;
+    existingDogs.hidden = !existingDogsVisibleBeforeEditing;
+    dogEditBack.hidden = true;
+    dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
+    medicationFields[0].closest("fieldset").hidden = false;
+    dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
+});
+
+async function openDogEditor(dogId) {
+    const [profileResponse] = await Promise.all([
+        fetch(`/api/dogs/${encodeURIComponent(dogId)}/profile`),
+        loadDogTypes(),
+    ]);
+    const profile = await profileResponse.json().catch(() => ({}));
+    if (!profileResponse.ok) throw new Error(profile.error || "Could not load dog profile");
+
+    const dog = profile.dog;
+    editingDogId = dog.id;
+    dogForm.elements.name.value = dog.name;
+    dogType.value = dog.type;
+    dogType.dispatchEvent(new Event("change"));
+    dogSubtype.value = String(dog.typeId);
+    dogForm.elements.weight.value = dog.weight;
+    dogForm.elements.birthdate.value = dog.birthdate;
+    dogForm.elements.isFirst.checked = dog.isFirst;
+    dogForm.elements.activityLevel.value = String(dog.activityLevel);
+    dogForm.querySelector(`[name="isMale"][value="${dog.isMale ? "1" : "0"}"]`).checked = true;
+    dogForm.elements.isSpayed.checked = dog.isSpayed;
+    dogForm.elements.hasSpecialNeeds.checked = dog.hasSpecialNeeds;
+    medicationFields[0].closest("fieldset").hidden = true;
+    dogSetupTitle.textContent = `עדכון פרטי ${dog.name}`;
+    dogForm.querySelector(".dog-submit").textContent = "שמירת שינויים";
+    dogEditBack.hidden = false;
+    growthPlan.hidden = true;
+    existingDogsVisibleBeforeEditing = !existingDogs.hidden;
+    existingDogs.hidden = true;
+    dogSetup.hidden = false;
+    dogFormMessage.textContent = "";
+    dogSetup.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 document.querySelector("#menu-ai-assistant").addEventListener("click", () => {
     closeMenu();
@@ -383,6 +443,7 @@ dogForm.addEventListener("submit", async (event) => {
         weight: formData.get("weight"),
         birthdate: formData.get("birthdate"),
         isFirst: formData.has("isFirst"),
+        hasSpecialNeeds: formData.has("hasSpecialNeeds"),
         activityLevel: Number(formData.get("activityLevel")),
         isMale: formData.get("isMale") === "1",
         isSpayed: formData.has("isSpayed"),
@@ -393,6 +454,12 @@ dogForm.addEventListener("submit", async (event) => {
             unit: formData.get("medicationUnit"),
         } : null,
     };
+
+    if (editingDogId !== null) {
+        pendingDogUpdate = body;
+        dogUpdateDialog.showModal();
+        return;
+    }
 
     const submitButton = dogForm.querySelector(".dog-submit");
     submitButton.disabled = true;
@@ -428,6 +495,55 @@ dogForm.addEventListener("submit", async (event) => {
         }
     } finally {
         submitButton.disabled = dogSaved;
+    }
+});
+
+document.querySelector("#cancel-dog-update").addEventListener("click", () => {
+    pendingDogUpdate = null;
+    dogUpdateDialog.close();
+    editingDogId = null;
+    dogSetup.hidden = true;
+    growthPlan.hidden = false;
+    existingDogs.hidden = !existingDogsVisibleBeforeEditing;
+    dogEditBack.hidden = true;
+    medicationFields[0].closest("fieldset").hidden = false;
+    dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
+    dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
+});
+
+confirmDogUpdateButton.addEventListener("click", async () => {
+    if (editingDogId === null || pendingDogUpdate === null) return;
+    confirmDogUpdateButton.disabled = true;
+    dogFormMessage.textContent = "";
+    try {
+        const response = await fetch(`/api/dogs/${encodeURIComponent(editingDogId)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(pendingDogUpdate),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            dogUpdateDialog.close();
+            dogFormMessage.textContent = data.error || "לא ניתן לעדכן את פרטי הכלב. נסו שוב.";
+            return;
+        }
+        dogUpdateDialog.close();
+        pendingDogUpdate = null;
+        existingDogs.hidden = !existingDogsVisibleBeforeEditing;
+        dogEditBack.hidden = true;
+        medicationFields[0].closest("fieldset").hidden = false;
+        dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
+        dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
+        window.history.replaceState(null, "", `/app?dogId=${encodeURIComponent(data.dogId)}`);
+        appMessage.textContent = "התוכנית עודכנה. טוענים את התוכנית האישית...";
+        await loadGrowthPlan(data.dogId);
+        editingDogId = null;
+        growthPlan.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch {
+        dogUpdateDialog.close();
+        dogFormMessage.textContent = "לא ניתן להתחבר לשרת או לטעון את התוכנית. נסו לרענן את הדף.";
+    } finally {
+        confirmDogUpdateButton.disabled = false;
     }
 });
 

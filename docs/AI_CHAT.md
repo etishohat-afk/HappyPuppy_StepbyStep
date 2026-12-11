@@ -1,6 +1,6 @@
 # AI chat
 
-Only the signed-in app includes the floating AI chat button.
+The signed-in personal-plan and checklist pages include the floating AI chat button.
 
 ## Consent
 
@@ -8,7 +8,7 @@ The first time a user opens the chat, they must confirm the Hebrew disclaimer an
 consent to sending questions to OpenAI. The consent is saved in `public.userconsent`
 (`cns_type = 'ai_usage'`, `cns_granted = 1`, `cns_version = 'ai-v1'`). From then on
 the app asks the server (`GET /api/ai/consent`), sees it was granted and skips the
-consent screen. The server also refuses chat questions (`403`) from a user who has
+consent screen without briefly displaying it. The server also refuses chat questions (`403`) from a user who has
 not consented, so the check cannot be bypassed from the browser.
 
 ## Conversations

@@ -49,10 +49,10 @@ function showAIChat() {
 }
 
 async function openAIChat() {
+    await loadAIConsent();
     if (!aiDialog.open) {
         aiDialog.showModal();
     }
-    await loadAIConsent();
     if (aiConsentGiven) {
         showAIChat();
     } else {

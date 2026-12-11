@@ -12,6 +12,34 @@
     font-family: "Heebo", "Arial", sans-serif;
 }
 
+.dog-update-dialog {
+    z-index: 51;
+}
+
+.dog-update-dialog h2 {
+    margin-left: 0;
+}
+
+.dog-update-dialog > p {
+    line-height: 1.7;
+}
+
+.dog-update-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.dog-update-actions button {
+    width: 100%;
+    margin: 0;
+    font-size: 13px;
+}
+
+.app-menu-item:not(:disabled) {
+    cursor: pointer;
+}
+
 * {
     box-sizing: border-box;
 }
@@ -383,12 +411,26 @@ input:focus-visible {
 }
 
 .growth-plan-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0 14px;
     margin-bottom: 20px;
 }
 
 .growth-plan-heading h2 {
-    margin-bottom: 4px;
+    margin: 0;
     font-size: 25px;
+}
+
+.growth-plan-heading .secondary-button {
+    min-width: 132px;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.growth-plan-heading .plan-data-note {
+    grid-column: 1 / -1;
 }
 
 .growth-plan-subtitle {
@@ -496,36 +538,6 @@ input:focus-visible {
     color: var(--ink);
 }
 
-.program-update-placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-top: 18px;
-    padding: 14px 16px;
-    border: 1px dashed #cfd7c9;
-    border-radius: 14px;
-    background: rgba(255, 254, 250, 0.72);
-}
-
-.program-update-placeholder p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.6;
-}
-
-.program-update-placeholder .secondary-button {
-    flex: 0 0 auto;
-    margin-top: 0;
-}
-
-.program-action-update {
-    display: grid;
-    flex: 0 0 auto;
-    gap: 5px;
-}
-
 .checklist-page {
     max-width: 880px;
     margin: 0 auto;
@@ -548,6 +560,18 @@ input:focus-visible {
     text-decoration: underline;
 }
 
+.dog-edit-back {
+    margin: 0;
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+}
+
+.dog-edit-back[hidden] {
+    display: none;
+}
+
 .checklist-updated,
 .checklist-hint {
     color: var(--muted);
@@ -567,6 +591,12 @@ input:focus-visible {
 .checklist-form {
     display: grid;
     gap: 14px;
+}
+
+.checklist-form[hidden],
+.ai-consent[hidden],
+.ai-chat[hidden] {
+    display: none;
 }
 
 .checklist-card {
@@ -639,16 +669,6 @@ input:focus-visible {
 
 .checklist-actions button {
     min-width: 150px;
-}
-
-.program-update-placeholder .secondary-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.72;
-}
-
-.program-update-placeholder .secondary-button:disabled:hover {
-    background: var(--green);
-    transform: none;
 }
 
 .app-welcome #user-name {
@@ -1182,6 +1202,19 @@ input:focus-visible {
         font-size: 22px;
     }
 
+    .growth-plan-heading {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .growth-plan-heading .secondary-button {
+        width: 100%;
+    }
+
+    .dog-update-actions {
+        grid-template-columns: 1fr;
+    }
+
     .growth-plan-subtitle {
         font-size: 14px;
     }
@@ -1203,18 +1236,6 @@ input:focus-visible {
 
     .program-card {
         padding: 16px;
-    }
-
-    .program-update-placeholder {
-        align-items: stretch;
-        flex-direction: column;
-        gap: 11px;
-        margin-top: 14px;
-        padding: 13px;
-    }
-
-    .program-update-placeholder .secondary-button {
-        width: 100%;
     }
 
     .checklist-page {

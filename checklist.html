@@ -8,6 +8,7 @@
     <title>Happy Puppy | עדכון פעולות</title>
     <link rel="stylesheet" href="/index.css">
     <script src="/checklist.js" defer></script>
+    <script src="/ai-chat.js" defer></script>
 </head>
 
 <body>
@@ -61,6 +62,66 @@
             <span>Happy Puppy</span>
         </footer>
     </main>
+
+    <button class="ai-launcher" data-ai-launcher type="button" aria-haspopup="dialog" aria-controls="ai-dialog"
+        aria-label="אני צריך עצה">
+        <span class="ai-launcher-mark" aria-hidden="true"><img src="/AI_dog.jpg?v=2" alt=""></span>
+        <span class="ai-launcher-label">אני צריך עצה</span>
+    </button>
+
+    <dialog class="ai-dialog" id="ai-dialog" aria-labelledby="ai-dialog-title">
+        <section class="ai-consent" id="ai-consent" hidden>
+            <button class="ai-close" data-ai-close type="button" aria-label="סגירה">×</button>
+            <p class="eyebrow">Happy Puppy AI</p>
+            <h2 id="ai-dialog-title">לפני שמתחילים לשוחח</h2>
+            <p class="ai-disclaimer">
+                התשובות נוצרות על ידי בינה מלאכותית, ועשויות להיות חלקיות או שגויות. הן אינן אבחון ואינן תחליף לייעוץ
+                וטרינרי. חשוב לוודא כל המלצה עם וטרינר/ית ולהתאים אותה להיכרות שלכם עם הכלב, למצבו הבריאותי ולהיסטוריה
+                שלו. במקרה של תסמין חמור או חשש לחירום, פנו מיד לווטרינר/ית.
+            </p>
+            <p class="ai-privacy-note">
+                השאלות שתכתבו יישלחו ל-OpenAI כדי ליצור תשובה, והשיחות יישמרו בחשבון שלכם כדי שתוכלו לחזור אליהן. אישור
+                זה יישמר ולא יידרש שוב. אל תשתפו פרטים אישיים או מידע רגיש.
+            </p>
+            <label class="ai-consent-check">
+                <input id="ai-confirmation" type="checkbox">
+                <span>קראתי והבנתי, ואני מאשר/ת להתחיל ולשלוח את שאלותיי לשירות ה-AI.</span>
+            </label>
+            <p class="ai-status" id="ai-consent-status" role="alert"></p>
+            <div class="ai-dialog-actions">
+                <button class="secondary-button" data-ai-decline type="button">לא עכשיו</button>
+                <button class="primary-button" data-ai-accept type="button" disabled>אני מאשר/ת וממשיך/ה</button>
+            </div>
+        </section>
+
+        <section class="ai-chat" id="ai-chat" hidden>
+            <header class="ai-chat-header">
+                <div>
+                    <p class="eyebrow">Happy Puppy</p>
+                    <h2 id="ai-chat-title">העוזר החכם לכלבים</h2>
+                </div>
+                <div class="ai-chat-actions">
+                    <button class="ai-header-button" data-ai-history type="button" aria-expanded="false"
+                        aria-controls="ai-history">שיחות קודמות</button>
+                    <button class="ai-header-button" data-ai-new type="button">שיחה חדשה</button>
+                </div>
+                <button class="ai-close" data-ai-close type="button" aria-label="יציאה מהצ׳אט">×</button>
+            </header>
+            <div class="ai-history" id="ai-history" hidden>
+                <h3 class="ai-history-title">שיחות קודמות</h3>
+                <ul class="ai-history-list" id="ai-history-list"></ul>
+                <p class="ai-history-empty" id="ai-history-empty" hidden>עדיין אין שיחות קודמות.</p>
+            </div>
+            <div class="ai-messages" id="ai-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
+            <form class="ai-chat-form" id="ai-chat-form">
+                <label class="visually-hidden" for="ai-message-input">כתבו שאלה לעוזר</label>
+                <textarea id="ai-message-input" name="message" rows="2" maxlength="2000"
+                    placeholder="כתבו שאלה על הכלב שלכם..." required></textarea>
+                <button class="primary-button ai-send" type="submit">שליחה</button>
+            </form>
+        </section>
+    </dialog>
 </body>
 
 </html>

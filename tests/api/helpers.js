@@ -64,6 +64,7 @@ function createClient(base) {
     return {
         get: (url) => request('GET', url),
         post: (url, body) => request('POST', url, body),
+        put: (url, body) => request('PUT', url, body),
         // Tests can read or overwrite the cookie, e.g. to replay a stolen token or send garbage.
         get token() { return token; },
         set token(value) { token = value; },
