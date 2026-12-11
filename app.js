@@ -22,6 +22,7 @@ const menuActionsButton = document.querySelector("#menu-update-actions");
 const dogSetupMode = new URLSearchParams(window.location.search).get("setup") === "dog";
 const dogIdFromUrl = new URLSearchParams(window.location.search).get("dogId");
 let currentDogId = null;
+let currentUser = null;
 let editingDogId = null;
 let pendingDogUpdate = null;
 let existingDogsVisibleBeforeEditing = false;
@@ -62,9 +63,14 @@ async function loadCurrentUser() {
     }
 
     const data = await response.json();
-    userName.textContent = data.user.name;
-    document.querySelector("#dog-owner-name").textContent = data.user.name;
+    currentUser = data.user;
+    showUserName(data.user.name);
     return true;
+}
+
+function showUserName(name) {
+    userName.textContent = name;
+    document.querySelector("#dog-owner-name").textContent = name;
 }
 
 function addOption(select, value, label) {
@@ -228,6 +234,8 @@ async function openDogEditor(dogId) {
     setDogEditingMode(true);
     dogSetupTitle.textContent = `עדכון פרטי ${dog.name}`;
     dogForm.querySelector(".dog-submit").textContent = "שמירת שינויים";
+    // Creating the dog leaves the button disabled (no double submit); editing needs it enabled again.
+    dogForm.querySelector(".dog-submit").disabled = false;
     dogEditBack.hidden = false;
     growthPlan.hidden = true;
     existingDogsVisibleBeforeEditing = !existingDogs.hidden;
@@ -285,6 +293,68 @@ accountDeleteForm.addEventListener("submit", async (event) => {
         window.location.assign("/");
     } catch {
         accountDeleteMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב.";
+    } finally {
+        submitButton.disabled = false;
+    }
+});
+
+const userUpdateDialog = document.querySelector("#user-update-dialog");
+const userUpdateForm = document.querySelector("#user-update-form");
+const userUpdateMessage = document.querySelector("#user-update-message");
+
+document.querySelector("#menu-update-user").addEventListener("click", () => {
+    if (!currentUser) return;
+    closeMenu();
+    userUpdateForm.reset();
+    userUpdateForm.elements.name.value = currentUser.name;
+    userUpdateForm.elements.email.value = currentUser.email;
+    userUpdateForm.elements.phone.value = currentUser.phone;
+    userUpdateMessage.textContent = "";
+    userUpdateDialog.showModal();
+});
+
+function closeUserUpdateDialog() {
+    userUpdateDialog.close();
+}
+
+document.querySelector("#user-update-close").addEventListener("click", closeUserUpdateDialog);
+document.querySelector("#user-update-cancel").addEventListener("click", closeUserUpdateDialog);
+
+userUpdateForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!userUpdateForm.reportValidity()) return;
+
+    const submitButton = userUpdateForm.querySelector("[type=submit]");
+    const formData = new FormData(userUpdateForm);
+    submitButton.disabled = true;
+    userUpdateMessage.textContent = "";
+    try {
+        const response = await fetch("/api/me", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: formData.get("name"),
+                email: formData.get("email"),
+                phone: formData.get("phone"),
+                newPassword: formData.get("newPassword"),
+                currentPassword: formData.get("currentPassword"),
+            }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            window.location.replace("/");
+            return;
+        }
+        if (!response.ok) {
+            userUpdateMessage.textContent = data.error || "לא ניתן לעדכן את הפרטים. נסו שוב.";
+            return;
+        }
+        currentUser = data.user;
+        showUserName(currentUser.name);
+        userUpdateDialog.close();
+        appMessage.textContent = "פרטי המשתמש עודכנו.";
+    } catch {
+        userUpdateMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב.";
     } finally {
         submitButton.disabled = false;
     }

@@ -240,3 +240,13 @@ SELECT t.trn_id, t.trn_level, t.trn_name, t.trn_description
 Mark as completed: `INSERT INTO public.dogtraining (dtrn_dogid, dtrn_trainingid) VALUES ($1, $2) ON CONFLICT DO NOTHING;`
 
 Deleting a dog deletes its rows in both log tables.
+
+## Updating user details
+
+The menu item "עדכון פרטי משתמש" opens a dialog (`#user-update-dialog` in `app.html`, code in `app.js`).
+`GET /api/me` returns the signed-in user's `name`, `email` and `phone`; `PUT /api/me` saves them. The
+fields use the same rules as signup (name without spaces, valid email, mobile phone `05xxxxxxxx`).
+Changing the email or setting a new password also needs `currentPassword`, otherwise the answer is 403. A
+new password logs out the user's other sessions (the current one stays). An email or phone that belongs to
+another user gives 409. No database schema change: the columns of `public.users` are updated.
+Tests: `tests/api/update-user.test.js`.
