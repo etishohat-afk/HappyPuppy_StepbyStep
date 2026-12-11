@@ -549,23 +549,12 @@ input:focus-visible {
 }
 
 .checklist-back {
-    display: inline-block;
-    margin-bottom: 20px;
-    color: var(--green-dark);
-    font-weight: 700;
-    text-decoration: none;
-}
-
-.checklist-back:hover {
-    text-decoration: underline;
+    margin-top: 20px;
 }
 
 .dog-edit-back {
-    margin: 0;
-    padding: 8px 0;
-    border: 0;
-    background: transparent;
-    font: inherit;
+    grid-column: 1 / -1;
+    width: 100%;
 }
 
 .dog-edit-back[hidden] {

@@ -115,6 +115,19 @@ test('5.1.1 dogs: registration saves complete medication details as integer dosa
     assert.equal(checklist.json.medications[0].dailyDoses, 4);
 });
 
+test('medication details without a medication name are optional and are not saved', async () => {
+    const saved = await client.post('/api/dogs', {
+        ...validDog(),
+        medication: { frequency: '4', dosage: '500', unit: 'מ״ג' },
+    });
+    assert.equal(saved.status, 201);
+
+    const { rows } = await pool.query(
+        'SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = $1',
+        [saved.json.dogId]);
+    assert.deepEqual(rows, []);
+});
+
 test('5.1.2 dogs: personal plan combines profile, food, activity and training data', async () => {
     const saved = await client.post('/api/dogs', validDog());
     assert.equal(saved.status, 201);
@@ -180,19 +193,55 @@ test('dog profile update replaces the plan and resets completion tracking', asyn
 
     const updated = await client.put(`/api/dogs/${dogId}`, {
         ...validDog(),
-        name: 'Updated Rex',
-        hasSpecialNeeds: false,
+        activityLevel: 3,
+        hasSpecialNeeds: true,
     });
     assert.equal(updated.status, 200);
     const afterUpdate = await client.get(`/api/dogs/${dogId}/program`);
-    assert.equal(afterUpdate.json.dog.name, 'Updated Rex');
+    assert.equal(afterUpdate.json.dog.name, 'Rex');
+    assert.equal(afterUpdate.json.dog.activity_level, 3);
     assert.equal(afterUpdate.json.training.some((item) => item.id === completedTrainingId), true);
 
     const resetChecklist = await client.get(`/api/dogs/${dogId}/checklist`);
     assert.equal(resetChecklist.json.activities.every((item) => !item.completed), true);
     assert.equal(resetChecklist.json.feedings.every((item) => !item.completed), true);
     assert.equal(resetChecklist.json.training.every((item) => !item.completed), true);
-    assert.equal((await client.get(`/api/dogs/${dogId}/profile`)).json.dog.hasSpecialNeeds, false);
+    assert.equal((await client.get(`/api/dogs/${dogId}/profile`)).json.dog.hasSpecialNeeds, true);
+});
+
+test('dog profile update preserves locked fields and optional values when omitted', async () => {
+    const saved = await client.post('/api/dogs', {
+        ...validDog(),
+        hasSpecialNeeds: true,
+    });
+    assert.equal(saved.status, 201);
+    const dogId = saved.json.dogId;
+
+    const changedName = await client.put(`/api/dogs/${dogId}`, {
+        ...validDog(),
+        name: 'Buddy',
+    });
+    assert.equal(changedName.status, 400);
+
+    const changedNeeds = await client.put(`/api/dogs/${dogId}`, {
+        ...validDog(),
+        hasSpecialNeeds: false,
+    });
+    assert.equal(changedNeeds.status, 400);
+
+    const partialUpdate = await client.put(`/api/dogs/${dogId}`, {
+        birthdate: '',
+        weight: '',
+        typeId: null,
+        activityLevel: null,
+        isMale: undefined,
+    });
+    assert.equal(partialUpdate.status, 200);
+    const profile = await client.get(`/api/dogs/${dogId}/profile`);
+    assert.equal(profile.json.dog.name, 'Rex');
+    assert.equal(profile.json.dog.birthdate, '2024-01-15');
+    assert.equal(profile.json.dog.weight, '12.50');
+    assert.equal(profile.json.dog.hasSpecialNeeds, true);
 });
 
 // Each entry is a valid dog with ONE field broken; all must be rejected with 400. The label is
