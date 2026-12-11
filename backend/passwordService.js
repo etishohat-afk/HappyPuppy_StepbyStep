@@ -17,6 +17,7 @@ const PASSWORD_SYMBOL_RE = /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
 const DUMMY_SALT = '00000000000000000000000000000000';
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+const RESET_LIFETIME_MS = 30 * 60 * 1000; // a reset link works for 30 minutes
 
 // Prefer the configured connection URL; fall back to the standard PG* environment variables.
 const pool = new Pool(process.env.DATABASE_URL
@@ -183,6 +184,81 @@ async function setUserPassword(email, password) {
     return rowCount === 1;
 }
 
+/**
+ * "Forgot my password", step 1. If an account with this email exists, creates a one-time reset token
+ * (valid RESET_LIFETIME_MS) and returns { token, email }; otherwise returns null. Only the SHA-256 hash
+ * of the token is stored. Older unused tokens of the same user are deleted, so only the newest link works.
+ */
+async function createPasswordReset(email) {
+    const { rows } = await pool.query(
+        'SELECT user_id, user_email FROM public.users WHERE lower(user_email) = lower($1)',
+        [email]
+    );
+    const user = rows[0];
+    if (!user) return null;
+    const token = crypto.randomBytes(32).toString('base64url');
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query(
+            'DELETE FROM public.password_resets WHERE user_id = $1 OR expires_at <= now()',
+            [user.user_id]
+        );
+        await client.query(
+            `INSERT INTO public.password_resets (token_hash, user_id, expires_at)
+             VALUES ($1, $2, $3)`,
+            [hashSessionToken(token), user.user_id, new Date(Date.now() + RESET_LIFETIME_MS)]
+        );
+        await client.query('COMMIT');
+        return { token, email: user.user_email };
+    } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+/**
+ * "Forgot my password", step 2. Sets the new password if the token is valid, unused and not expired.
+ * In one transaction: the token is marked used, the password is replaced and ALL sessions of the user are
+ * deleted (so anyone who was logged in with the old password is logged out). Returns true on success.
+ */
+async function resetPasswordWithToken(token, newPassword) {
+    if (typeof token !== 'string' || !SESSION_TOKEN_RE.test(token)) return false;
+    const { hash, salt } = await hashPassword(newPassword);
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        // The UPDATE ... RETURNING makes "use the token" atomic: two parallel requests can't both win.
+        const used = await client.query(
+            `UPDATE public.password_resets SET used_at = now()
+              WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+          RETURNING user_id`,
+            [hashSessionToken(token)]
+        );
+        if (used.rowCount !== 1) {
+            await client.query('ROLLBACK');
+            return false;
+        }
+        const userId = used.rows[0].user_id;
+        await client.query(
+            `UPDATE public.users
+                SET user_password_hash = $1, user_password_salt = $2, user_updatedt = now()
+              WHERE user_id = $3`,
+            [hash, salt, userId]
+        );
+        await client.query('DELETE FROM public.app_sessions WHERE user_id = $1', [userId]);
+        await client.query('COMMIT');
+        return true;
+    } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
 /** Returns the user row (without secrets) if email/password match, otherwise null. */
 async function authenticate(email, password) {
     const { rows } = await pool.query(
@@ -214,5 +290,5 @@ async function eraseAccount(email, password) {
 module.exports = {
     hashPassword, verifyPassword, createUser, emailExists, phoneExists, setUserPassword, authenticate,
     eraseAccount, getPasswordValidationError, createSession, getSessionUser, deleteSession,
-    SESSION_LIFETIME_MS, pool,
+    createPasswordReset, resetPasswordWithToken, RESET_LIFETIME_MS, SESSION_LIFETIME_MS, pool,
 };

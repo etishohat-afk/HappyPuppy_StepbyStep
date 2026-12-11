@@ -6,6 +6,7 @@ const emailInput = emailForm.elements.email;
 const phoneField = document.querySelector(".phone-field");
 const phoneInput = emailForm.elements.phone;
 const passwordField = emailForm.elements.password;
+const passwordLabel = document.querySelector(".password-field");
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 const PASSWORD_SYMBOL_RE = /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
@@ -27,13 +28,18 @@ function showAuth(mode) {
     currentMode = mode;
     const signingUp = mode === "signup";
     const deleting = mode === "delete";
+    const forgot = mode === "forgot";
 
     document.querySelector("#dialog-title").textContent = signingUp
         ? "יצירת חשבון"
         : deleting
             ? "מחיקת חשבון"
-            : "שמחים שחזרתם";
-    document.querySelector("#dialog-description").textContent = deleting
+            : forgot
+                ? "שכחתי סיסמה"
+                : "שמחים שחזרתם";
+    document.querySelector("#dialog-description").textContent = forgot
+        ? "הזינו את כתובת הדוא״ל של החשבון ונשלח אליה קישור לבחירת סיסמה חדשה."
+        : deleting
         ? "הזינו את הדוא״ל והסיסמה כדי לאשר. לאחר מכן תתבקשו לאשר שוב, כי המחיקה סופית."
         : signingUp
             ? "הצטרפו למשפחת Happy Puppy והתחילו את המסע שלכם עם הכלב."
@@ -44,6 +50,8 @@ function showAuth(mode) {
     phoneInput.required = signingUp;
     consentField.hidden = !signingUp;
     consentData.required = signingUp;
+    passwordLabel.hidden = forgot;
+    passwordField.required = !forgot;
     passwordField.autocomplete = signingUp ? "new-password" : "current-password";
     passwordField.placeholder = signingUp ? "לפחות 8 תווים" : "הסיסמה שלכם";
     passwordField.title = "יש להזין לפחות 8 תווים, כולל אות באנגלית, מספר וסימן מיוחד.";
@@ -51,12 +59,15 @@ function showAuth(mode) {
         ? "יצירת חשבון"
         : deleting
             ? "מחיקת החשבון"
-            : "התחברות";
+            : forgot
+                ? "שליחת קישור לאיפוס"
+                : "התחברות";
     authSwitch.innerHTML = signingUp
         ? 'כבר יש לכם חשבון? <button type="button" data-switch="signin">התחברות</button>'
-        : deleting
+        : deleting || forgot
             ? '<button type="button" data-switch="signin">חזרה להתחברות</button>'
             : 'חדשים ב-Happy Puppy? <button type="button" data-switch="signup">יצירת חשבון</button>'
+                + ' · <button type="button" data-switch="forgot">שכחתי סיסמה</button>'
                 + ' · <button type="button" data-switch="delete">מחיקת חשבון</button>';
     authMessage.textContent = "";
     authMessage.classList.remove("form-message-error");
@@ -148,6 +159,9 @@ function getFieldError(input) {
             : "יש להזין מספר טלפון נייד בן 10 ספרות, למשל 0501234567.";
     }
 
+    if (!input.required) {
+        return "";
+    }
     if (!input.value) {
         return "יש להזין סיסמה.";
     }
@@ -222,6 +236,7 @@ emailForm.addEventListener("submit", async (event) => {
     }
 
     const signingUp = currentMode === "signup";
+    const forgot = currentMode === "forgot";
     const submitButton = emailForm.querySelector(".form-submit");
     const body = signingUp
         ? {
@@ -231,14 +246,17 @@ emailForm.addEventListener("submit", async (event) => {
             password: passwordField.value,
             consent: { privacy: consentData.checked, marketing: consentMarketing.checked },
         }
-        : { email: emailInput.value.trim(), password: passwordField.value };
+        : forgot
+            ? { email: emailInput.value.trim() }
+            : { email: emailInput.value.trim(), password: passwordField.value };
 
     submitButton.disabled = true;
     authMessage.textContent = "";
     authMessage.classList.remove("form-message-error");
     try {
         // In delete mode this call only checks the password; nothing is deleted until the user confirms.
-        const response = await fetch(signingUp ? "/api/signup" : "/api/login", {
+        const response = await fetch(
+            signingUp ? "/api/signup" : forgot ? "/api/forgot-password" : "/api/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
@@ -252,7 +270,10 @@ emailForm.addEventListener("submit", async (event) => {
             );
             return;
         }
-        if (currentMode === "delete") {
+        if (forgot) {
+            // The server answers the same whether or not the email has an account.
+            authMessage.textContent = data.message;
+        } else if (currentMode === "delete") {
             pendingDeletion = body;
             deleteMessage.textContent = "";
             deleteDialog.showModal();

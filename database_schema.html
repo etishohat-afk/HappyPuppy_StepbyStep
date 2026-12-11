@@ -502,6 +502,13 @@
                 ["expires_at", "timestamp with time zone", "NN"],
                 ["created_at", "timestamp with time zone", "NN"],
             ] },
+            { name: "password_resets", group: "accounts", fields: [
+                ["token_hash", "text", "PK"],
+                ["user_id", "integer", "NN"],
+                ["expires_at", "timestamp with time zone", "NN"],
+                ["used_at", "timestamp with time zone", ""],
+                ["created_at", "timestamp with time zone", "NN"],
+            ] },
             { name: "dogmedications", group: "dogs", fields: [
                 ["dogmed_id", "integer", "PK"],
                 ["dogmed_dogid", "integer", "NN"],
@@ -697,6 +704,7 @@
 
         const relationships = [
             ["app_sessions", "user_id", "users", "user_id", false, "CASCADE"],
+            ["password_resets", "user_id", "users", "user_id", false, "CASCADE"],
             ["dogmedications", "dogmed_dogid", "dogs", "dog_id", false, "CASCADE"],
             ["dogs", "dog_owner", "users", "user_id", false, "CASCADE"],
             ["dogs", "dog_type", "dogsparams", "doprm_id", false, "RESTRICT"],

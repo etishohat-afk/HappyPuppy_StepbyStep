@@ -107,6 +107,33 @@ session is created.
 | `expires_at` | `timestamptz NOT NULL`                  | When the session stops being valid.                    |
 | `created_at` | `timestamptz NOT NULL`, default `now()` | When the session was created.                          |
 
+## Forgot my password
+
+The sign-in dialog has a "שכחתי סיסמה" link. The user enters their email and
+`POST /api/forgot-password` always answers the same way, whether or not the email has
+an account (so it can't be used to find out who is registered). At most 3 links per
+email are created per 15 minutes.
+
+If the account exists, the server creates a random one-time token, stores only its
+SHA-256 hash in `public.password_resets` (valid 30 minutes, one use, older links of the
+same user are deleted) and "sends" the link `/reset-password?token=...`.
+
+**Email is a mock.** `backend/mailer.js` prints the link to the server console
+(`[mock mail] Password reset link for ...`); with Docker use `docker logs <container>`.
+It prints when `NODE_ENV` is not `production`, or when `MOCK_EMAIL=true` is set
+(`MOCK_EMAIL=false` turns it off). Set `APP_BASE_URL` to change the host used in the link.
+To send real email, replace the body of `sendResetLink`.
+
+`reset-password.html` asks for the new password (same rules as signup) and calls
+`POST /api/reset-password`. In one transaction the token is marked used, the password
+hash and salt are replaced and all sessions of the user are deleted. The user then
+signs in again. A weak password is rejected without using up the link. The page is sent
+with `Referrer-Policy: no-referrer` and `Cache-Control: no-store`, and removes the token
+from the address bar. Tests: `tests/api/forgot-password.test.js`.
+
+`public.password_resets`: `token_hash` (PK, SHA-256), `user_id` (FK to `users`, cascade
+delete), `expires_at`, `used_at` (null until used), `created_at`.
+
 ## Consent types
 
 `userconsent.cns_type` must be a code from the `consenttype` lookup table
