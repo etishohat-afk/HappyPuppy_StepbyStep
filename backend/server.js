@@ -4,8 +4,10 @@ const path = require('path');
 const express = require('express');
 const {
     createUser, emailExists, phoneExists, authenticate, eraseAccount, getPasswordValidationError,
-    createSession, getSessionUser, deleteSession, SESSION_LIFETIME_MS, pool,
+    createSession, getSessionUser, deleteSession, createPasswordReset, resetPasswordWithToken,
+    SESSION_LIFETIME_MS, pool,
 } = require('./passwordService');
+const { sendResetLink, logNoAccount } = require('./mailer');
 const { getAIReply } = require('./aiService');
 const {
     hasAIConsent, recordAIConsent, listConversations, getConversation, getRecentMessages, saveExchange,
@@ -47,7 +49,7 @@ function clearSessionCookie(res) {
 
 // Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
 // which must never be public, so there is no blanket express.static(ROOT).
-for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'ai-chat.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
+for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'ai-chat.js', 'reset-password.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
     app.get(`/${file}`, (req, res) => res.sendFile(path.join(ROOT, file)));
 }
 
@@ -60,6 +62,14 @@ app.get(['/', '/index.html'], async (req, res, next) => {
     } catch (err) {
         next(err);
     }
+});
+
+// The reset link lands here. The token is in the URL, so the page must not leak it to other sites
+// (no Referer header) or be cached.
+app.get('/reset-password', (req, res) => {
+    res.set('Referrer-Policy', 'no-referrer');
+    res.set('Cache-Control', 'no-store');
+    res.sendFile(path.join(ROOT, 'reset-password.html'));
 });
 
 app.get('/app', async (req, res, next) => {
@@ -1128,6 +1138,78 @@ app.post('/api/login', async (req, res, next) => {
         const user = await authenticate(email.trim(), password);
         if (!user) return res.status(401).json({ error: 'הדוא״ל או הסיסמה שגויים.' });
         setSessionCookie(res, await createSession(user.user_id));
+        res.json({ ok: true });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// "Forgot my password" (step 1). The answer is always the same, whether or not the email has an account, so
+// the endpoint can't be used to find out who is registered. The reset link goes to the (mock) mailer.
+// At most RESET_MAX_PER_EMAIL requests per email in RESET_WINDOW_MS, so nobody can flood one inbox.
+const RESET_MAX_PER_EMAIL = 3;
+const RESET_WINDOW_MS = 15 * 60 * 1000;
+const RESET_MAX_KEYS = 10000;
+const resetRequests = new Map();
+
+function allowResetRequest(email) {
+    const now = Date.now();
+    if (resetRequests.size >= RESET_MAX_KEYS) {
+        for (const [key, entry] of resetRequests) {
+            if (entry.expiresAt <= now) resetRequests.delete(key);
+        }
+        if (resetRequests.size >= RESET_MAX_KEYS) return false;
+    }
+    let entry = resetRequests.get(email);
+    if (!entry || entry.expiresAt <= now) {
+        entry = { count: 0, expiresAt: now + RESET_WINDOW_MS };
+        resetRequests.set(email, entry);
+    }
+    if (entry.count >= RESET_MAX_PER_EMAIL) return false;
+    entry.count += 1;
+    return true;
+}
+
+const FORGOT_PASSWORD_REPLY = {
+    ok: true,
+    message: 'אם קיים חשבון עם כתובת הדוא״ל הזו, נשלח אליה קישור לאיפוס הסיסמה.',
+};
+
+app.post('/api/forgot-password', async (req, res, next) => {
+    try {
+        const { email } = req.body || {};
+        if (!isString(email) || !email.trim() || email.length > MAX_EMAIL || !EMAIL_RE.test(email.trim())) {
+            return res.status(400).json({ error: 'כתובת הדוא״ל אינה תקינה.' });
+        }
+        const cleanEmail = email.trim().toLowerCase();
+        if (allowResetRequest(cleanEmail)) {
+            const reset = await createPasswordReset(cleanEmail);
+            if (reset) {
+                const base = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
+                sendResetLink(reset.email, `${base}/reset-password?token=${reset.token}`);
+            } else {
+                logNoAccount(cleanEmail);
+            }
+        }
+        res.json(FORGOT_PASSWORD_REPLY);
+    } catch (err) {
+        next(err);
+    }
+});
+
+// "Forgot my password" (step 2). The token proves the caller got the email. A valid token works once.
+// All sessions of the user are deleted, so the user signs in again with the new password.
+app.post('/api/reset-password', async (req, res, next) => {
+    try {
+        const { token, password } = req.body || {};
+        if (!isString(token) || !isString(password) || password.length > MAX_PASSWORD) {
+            return res.status(400).json({ error: 'בקשה לא תקינה.' });
+        }
+        const passwordError = getPasswordErrorMessage(getPasswordValidationError(password));
+        if (passwordError) return res.status(400).json({ error: passwordError });
+        const ok = await resetPasswordWithToken(token, password);
+        if (!ok) return res.status(400).json({ error: 'הקישור לאיפוס הסיסמה אינו תקין או שפג תוקפו. בקשו קישור חדש.' });
+        clearSessionCookie(res);
         res.json({ ok: true });
     } catch (err) {
         next(err);

@@ -59,6 +59,23 @@ CREATE INDEX app_sessions_expires_at_idx ON public.app_sessions (expires_at);
 
 
 --
+-- Name: password_resets; Type: TABLE; Schema: public; Owner: -
+--
+-- "Forgot my password" links. Only the SHA-256 hash of the token is stored (like app_sessions).
+-- A token works once (used_at) and only until expires_at.
+
+CREATE TABLE public.password_resets (
+    token_hash text NOT NULL,
+    user_id integer NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX password_resets_user_id_idx ON public.password_resets (user_id);
+
+
+--
 -- Name: dogmedications; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1118,6 +1135,14 @@ ALTER TABLE ONLY public.app_sessions
 
 
 --
+-- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT password_resets_pkey PRIMARY KEY (token_hash);
+
+
+--
 -- Name: dogmedications dogmedications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1252,6 +1277,14 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.app_sessions
     ADD CONSTRAINT app_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
+
+
+--
+-- Name: password_resets password_resets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT password_resets_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(user_id) ON DELETE CASCADE;
 
 
 --
