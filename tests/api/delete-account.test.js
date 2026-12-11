@@ -56,3 +56,33 @@ test('7.3 delete-account: removes the user, their dogs, consents and sessions; l
     const login = await createClient(server.base).post('/api/login', { email: u.email, password: u.password });
     assert.equal(login.status, 401, 'the erased account can no longer log in');
 });
+
+// The AI chat keeps personal text (the user's questions), so erasing the account must delete the
+// conversations, the messages and the AI consent too. They are linked by foreign keys that cascade;
+// this checks it for real data. Rows are inserted directly, so no AI provider is involved.
+test('7.3 delete-account: also removes AI conversations, messages and the AI consent', async () => {
+    const c = createClient(server.base);
+    const u = newUser();
+    await c.post('/api/signup', u);
+    assert.equal((await c.post('/api/ai/consent', {})).status, 201);
+    const { rows: [{ user_id: userId }] } = await pool.query(
+        'SELECT user_id FROM public.users WHERE user_email = $1', [u.email]);
+    const { rows: [{ aic_id: conversationId }] } = await pool.query(
+        `INSERT INTO public.aiconversation (aic_userid, aic_title) VALUES ($1, 'Mock question') RETURNING aic_id`, [userId]);
+    await pool.query(
+        `INSERT INTO public.aimessage (aimsg_convid, aimsg_role, aimsg_content)
+         VALUES ($1, 'user', 'Mock question'), ($1, 'assistant', 'Mock answer')`, [conversationId]);
+
+    // A second user's AI data must survive.
+    const bystander = createClient(server.base);
+    await bystander.post('/api/signup', newUser());
+    assert.equal((await bystander.post('/api/ai/consent', {})).status, 201);
+
+    assert.equal((await c.post('/api/delete-account', { email: u.email, password: u.password })).status, 200);
+
+    const count = async (sql, id) => Number((await pool.query(sql, [id])).rows[0].n);
+    assert.equal(await count('SELECT count(*) AS n FROM public.aiconversation WHERE aic_userid = $1', userId), 0);
+    assert.equal(await count('SELECT count(*) AS n FROM public.aimessage WHERE aimsg_convid = $1', conversationId), 0);
+    assert.equal(await count(`SELECT count(*) AS n FROM public.userconsent WHERE cns_userid = $1 AND cns_type = 'ai_usage'`, userId), 0);
+    assert.equal((await bystander.get('/api/ai/consent')).json.granted, true, 'other users keep their consent');
+});
