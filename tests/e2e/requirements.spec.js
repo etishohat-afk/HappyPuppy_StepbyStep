@@ -306,13 +306,25 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         const u = uniqueUser();
         await signUp(page, u);
         await expect(page.locator('.dog-owner')).toContainText('שם משתמש');
+        await expect(page.locator('#dog-form .dog-special-needs')).toBeDisabled();
+        await expect(page.locator('#dog-form .dog-special-needs')).toContainText('יהיה פעיל בהמשך');
+        await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toHaveCount(0);
+        await expect(page.locator('#dog-form [name=medicationUnit] option[value]:not([value=""])')).toHaveCount(2);
+        await expect(page.locator('#dog-form [name=medicationUnit] option[value]:not([value=""])')).toHaveText(['גרם', 'מ״ל']);
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('');
+        await expect(page.locator('#dog-form [name=medicationNotes]')).toBeVisible();
+        await page.locator('#dog-form [name=medicationNotes]').fill('Notes need a medication name');
+        await expect(page.locator('#dog-form [name=medicationName]')).toHaveJSProperty('required', true);
+        await page.locator('#dog-form [name=medicationNotes]').fill('');
         await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', false);
         await page.locator('#dog-form [name=medicationName]').fill('Mock treatment');
         await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', true);
         await expect(page.locator('#dog-form [name=medicationDosage]')).toHaveJSProperty('required', true);
         await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveJSProperty('required', true);
-        await page.locator('#dog-form [name=medicationName]').fill('');
-        await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', false);
+        await page.locator('#dog-form [name=medicationFrequency]').fill('4');
+        await page.locator('#dog-form [name=medicationDosage]').fill('500');
+        await page.locator('#dog-form [name=medicationUnit]').selectOption('גרם');
+        await page.locator('#dog-form [name=medicationNotes]').fill('Initial treatment notes');
         await fillDog(page, 'Rex');
         await expect(page.locator('#growth-plan')).toBeVisible();
         await expect(page.locator('#dog-edit-back')).toBeHidden();
@@ -320,13 +332,25 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await page.locator('#menu-update-dog').click();
         await expect(page.locator('#dog-form')).toBeVisible();
         await expect(page.locator('#dog-form [name=name]')).toHaveAttribute('readonly', '');
-        await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toBeDisabled();
-        await expect(page.locator('#dog-form [required]')).toHaveCount(0);
+        await expect(page.locator('#dog-form [name=name]')).toHaveCSS(
+            'background-color',
+            await page.locator('#dog-owner-name').evaluate((element) => getComputedStyle(element).backgroundColor)
+        );
+        await expect(page.locator('#dog-form .dog-special-needs')).toBeDisabled();
+        await expect(page.locator('#dog-form .dog-special-needs')).toHaveCSS('color', 'rgb(146, 152, 141)');
+        await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toHaveCount(0);
+        await expect(page.locator('#dog-form [name=medicationName]')).toHaveValue('Mock treatment');
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('');
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveJSProperty('required', true);
+        await expect(page.locator('#dog-form [name=medicationNotes]')).toHaveValue('Initial treatment notes');
+        await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', true);
         await expect(page.locator('#dog-form [name=birthdate]')).toHaveValue('2024-01-15');
         await expect(page.locator('#dog-edit-back')).toBeVisible();
         await expect(page.locator('#dog-edit-back')).toHaveCSS('background-color', 'rgb(83, 124, 96)');
         expect(await page.locator('#dog-edit-back').evaluate((button) =>
             button === button.form.lastElementChild)).toBe(true);
+        await page.locator('#dog-form [name=medicationUnit]').selectOption('מ״ל');
+        await page.locator('#dog-form [name=medicationNotes]').fill('Updated treatment notes');
         await page.locator('#dog-form .dog-submit').click();
         await expect(page.locator('#dog-update-dialog')).toBeVisible();
         await expect(page.locator('#dog-update-dialog > p')).toHaveText(
@@ -334,6 +358,10 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         );
         await page.locator('#confirm-dog-update').click();
         await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+        await page.locator('#menu-update-dog').click();
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('');
+        await expect(page.locator('#dog-form [name=medicationNotes]')).toHaveValue('Updated treatment notes');
+        await page.locator('#dog-edit-back').click();
 
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(page.locator('#update-actions-button')).toBeVisible();

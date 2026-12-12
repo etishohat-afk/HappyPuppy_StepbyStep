@@ -56,11 +56,13 @@ which plan to view. The list endpoint requires a valid session and scopes its
 query to that user's `dog_owner`.
 
 The dog form requires a name, type, subtype, weight, birthdate, activity level,
-and sex. Optional checkboxes default to `0`; the special-needs checkbox is
-available in both signup and profile editing. Medication details are optional; when entered, all
-four fields (name, daily frequency, integer dosage, and unit) are required and
-saved with the dog in one transaction. `dog_activitylevel` is required in both
-the form and `database_backup.sql`.
+and sex. The special-needs option is disabled in signup and profile editing,
+with a note that it will be available later; new dogs default to `0`. Medication
+details are optional; when entered, the name, daily frequency, integer dosage,
+and one of the fixed units (grams or milliliters) are required. Optional free-text
+notes are stored with the medication in `dogmedications.dogmed_notes`. These
+fields are available during signup and profile editing. `dog_activitylevel` is
+required in both the form and `database_backup.sql`.
 
 The dog-profile editor is opened from the side menu. Saving changes replaces the
 current plan and clears its daily checklist state and completed-training records;

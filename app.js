@@ -8,9 +8,13 @@ const dogSetupTitle = document.querySelector("#dog-setup-title");
 const dogEditBack = document.querySelector("#dog-edit-back");
 const dogType = document.querySelector("#dog-type");
 const dogSubtype = document.querySelector("#dog-subtype");
-const medicationFields = Array.from(document.querySelectorAll("#dog-medication-fields input"));
-const medicationFieldset = medicationFields[0].closest("fieldset");
-const specialNeedsFieldset = dogForm.elements.hasSpecialNeeds.closest("fieldset");
+const medicationFields = [
+    dogForm.elements.medicationName,
+    dogForm.elements.medicationFrequency,
+    dogForm.elements.medicationDosage,
+    dogForm.elements.medicationUnit,
+];
+const medicationNotes = dogForm.elements.medicationNotes;
 const dogRequiredFields = Array.from(dogForm.querySelectorAll("[required]"));
 const existingDogs = document.querySelector("#existing-dogs");
 const existingDogForm = document.querySelector("#existing-dog-form");
@@ -165,21 +169,19 @@ function renderGrowthPlan(data) {
 
 function updateMedicationRequirements() {
     const medicationNameEntered = medicationFields[0].value.trim() !== "";
+    const otherMedicationDetailsEntered = medicationFields.slice(1)
+        .some((field) => field.value.trim() !== "") || medicationNotes.value.trim() !== "";
     medicationFields.forEach((field, index) => {
-        field.required = index > 0 && medicationNameEntered;
+        field.required = index === 0
+            ? !medicationNameEntered && otherMedicationDetailsEntered
+            : medicationNameEntered;
     });
 }
 
 function setDogEditingMode(isEditing) {
     dogRequiredFields.forEach((field) => { field.required = !isEditing; });
     dogForm.elements.name.readOnly = isEditing;
-    specialNeedsFieldset.disabled = isEditing;
-    medicationFieldset.hidden = isEditing;
-    if (isEditing) {
-        medicationFields.forEach((field) => { field.required = false; });
-    } else {
-        updateMedicationRequirements();
-    }
+    updateMedicationRequirements();
 }
 
 updateActionsButton.addEventListener("click", () => {
@@ -232,7 +234,11 @@ async function openDogEditor(dogId) {
     dogForm.elements.activityLevel.value = String(dog.activityLevel);
     dogForm.querySelector(`[name="isMale"][value="${dog.isMale ? "1" : "0"}"]`).checked = true;
     dogForm.elements.isSpayed.checked = dog.isSpayed;
-    dogForm.elements.hasSpecialNeeds.checked = dog.hasSpecialNeeds;
+    dogForm.elements.medicationName.value = dog.medication?.name || "";
+    dogForm.elements.medicationFrequency.value = dog.medication?.frequency || "";
+    dogForm.elements.medicationDosage.value = dog.medication?.dosage || "";
+    dogForm.elements.medicationUnit.value = "";
+    medicationNotes.value = dog.medication?.notes || "";
     setDogEditingMode(true);
     dogSetupTitle.textContent = `עדכון פרטי ${dog.name}`;
     dogForm.querySelector(".dog-submit").textContent = "שמירת שינויים";
@@ -533,6 +539,8 @@ dogType.addEventListener("change", () => {
 medicationFields.forEach((input) => {
     input.addEventListener("input", updateMedicationRequirements);
 });
+dogForm.elements.medicationUnit.addEventListener("change", updateMedicationRequirements);
+medicationNotes.addEventListener("input", updateMedicationRequirements);
 
 dogForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -551,15 +559,15 @@ dogForm.addEventListener("submit", async (event) => {
         weight: formData.get("weight"),
         birthdate: formData.get("birthdate"),
         isFirst: formData.has("isFirst"),
-        hasSpecialNeeds: dogForm.elements.hasSpecialNeeds.checked,
         activityLevel: activityLevel ? Number(activityLevel) : undefined,
         isMale: isMale === null ? undefined : isMale === "1",
         isSpayed: formData.has("isSpayed"),
-        medication: medicationName ? {
+        medication: medicationName || medicationNotes.value.trim() ? {
             name: formData.get("medicationName"),
             frequency: formData.get("medicationFrequency"),
             dosage: formData.get("medicationDosage"),
             unit: formData.get("medicationUnit"),
+            notes: medicationNotes.value,
         } : null,
     };
 

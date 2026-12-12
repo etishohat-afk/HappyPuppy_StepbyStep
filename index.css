@@ -718,10 +718,10 @@ input:focus-visible {
 }
 
 .dog-field input,
-.dog-field select {
+.dog-field select,
+.dog-field textarea {
     width: 100%;
     min-width: 0;
-    height: 44px;
     padding: 0 12px;
     border: 1px solid #e0e4dc;
     border-radius: 8px;
@@ -730,8 +730,27 @@ input:focus-visible {
     font-size: 14px;
 }
 
+.dog-field input,
+.dog-field select {
+    height: 44px;
+}
+
+.dog-field textarea {
+    min-height: 78px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    resize: vertical;
+}
+
+.dog-field input:read-only {
+    color: var(--muted);
+    background: #f7f8f3;
+    cursor: not-allowed;
+}
+
 .dog-field input:focus-visible,
-.dog-field select:focus-visible {
+.dog-field select:focus-visible,
+.dog-field textarea:focus-visible {
     outline: 3px solid #a7c39d;
     outline-offset: 2px;
 }
@@ -740,6 +759,22 @@ input:focus-visible {
     color: #92988d;
     background: #f4f5f0;
     cursor: not-allowed;
+}
+
+.dog-special-needs {
+    color: #92988d;
+    background: #f4f5f0;
+}
+
+.dog-special-needs legend,
+.dog-feature-placeholder {
+    color: #92988d;
+}
+
+.dog-feature-placeholder {
+    min-height: 27px;
+    margin: 0;
+    font-size: 13px;
 }
 
 .dog-choice-field {
@@ -762,6 +797,10 @@ input:focus-visible {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+}
+
+.dog-medication-notes {
+    grid-column: 1 / -1;
 }
 
 .dog-checkbox {
