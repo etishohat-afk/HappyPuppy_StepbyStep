@@ -93,12 +93,14 @@ test('5.1.1 dogs: a valid dog is saved for the signed-in owner', async () => {
 test('5.1.1 dogs: registration saves complete medication details as integer dosage', async () => {
     const saved = await client.post('/api/dogs', {
         ...validDog(),
-        medication: { name: 'Mock treatment', frequency: '4', dosage: '500', unit: 'מ״ג' },
+        medication: {
+            name: 'Mock treatment', frequency: '4', dosage: '500', unit: 'גרם', notes: 'Initial notes',
+        },
     });
     assert.equal(saved.status, 201);
 
     const { rows } = await pool.query(
-        `SELECT dogmed_medication, dogmed_frequency, dogmed_dosage, dogmed_unit,
+        `SELECT dogmed_medication, dogmed_frequency, dogmed_dosage, dogmed_unit, dogmed_notes,
                 pg_typeof(dogmed_dosage)::text AS dosage_type
            FROM public.dogmedications WHERE dogmed_dogid = $1`,
         [saved.json.dogId]);
@@ -106,13 +108,51 @@ test('5.1.1 dogs: registration saves complete medication details as integer dosa
         dogmed_medication: 'Mock treatment',
         dogmed_frequency: '4 פעמים ביום',
         dogmed_dosage: 500,
-        dogmed_unit: 'מ״ג',
+        dogmed_unit: 'גרם',
+        dogmed_notes: 'Initial notes',
         dosage_type: 'integer',
     });
 
     const checklist = await client.get(`/api/dogs/${saved.json.dogId}/checklist`);
     assert.equal(checklist.status, 200);
     assert.equal(checklist.json.medications[0].dailyDoses, 4);
+});
+
+test('dog profile editor reads and updates medication notes and units', async () => {
+    const saved = await client.post('/api/dogs', {
+        ...validDog(),
+        medication: {
+            name: 'Mock treatment', frequency: '4', dosage: '500', unit: 'גרם', notes: 'Before update',
+        },
+    });
+    assert.equal(saved.status, 201);
+
+    const profile = await client.get(`/api/dogs/${saved.json.dogId}/profile`);
+    assert.deepEqual(profile.json.dog.medication, {
+        name: 'Mock treatment',
+        frequency: '4',
+        dosage: '500',
+        unit: 'גרם',
+        notes: 'Before update',
+    });
+
+    const updated = await client.put(`/api/dogs/${saved.json.dogId}`, {
+        medication: {
+            name: 'Updated treatment', frequency: '2', dosage: '250', unit: 'מ״ל', notes: 'After update',
+        },
+    });
+    assert.equal(updated.status, 200);
+    const { rows } = await pool.query(
+        `SELECT dogmed_medication, dogmed_frequency, dogmed_dosage, dogmed_unit, dogmed_notes
+           FROM public.dogmedications WHERE dogmed_dogid = $1`,
+        [saved.json.dogId]);
+    assert.deepEqual(rows[0], {
+        dogmed_medication: 'Updated treatment',
+        dogmed_frequency: '2 פעמים ביום',
+        dogmed_dosage: 250,
+        dogmed_unit: 'מ״ל',
+        dogmed_notes: 'After update',
+    });
 });
 
 test('medication details without a medication name are optional and are not saved', async () => {
@@ -263,8 +303,15 @@ test('5.1.1 dogs: invalid input returns 400', async () => {
         'sex missing': { isMale: undefined },
         'checkbox not boolean': { isFirst: 'yes' },
         'partial medication': { medication: { name: 'Incomplete treatment' } },
+        'unsupported medication unit': {
+            medication: { name: 'Mock treatment', frequency: '4', dosage: '500', unit: 'מ״ג' },
+        },
+        'notes without a medication name': { medication: { notes: 'Treatment notes' } },
+        'medication notes too long': {
+            medication: { name: 'Mock treatment', frequency: '4', dosage: '500', unit: 'גרם', notes: 'x'.repeat(1001) },
+        },
         'fractional dosage': {
-            medication: { name: 'Mock treatment', frequency: '4', dosage: '1.5', unit: 'מ״ג' },
+            medication: { name: 'Mock treatment', frequency: '4', dosage: '1.5', unit: 'גרם' },
         },
     };
     for (const [label, override] of Object.entries(cases)) {

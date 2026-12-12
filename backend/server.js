@@ -439,7 +439,24 @@ app.get('/api/dogs/:dogId/profile', async (req, res, next) => {
         if (rows.length === 0) {
             return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
         }
-        res.json({ dog: rows[0] });
+        const { rows: medications } = await pool.query(
+            `SELECT dogmed_medication AS name, dogmed_frequency AS frequency,
+                    dogmed_dosage::text AS dosage, dogmed_unit AS unit,
+                    COALESCE(dogmed_notes, '') AS notes
+               FROM public.dogmedications
+              WHERE dogmed_dogid = $1 AND dogmed_enddt IS NULL
+                AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
+              ORDER BY dogmed_id
+              LIMIT 1`,
+            [dogId]
+        );
+        const medication = medications[0] || null;
+        if (medication) {
+            const parsedFrequency = getDailyDoseCount(medication.frequency);
+            medication.frequency = String(parsedFrequency ||
+                (/^[1-9]\d*$/.test(medication.frequency) ? Number(medication.frequency) : ''));
+        }
+        res.json({ dog: { ...rows[0], medication } });
     } catch (err) {
         next(err);
     }
@@ -919,18 +936,21 @@ function parseDogInput(body) {
     const medicationFrequency = medicationText(medicationInput.frequency);
     const medicationDosage = medicationText(medicationInput.dosage);
     const medicationUnit = medicationText(medicationInput.unit);
+    const medicationNotes = medicationText(medicationInput.notes);
     const hasMedicationDetails = medicationName !== '';
-    if (medicationName === null ||
-        (hasMedicationDetails && [
-            medicationFrequency, medicationDosage, medicationUnit,
-        ].includes(null)) ||
+    const medicationValues = [
+        medicationName, medicationFrequency, medicationDosage, medicationUnit, medicationNotes,
+    ];
+    if (medicationValues.includes(null) ||
+        (medicationNotes !== '' && !hasMedicationDetails) ||
         (hasMedicationDetails && (
             !medicationName || medicationName.length > 100 ||
             !/^[1-9]\d*$/.test(medicationFrequency) ||
             !Number.isSafeInteger(Number(medicationFrequency)) ||
             !/^[1-9]\d*$/.test(medicationDosage) ||
             !Number.isSafeInteger(Number(medicationDosage)) || Number(medicationDosage) > 2147483647 ||
-            !medicationUnit || medicationUnit.length > 20
+            !['גרם', 'מ״ל'].includes(medicationUnit) ||
+            medicationNotes.length > 1000
         ))) {
         return { error: 'יש למלא את כל פרטי הטיפול התרופתי בערכים תקינים.' };
     }
@@ -938,7 +958,7 @@ function parseDogInput(body) {
         value: {
             name: cleanName, typeId, weight, birthdate, firstValue, specialNeedsValue,
             activityLevel, isMale, spayedValue, medicationName, medicationFrequency,
-            medicationDosage, medicationUnit, hasMedicationDetails,
+            medicationDosage, medicationUnit, medicationNotes, hasMedicationDetails,
         },
     };
 }
@@ -1047,6 +1067,51 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
               )`,
             [dogId]
         );
+        if (Object.prototype.hasOwnProperty.call(input, 'medication')) {
+            const { rows: medications } = await client.query(
+                `SELECT dogmed_id
+                   FROM public.dogmedications
+                  WHERE dogmed_dogid = $1
+                    AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)
+                    AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
+                  ORDER BY dogmed_id
+                  LIMIT 1
+                  FOR UPDATE`,
+                [dogId]
+            );
+            if (dog.hasMedicationDetails) {
+                if (medications.length > 0) {
+                    await client.query(
+                        `UPDATE public.dogmedications
+                            SET dogmed_medication = $2, dogmed_frequency = $3,
+                                dogmed_dosage = $4, dogmed_unit = $5, dogmed_notes = $6,
+                                dogmed_updatedt = CURRENT_TIMESTAMP
+                          WHERE dogmed_id = $1`,
+                        [
+                            medications[0].dogmed_id, dog.medicationName,
+                            `${dog.medicationFrequency} פעמים ביום`, Number(dog.medicationDosage),
+                            dog.medicationUnit, dog.medicationNotes || null,
+                        ]
+                    );
+                } else {
+                    await client.query(
+                        `INSERT INTO public.dogmedications
+                            (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage,
+                             dogmed_unit, dogmed_notes, dogmed_startdt)
+                         VALUES ($1, $2, $3, $4, $5, $6, current_date)`,
+                        [
+                            dogId, dog.medicationName, `${dog.medicationFrequency} פעמים ביום`,
+                            Number(dog.medicationDosage), dog.medicationUnit, dog.medicationNotes || null,
+                        ]
+                    );
+                }
+            } else if (medications.length > 0) {
+                await client.query(
+                    'DELETE FROM public.dogmedications WHERE dogmed_id = $1',
+                    [medications[0].dogmed_id]
+                );
+            }
+        }
         await client.query('COMMIT');
         inTransaction = false;
         res.json({ ok: true, dogId });
@@ -1080,7 +1145,7 @@ app.post('/api/dogs', async (req, res, next) => {
         const {
             name, typeId, weight, birthdate, firstValue, specialNeedsValue,
             activityLevel, isMale, spayedValue, medicationName, medicationFrequency,
-            medicationDosage, medicationUnit, hasMedicationDetails,
+            medicationDosage, medicationUnit, medicationNotes, hasMedicationDetails,
         } = parsed.value;
 
         client = await pool.connect();
@@ -1108,14 +1173,15 @@ app.post('/api/dogs', async (req, res, next) => {
             await client.query(
                 `INSERT INTO public.dogmedications
                     (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage,
-                     dogmed_unit, dogmed_startdt)
-                 VALUES ($1, $2, $3, $4, $5, current_date)`,
+                     dogmed_unit, dogmed_notes, dogmed_startdt)
+                 VALUES ($1, $2, $3, $4, $5, $6, current_date)`,
                 [
                     rows[0].dog_id,
                     medicationName,
                     `${medicationFrequency} פעמים ביום`,
                     Number(medicationDosage),
                     medicationUnit,
+                    medicationNotes || null,
                 ]
             );
         }

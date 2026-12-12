@@ -106,12 +106,9 @@
                     </label>
                 </fieldset>
 
-                <fieldset class="dog-choice-field">
+                <fieldset class="dog-choice-field dog-special-needs" disabled>
                     <legend>האם לכלב יש צרכים מיוחדים?</legend>
-                    <label class="dog-checkbox">
-                        <input name="hasSpecialNeeds" type="checkbox">
-                        <span>כן</span>
-                    </label>
+                    <p class="dog-feature-placeholder">יהיה פעיל בהמשך</p>
                 </fieldset>
 
                 <label class="dog-field">
@@ -162,7 +159,15 @@
                     </label>
                     <label class="dog-field">
                         יחידות מידה
-                        <input name="medicationUnit" type="text" maxlength="20" value="מ״ג">
+                        <select name="medicationUnit">
+                            <option value="" selected>בחרו יחידת מידה</option>
+                            <option value="גרם">גרם</option>
+                            <option value="מ״ל">מ״ל</option>
+                        </select>
+                    </label>
+                    <label class="dog-field dog-medication-notes">
+                        הערות
+                        <textarea name="medicationNotes" maxlength="1000" rows="3"></textarea>
                     </label>
                 </fieldset>
 
