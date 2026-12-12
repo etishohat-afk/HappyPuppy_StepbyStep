@@ -237,7 +237,7 @@ async function openDogEditor(dogId) {
     dogForm.elements.medicationName.value = dog.medication?.name || "";
     dogForm.elements.medicationFrequency.value = dog.medication?.frequency || "";
     dogForm.elements.medicationDosage.value = dog.medication?.dosage || "";
-    dogForm.elements.medicationUnit.value = "";
+    dogForm.elements.medicationUnit.value = dog.medication?.unit || "";
     medicationNotes.value = dog.medication?.notes || "";
     setDogEditingMode(true);
     dogSetupTitle.textContent = `עדכון פרטי ${dog.name}`;

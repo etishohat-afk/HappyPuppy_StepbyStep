@@ -340,7 +340,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#dog-form .dog-special-needs')).toHaveCSS('color', 'rgb(146, 152, 141)');
         await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toHaveCount(0);
         await expect(page.locator('#dog-form [name=medicationName]')).toHaveValue('Mock treatment');
-        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('');
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('גרם');
         await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveJSProperty('required', true);
         await expect(page.locator('#dog-form [name=medicationNotes]')).toHaveValue('Initial treatment notes');
         await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', true);
@@ -356,10 +356,22 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#dog-update-dialog > p')).toHaveText(
             'שמירת השינויים תחליף את התוכנית האישית הנוכחית ותעדכן את המעקב היומי בהתאם. התוכנית הישנה לא תישמר.'
         );
+        for (const buttonId of ['confirm-dog-update', 'cancel-dog-update']) {
+            for (const property of [
+                'font-family', 'font-size', 'font-weight', 'color', 'background-color',
+            ]) {
+                await expect(page.locator(`#${buttonId}`)).toHaveCSS(
+                    property,
+                    await page.locator('#update-actions-button').evaluate((button, cssProperty) =>
+                        getComputedStyle(button).getPropertyValue(cssProperty), property)
+                );
+            }
+            await expect(page.locator(`#${buttonId}`)).toHaveCSS('text-decoration-line', 'none');
+        }
         await page.locator('#confirm-dog-update').click();
         await expect(page.locator('#program-dog-name')).toHaveText('Rex');
         await page.locator('#menu-update-dog').click();
-        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('');
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('מ״ל');
         await expect(page.locator('#dog-form [name=medicationNotes]')).toHaveValue('Updated treatment notes');
         await page.locator('#dog-edit-back').click();
 
@@ -368,11 +380,43 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await page.locator('#update-actions-button').click();
         await expect(page.locator('#checklist-form')).toBeVisible();
         await expect(page.locator('#back-to-plan')).toHaveCSS('background-color', 'rgb(83, 124, 96)');
+        await expect(page.locator('#back-to-plan')).toHaveCSS('text-decoration-line', 'none');
+        const backMatchesSave = await page.evaluate(() => {
+            const back = getComputedStyle(document.querySelector('#back-to-plan'));
+            const save = getComputedStyle(document.querySelector('#save-checklist'));
+            return ['color', 'fontFamily', 'fontSize', 'fontWeight'].every(
+                (property) => back[property] === save[property]
+            );
+        });
+        expect(backMatchesSave).toBe(true);
         expect(await page.locator('#back-to-plan').evaluate((link) =>
             link === link.parentElement.lastElementChild)).toBe(true);
         await expect(page.locator('#feeding-items .checklist-item')).toHaveText([
             'האכלה ראשונה', 'האכלה שניה', 'האכלה שלישית', 'האכלה רביעית', 'האכלה חמישית',
         ]);
+        const medicationDoses = page.locator('#medication-items [data-kind="medication"]');
+        await expect(medicationDoses).toHaveCount(4);
+        await expect(page.locator('#medication-items .checklist-medication-group .checklist-item')).toHaveText([
+            'מתן תרופה 1', 'מתן תרופה 2', 'מתן תרופה 3', 'מתן תרופה 4',
+        ]);
+        await medicationDoses.nth(0).check();
+        await medicationDoses.nth(1).check();
+        await page.locator('#save-checklist').click();
+        const checklistMessage = page.locator('#checklist-message');
+        await expect(checklistMessage).toContainText('הפעילויות נשמרו');
+        const messageIsBelowSave = await checklistMessage.evaluate((message) => {
+            const messageTop = message.getBoundingClientRect().top;
+            const saveBottom = document.querySelector('#save-checklist').getBoundingClientRect().bottom;
+            const backTop = document.querySelector('#back-to-plan').getBoundingClientRect().top;
+            return message.previousElementSibling.id === 'checklist-form'
+                && messageTop >= saveBottom
+                && messageTop < backTop;
+        });
+        expect(messageIsBelowSave).toBe(true);
+        await expect(medicationDoses.nth(0)).toBeChecked();
+        await expect(medicationDoses.nth(1)).toBeChecked();
+        await expect(medicationDoses.nth(2)).not.toBeChecked();
+        await expect(medicationDoses.nth(3)).not.toBeChecked();
         await expect(page.locator('[data-ai-launcher]')).toBeVisible();
 
         await page.evaluate(() => fetch('/api/ai/consent', { method: 'POST' }));

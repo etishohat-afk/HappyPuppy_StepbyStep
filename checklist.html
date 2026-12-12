@@ -44,7 +44,6 @@
             <p class="eyebrow">המעקב היומי</p>
             <h1 id="checklist-title">מה עשינו היום עם <span id="checklist-dog-name">הכלב</span>?</h1>
             <p class="checklist-updated">עודכן לאחרונה ב <time id="checklist-updated-at">עדיין לא נשמר</time></p>
-            <p class="checklist-message" id="checklist-message" role="status" aria-live="polite"></p>
 
             <form id="checklist-form" class="checklist-form" hidden>
                 <section class="checklist-card" aria-labelledby="activities-title">
@@ -65,7 +64,7 @@
 
                 <section class="checklist-card" aria-labelledby="medications-title">
                     <h2 id="medications-title">תרופות</h2>
-                    <p class="checklist-hint">הזינו כמה מנות ניתנו היום, עד לתדירות היומית הרשומה.</p>
+                    <p class="checklist-hint">סמנו את המנות שניתנו היום. מספר התיבות נקבע לפי התדירות היומית.</p>
                     <div class="checklist-items" id="medication-items"></div>
                 </section>
 
@@ -73,6 +72,7 @@
                     <button class="primary-button" id="save-checklist" type="submit">שמירה</button>
                 </div>
             </form>
+            <p class="checklist-message" id="checklist-message" role="status" aria-live="polite"></p>
             <a class="secondary-button checklist-back" id="back-to-plan" href="/app">חזרה לתוכנית האישית</a>
         </section>
 
