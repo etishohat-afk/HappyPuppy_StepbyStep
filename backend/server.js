@@ -119,11 +119,7 @@ const aiRateLimits = new Map();
 const isString = (v) => typeof v === 'string';
 
 function getDailyDoseCount(frequency) {
-    if (!isString(frequency)) return null;
-    const match = /^\s*(\d+)\s*(?:פעמים|פעם)\s*(?:ביום|ליום)\s*$/u.exec(frequency);
-    if (!match) return null;
-    const count = Number(match[1]);
-    return Number.isSafeInteger(count) && count > 0 ? count : null;
+    return Number.isSafeInteger(frequency) && frequency > 0 ? frequency : null;
 }
 
 // Conversation ids are positive integers that fit the integer column; anything else gives null.
@@ -453,8 +449,7 @@ app.get('/api/dogs/:dogId/profile', async (req, res, next) => {
         const medication = medications[0] || null;
         if (medication) {
             const parsedFrequency = getDailyDoseCount(medication.frequency);
-            medication.frequency = String(parsedFrequency ||
-                (/^[1-9]\d*$/.test(medication.frequency) ? Number(medication.frequency) : ''));
+            medication.frequency = parsedFrequency ? String(parsedFrequency) : '';
         }
         res.json({ dog: { ...rows[0], medication } });
     } catch (err) {
@@ -946,7 +941,7 @@ function parseDogInput(body) {
         (hasMedicationDetails && (
             !medicationName || medicationName.length > 100 ||
             !/^[1-9]\d*$/.test(medicationFrequency) ||
-            !Number.isSafeInteger(Number(medicationFrequency)) ||
+            !Number.isSafeInteger(Number(medicationFrequency)) || Number(medicationFrequency) > 2147483647 ||
             !/^[1-9]\d*$/.test(medicationDosage) ||
             !Number.isSafeInteger(Number(medicationDosage)) || Number(medicationDosage) > 2147483647 ||
             !['גרם', 'מ״ל'].includes(medicationUnit) ||
@@ -1089,7 +1084,7 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
                           WHERE dogmed_id = $1`,
                         [
                             medications[0].dogmed_id, dog.medicationName,
-                            `${dog.medicationFrequency} פעמים ביום`, Number(dog.medicationDosage),
+                            Number(dog.medicationFrequency), Number(dog.medicationDosage),
                             dog.medicationUnit, dog.medicationNotes || null,
                         ]
                     );
@@ -1100,8 +1095,9 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
                              dogmed_unit, dogmed_notes, dogmed_startdt)
                          VALUES ($1, $2, $3, $4, $5, $6, current_date)`,
                         [
-                            dogId, dog.medicationName, `${dog.medicationFrequency} פעמים ביום`,
-                            Number(dog.medicationDosage), dog.medicationUnit, dog.medicationNotes || null,
+                             dogId, dog.medicationName, Number(dog.medicationFrequency),
+                             Number(dog.medicationDosage), dog.medicationUnit,
+                             dog.medicationNotes || null,
                         ]
                     );
                 }
@@ -1178,7 +1174,7 @@ app.post('/api/dogs', async (req, res, next) => {
                 [
                     rows[0].dog_id,
                     medicationName,
-                    `${medicationFrequency} פעמים ביום`,
+                    Number(medicationFrequency),
                     Number(medicationDosage),
                     medicationUnit,
                     medicationNotes || null,

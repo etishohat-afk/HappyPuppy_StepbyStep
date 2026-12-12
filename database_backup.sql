@@ -83,7 +83,7 @@ CREATE TABLE public.dogmedications (
     dogmed_id integer NOT NULL,
     dogmed_dogid integer NOT NULL,
     dogmed_medication character varying(100),
-    dogmed_frequency character varying(50),
+    dogmed_frequency integer,
     dogmed_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     dogmed_dosage integer,
     dogmed_unit character varying(20),
@@ -752,7 +752,7 @@ ALTER TABLE ONLY public.users ALTER COLUMN user_id SET DEFAULT nextval('public.u
 
 -- 1 row(s) for public.dogmedications
 -- Demo-only medication details and note for the course project.
-INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_notes, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', '4', '2026-11-15 20:02:46.505437', '500', 'גרם', 'הערת הדגמה בלבד', '2026-10-30');
+INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_notes, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', 4, '2026-11-15 20:02:46.505437', 500, 'גרם', 'הערת הדגמה בלבד', '2026-10-30');
 
 
 --

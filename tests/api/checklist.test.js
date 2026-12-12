@@ -36,14 +36,14 @@ test.before(async () => {
     const supported = await pool.query(
         `INSERT INTO public.dogmedications
             (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage, dogmed_unit, dogmed_startdt)
-         VALUES ($1, 'Mock medication', '4 פעמים ביום', 10, 'mg', current_date)
+         VALUES ($1, 'Mock medication', 4, 10, 'mg', current_date)
          RETURNING dogmed_id`,
         [dogId]);
     supportedMedicationId = supported.rows[0].dogmed_id;
     const unsupported = await pool.query(
         `INSERT INTO public.dogmedications
             (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage, dogmed_unit, dogmed_startdt)
-         VALUES ($1, 'Unsupported schedule', 'לפי צורך', 5, 'mg', current_date)
+         VALUES ($1, 'Unsupported schedule', NULL, 5, 'mg', current_date)
          RETURNING dogmed_id`,
         [dogId]);
     unsupportedMedicationId = unsupported.rows[0].dogmed_id;

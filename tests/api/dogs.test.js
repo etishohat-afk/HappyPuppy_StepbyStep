@@ -101,16 +101,18 @@ test('5.1.1 dogs: registration saves complete medication details as integer dosa
 
     const { rows } = await pool.query(
         `SELECT dogmed_medication, dogmed_frequency, dogmed_dosage, dogmed_unit, dogmed_notes,
-                pg_typeof(dogmed_dosage)::text AS dosage_type
+                pg_typeof(dogmed_dosage)::text AS dosage_type,
+                pg_typeof(dogmed_frequency)::text AS frequency_type
            FROM public.dogmedications WHERE dogmed_dogid = $1`,
         [saved.json.dogId]);
     assert.deepEqual(rows[0], {
         dogmed_medication: 'Mock treatment',
-        dogmed_frequency: '4 פעמים ביום',
+        dogmed_frequency: 4,
         dogmed_dosage: 500,
         dogmed_unit: 'גרם',
         dogmed_notes: 'Initial notes',
         dosage_type: 'integer',
+        frequency_type: 'integer',
     });
 
     const checklist = await client.get(`/api/dogs/${saved.json.dogId}/checklist`);
@@ -148,7 +150,7 @@ test('dog profile editor reads and updates medication notes and units', async ()
         [saved.json.dogId]);
     assert.deepEqual(rows[0], {
         dogmed_medication: 'Updated treatment',
-        dogmed_frequency: '2 פעמים ביום',
+        dogmed_frequency: 2,
         dogmed_dosage: 250,
         dogmed_unit: 'מ״ל',
         dogmed_notes: 'After update',
@@ -303,6 +305,9 @@ test('5.1.1 dogs: invalid input returns 400', async () => {
         'sex missing': { isMale: undefined },
         'checkbox not boolean': { isFirst: 'yes' },
         'partial medication': { medication: { name: 'Incomplete treatment' } },
+        'frequency exceeds integer range': {
+            medication: { name: 'Mock treatment', frequency: '2147483648', dosage: '500', unit: 'גרם' },
+        },
         'unsupported medication unit': {
             medication: { name: 'Mock treatment', frequency: '4', dosage: '500', unit: 'מ״ג' },
         },
