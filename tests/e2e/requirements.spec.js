@@ -174,6 +174,30 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#dog-setup')).toBeVisible();
     });
 
+    test('sign-in switch places all account options below the heading on web and mobile', async ({ page }) => {
+        for (const viewport of [
+            { width: 1280, height: 800 },
+            { width: 390, height: 844 },
+        ]) {
+            await page.setViewportSize(viewport);
+            await page.goto('/');
+            await page.locator('[data-auth="signin"]').click();
+
+            const primary = page.locator('.auth-switch-primary');
+            const secondary = page.locator('.auth-switch-secondary');
+            await expect(primary).toContainText('חדשים ב-Happy Puppy');
+            await expect(secondary).toContainText('יצירת חשבון');
+            await expect(secondary).toContainText('שכחתי סיסמה');
+            await expect(secondary).toContainText('מחיקת חשבון');
+
+            const primaryBox = await primary.boundingBox();
+            const secondaryBox = await secondary.boundingBox();
+            expect(primaryBox).not.toBeNull();
+            expect(secondaryBox).not.toBeNull();
+            expect(secondaryBox.y).toBeGreaterThan(primaryBox.y);
+        }
+    });
+
     test('existing user with one dog sees its personal plan after login', async ({ page }) => {
         const u = uniqueUser();
         await signUp(page, u);

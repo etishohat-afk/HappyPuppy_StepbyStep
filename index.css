@@ -1049,6 +1049,10 @@ input:focus-visible {
 }
 
 .auth-switch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
     margin: 12px 0 0;
     color: #727d73;
     text-align: center;
@@ -1064,6 +1068,11 @@ input:focus-visible {
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 2px;
+}
+
+.auth-switch-primary,
+.auth-switch-secondary {
+    display: inline;
 }
 
 .link-button {
@@ -1329,6 +1338,18 @@ input:focus-visible {
     .privacy-note {
         margin-top: 10px;
         font-size: 10px;
+    }
+
+    .auth-switch {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .auth-switch-primary,
+    .auth-switch-secondary {
+        display: block;
     }
 
     .site-footer {

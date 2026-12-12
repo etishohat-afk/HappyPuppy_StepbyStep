@@ -66,9 +66,14 @@ function showAuth(mode) {
         ? 'כבר יש לכם חשבון? <button type="button" data-switch="signin">התחברות</button>'
         : deleting || forgot
             ? '<button type="button" data-switch="signin">חזרה להתחברות</button>'
-            : 'חדשים ב-Happy Puppy? <button type="button" data-switch="signup">יצירת חשבון</button>'
-                + ' · <button type="button" data-switch="forgot">שכחתי סיסמה</button>'
-                + ' · <button type="button" data-switch="delete">מחיקת חשבון</button>';
+            : '<span class="auth-switch-primary">חדשים ב-Happy Puppy?</span>'
+                + '<span class="auth-switch-secondary">'
+                + '<button type="button" data-switch="signup">יצירת חשבון</button>'
+                + '<span aria-hidden="true"> · </span>'
+                + '<button type="button" data-switch="forgot">שכחתי סיסמה</button>'
+                + '<span aria-hidden="true"> · </span>'
+                + '<button type="button" data-switch="delete">מחיקת חשבון</button>'
+                + '</span>';
     authMessage.textContent = "";
     authMessage.classList.remove("form-message-error");
     emailForm.reset();
