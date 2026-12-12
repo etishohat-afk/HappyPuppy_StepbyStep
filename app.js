@@ -1,6 +1,6 @@
 const userName = document.querySelector("#user-name");
 const appMessage = document.querySelector("#app-message");
-const logoutButton = document.querySelector("#logout-button");
+const logoutButtons = document.querySelectorAll("#logout-button, #header-logout-button");
 const dogSetup = document.querySelector("#dog-setup");
 const dogForm = document.querySelector("#dog-form");
 const dogFormMessage = document.querySelector("#dog-form-message");
@@ -20,7 +20,9 @@ const dogPlanSummary = document.querySelector("#dog-plan-summary");
 const updateActionsButton = document.querySelector("#update-actions-button");
 const menuActionsButton = document.querySelector("#menu-update-actions");
 const dogSetupMode = new URLSearchParams(window.location.search).get("setup") === "dog";
-const dogIdFromUrl = new URLSearchParams(window.location.search).get("dogId");
+const appUrlParams = new URLSearchParams(window.location.search);
+const dogIdFromUrl = appUrlParams.get("dogId");
+const menuActionFromUrl = appUrlParams.get("menuAction");
 let currentDogId = null;
 let currentUser = null;
 let editingDogId = null;
@@ -468,14 +470,31 @@ if (dogSetupMode) {
 }
 
 loadCurrentUser()
-    .then((authenticated) => {
+    .then(async (authenticated) => {
         if (!authenticated || dogSetupMode) return;
-        return loadExistingDogs();
+        await loadExistingDogs();
+        openRequestedMenuAction();
     })
     .catch(() => {
         const message = dogSetupMode || !dogSetup.hidden ? dogFormMessage : appMessage;
         message.textContent = "לא ניתן לטעון את פרטי החשבון או הכלבים. נסו לרענן את הדף.";
     });
+
+function openRequestedMenuAction() {
+    const menuActionButtons = {
+        user: "#menu-update-user",
+        dog: "#menu-update-dog",
+        delete: "#menu-delete-account",
+        ai: "#menu-ai-assistant",
+    };
+    const selector = menuActionButtons[menuActionFromUrl];
+    if (!selector) return;
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete("menuAction");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    document.querySelector(selector).click();
+}
 
 existingDogForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -636,17 +655,19 @@ confirmDogUpdateButton.addEventListener("click", async () => {
     }
 });
 
-logoutButton.addEventListener("click", async () => {
-    logoutButton.disabled = true;
-    appMessage.textContent = "";
-    try {
-        const response = await fetch("/api/logout", { method: "POST" });
-        if (!response.ok) {
-            throw new Error("Could not log out");
+logoutButtons.forEach((button) => {
+    button.addEventListener("click", async () => {
+        logoutButtons.forEach((logoutButton) => { logoutButton.disabled = true; });
+        appMessage.textContent = "";
+        try {
+            const response = await fetch("/api/logout", { method: "POST" });
+            if (!response.ok) {
+                throw new Error("Could not log out");
+            }
+            window.location.assign("/");
+        } catch {
+            appMessage.textContent = "לא ניתן להתנתק כרגע. נסו שוב.";
+            logoutButtons.forEach((logoutButton) => { logoutButton.disabled = false; });
         }
-        window.location.assign("/");
-    } catch {
-        appMessage.textContent = "לא ניתן להתנתק כרגע. נסו שוב.";
-        logoutButton.disabled = false;
-    }
+    });
 });

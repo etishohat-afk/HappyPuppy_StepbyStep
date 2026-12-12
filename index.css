@@ -1905,6 +1905,8 @@ body.app-layout {
 }
 
 .app-sidebar {
+    display: flex;
+    flex-direction: column;
     position: sticky;
     top: 0;
     z-index: 20;
@@ -1928,11 +1930,16 @@ body.app-layout {
 }
 
 .app-menu {
-    display: grid;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     gap: 8px;
 }
 
 .app-menu-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
     min-height: 46px;
     padding: 10px 12px;
     border: 0;
@@ -1942,6 +1949,7 @@ body.app-layout {
     font-size: 14px;
     font-weight: 600;
     text-align: right;
+    text-decoration: none;
 }
 
 .app-menu-item:not(:disabled):hover {
@@ -1961,6 +1969,10 @@ body.app-layout {
 
 .app-menu-danger {
     color: #a44f45;
+}
+
+.app-menu-logout {
+    margin-top: auto;
 }
 
 .app-menu-toggle,

@@ -3,6 +3,61 @@ const dogId = params.get("dogId");
 const checklistForm = document.querySelector("#checklist-form");
 const checklistMessage = document.querySelector("#checklist-message");
 const saveButton = document.querySelector("#save-checklist");
+const logoutButtons = document.querySelectorAll("#logout-button, #header-logout-button");
+const menuToggle = document.querySelector("#app-menu-toggle");
+const menuClose = document.querySelector("#app-menu-close");
+const menuBackdrop = document.querySelector("#app-menu-backdrop");
+
+function closeMenu() {
+    document.body.classList.remove("menu-open");
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute("aria-label", "פתיחת התפריט");
+}
+
+function toggleMenu() {
+    const isOpen = document.body.classList.toggle("menu-open");
+    menuToggle.setAttribute("aria-expanded", String(isOpen));
+    menuToggle.setAttribute("aria-label", isOpen ? "סגירת התפריט" : "פתיחת התפריט");
+}
+
+menuToggle.addEventListener("click", toggleMenu);
+menuClose.addEventListener("click", closeMenu);
+menuBackdrop.addEventListener("click", closeMenu);
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenu();
+});
+
+document.querySelector("#menu-ai-assistant").addEventListener("click", () => {
+    closeMenu();
+    document.querySelector("[data-ai-launcher]").click();
+});
+
+function openAppMenuAction(action) {
+    window.location.assign(`/app?dogId=${encodeURIComponent(dogId)}&menuAction=${action}`);
+}
+
+document.querySelector("#menu-update-user").addEventListener("click", () => openAppMenuAction("user"));
+document.querySelector("#menu-update-dog").addEventListener("click", () => openAppMenuAction("dog"));
+document.querySelector("#menu-delete-account").addEventListener("click", () => openAppMenuAction("delete"));
+document.querySelector("#menu-update-actions").addEventListener("click", () => {
+    closeMenu();
+    checklistForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    checklistForm.querySelector("input:not(:disabled)")?.focus();
+});
+
+logoutButtons.forEach((button) => {
+    button.addEventListener("click", async () => {
+        logoutButtons.forEach((logoutButton) => { logoutButton.disabled = true; });
+        try {
+            const response = await fetch("/api/logout", { method: "POST" });
+            if (!response.ok) throw new Error("Could not log out");
+            window.location.assign("/");
+        } catch {
+            logoutButtons.forEach((logoutButton) => { logoutButton.disabled = false; });
+            showMessage("לא ניתן להתנתק כרגע. נסו שוב.", true);
+        }
+    });
+});
 
 function showMessage(message, isError = false) {
     checklistMessage.textContent = message;
@@ -139,6 +194,8 @@ async function loadChecklist() {
     document.querySelector("#checklist-dog-name").textContent = data.dog.name;
     document.querySelector("#checklist-updated-at").dataset.userName = data.dog.ownerName;
     document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(data.dog.id)}`;
+    document.querySelector("#menu-update-dog").disabled = false;
+    document.querySelector("#menu-update-actions").disabled = false;
     renderActivities(data.activities);
     renderFeedings(data.feedings);
     renderTraining(data.training);
@@ -202,19 +259,6 @@ checklistForm.addEventListener("submit", async (event) => {
         showMessage(error.message || "לא ניתן לשמור את העדכון. נסו שוב.", true);
     } finally {
         saveButton.disabled = false;
-    }
-});
-
-document.querySelector("#logout-button").addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    try {
-        const response = await fetch("/api/logout", { method: "POST" });
-        if (!response.ok) throw new Error("Could not log out");
-        window.location.assign("/");
-    } catch {
-        button.disabled = false;
-        showMessage("לא ניתן להתנתק כרגע. נסו שוב.", true);
     }
 });
 

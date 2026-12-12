@@ -155,13 +155,55 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#ai-dialog')).toBeVisible();
     });
 
+    test('actions page has a sidebar with logout as its last option', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await page.locator('#menu-update-actions').click();
+        await expect(page).toHaveURL(/\/app\/actions\?dogId=\d+/);
+        await expect(page.locator('#checklist-form')).toBeVisible();
+        await expect(page.locator('#app-sidebar')).toBeVisible();
+        await expect(page.locator('#header-logout-button')).toBeVisible();
+        for (const id of ['menu-update-user', 'menu-update-dog', 'menu-update-actions', 'menu-delete-account', 'menu-ai-assistant']) {
+            await expect(page.locator(`#${id}`)).toBeEnabled();
+        }
+        const dogId = new URL(page.url()).searchParams.get('dogId');
+        await page.locator('#menu-update-user').click();
+        await expect(page.locator('#user-update-dialog')).toBeVisible();
+        await page.locator('#user-update-cancel').click();
+        await page.locator('#menu-update-dog').click();
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await page.locator('#dog-edit-back').click();
+
+        await page.goto(`/app/actions?dogId=${dogId}`);
+        await page.locator('#menu-delete-account').click();
+        await expect(page.locator('#account-delete-dialog')).toBeVisible();
+        await page.locator('#account-delete-cancel').click();
+        await page.locator('#menu-ai-assistant').click();
+        await expect(page.locator('#ai-dialog')).toBeVisible();
+        await page.locator('[data-ai-close]').click();
+
+        await page.goto(`/app/actions?dogId=${dogId}`);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator('#app-menu-toggle')).toBeVisible();
+        await expect(page.locator('#app-sidebar')).toBeHidden();
+        await page.locator('#app-menu-toggle').click();
+        await expect(page.locator('#app-sidebar')).toBeVisible();
+        await expect(page.locator('#app-menu > :last-child')).toHaveId('logout-button');
+
+        await page.locator('#logout-button').click();
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.locator('[data-auth="signin"]')).toBeVisible();
+    });
+
     // Not tied to one requirement ID: a full cycle through the UI. Sign up, log out (we land
     // on the landing page again), then log in with the same email and password and check we
     // are on /app with our own name.
     test('login and logout round trip', async ({ page }) => {
         const u = uniqueUser();
         await signUp(page, u);
-        await page.locator('#logout-button').click();
+        await expect(page.locator('#header-logout-button')).toBeVisible();
+        await page.locator('#header-logout-button').click();
         await expect(page).toHaveURL(/\/$/);
 
         await page.locator('[data-auth="signin"]').click();

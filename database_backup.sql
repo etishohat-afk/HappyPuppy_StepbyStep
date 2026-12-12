@@ -750,7 +750,7 @@ ALTER TABLE ONLY public.users ALTER COLUMN user_id SET DEFAULT nextval('public.u
 --
 
 -- 1 row(s) for public.dogmedications
-INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', '4 פעמים ביום', '2026-11-15 20:02:46.505437', '500', 'מ״ג', '2026-10-30');
+INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_updatedt, dogmed_dosage, dogmed_unit, dogmed_startdt) VALUES ('1', '1', 'Glucosamine', '4', '2026-11-15 20:02:46.505437', '500', 'מ״ג', '2026-10-30');
 
 
 --
