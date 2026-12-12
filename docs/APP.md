@@ -59,10 +59,11 @@ The dog form requires a name, type, subtype, weight, birthdate, activity level,
 and sex. The special-needs option is disabled in signup and profile editing,
 with a note that it will be available later; new dogs default to `0`. Medication
 details are optional; when entered, the name, daily frequency, integer dosage,
-and one of the fixed units (grams or milliliters) are required. Optional free-text
-notes are stored with the medication in `dogmedications.dogmed_notes`. These
-fields are available during signup and profile editing. `dog_activitylevel` is
-required in both the form and `database_backup.sql`.
+and one of the fixed units (grams or milliliters) are required. The daily
+frequency is stored as a positive integer in `dogmed_frequency`. Optional
+free-text notes are stored with the medication in `dogmedications.dogmed_notes`.
+These fields are available during signup and profile editing. `dog_activitylevel`
+is required in both the form and `database_backup.sql`.
 
 The dog-profile editor is opened from the side menu. Saving changes replaces the
 current plan and clears its daily checklist state and completed-training records;
@@ -178,7 +179,7 @@ for that dog. It does not collect or update weight.
 | `dogactivitylog.actlog_notes` | The five feeding slots use numeric labels in storage and Hebrew ordinal labels on screen. |
 | `dogtraining` | The permanent record of exercises completed; a successful checklist action adds the exercise here. |
 | `dogtraininglog` | Latest daily completion state for each currently recommended exercise, including date and save timestamp. Unique per dog and exercise. |
-| `dogmedicationlog` | One row per dose marked as given. The number of available doses is parsed from clear `dogmed_frequency` values such as `4 פעמים ביום`. Unsupported frequencies are shown with a warning and skipped. |
+| `dogmedicationlog` | One row per dose marked as given. The number of available doses comes from the integer `dogmed_frequency`; a missing frequency is shown with a warning and skipped. |
 
 `GET /api/dogs/:dogId/checklist` and `POST /api/dogs/:dogId/checklist` require a
 signed-in owner. Each save runs in a transaction and replaces the previous checklist
