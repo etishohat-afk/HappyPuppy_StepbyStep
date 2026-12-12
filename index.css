@@ -33,7 +33,8 @@
 .dog-update-actions button {
     width: 100%;
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
+    text-decoration: none;
 }
 
 .app-menu-item:not(:disabled) {
@@ -550,6 +551,11 @@ input:focus-visible {
 
 .checklist-back {
     margin-top: 20px;
+    color: white;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
 }
 
 .dog-edit-back {
@@ -638,13 +644,19 @@ input:focus-visible {
     font: inherit;
 }
 
-.checklist-medication {
-    align-items: center;
-    justify-content: space-between;
+.checklist-medication-group {
+    display: grid;
+    gap: 8px;
 }
 
-.checklist-medication span span,
-.checklist-medication small,
+.checklist-medication-details {
+    display: grid;
+    gap: 2px;
+    padding: 0 2px;
+}
+
+.checklist-medication-details > span,
+.checklist-medication-details small,
 .checklist-description {
     display: block;
     color: var(--muted);

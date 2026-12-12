@@ -120,37 +120,36 @@ function renderMedications(medications) {
         return;
     }
     list.replaceChildren(...medications.map((medication) => {
-        const row = document.createElement("label");
-        row.className = "checklist-item checklist-medication";
-        const details = document.createElement("span");
+        const row = document.createElement("div");
+        row.className = "checklist-medication-group";
+        row.dataset.id = String(medication.id);
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-label", `מנות של ${medication.name || "תרופה ללא שם"}`);
+        const details = document.createElement("div");
+        details.className = "checklist-medication-details";
         const name = document.createElement("strong");
         name.textContent = medication.name || "תרופה ללא שם";
         const dosage = document.createElement("span");
         dosage.dir = "rtl";
         dosage.textContent = [
             medication.dosage && medication.unit ? `${medication.dosage} ${medication.unit}` : medication.dosage,
-            medication.frequency,
+            medication.frequency ? `${medication.frequency} פעמים ביום` : "",
         ].filter(Boolean).join(", ");
         details.append(name, dosage);
 
-        const input = document.createElement("input");
-        input.type = "number";
-        input.min = "0";
-        input.step = "1";
-        input.value = String(medication.completedDoses);
-        input.dataset.kind = "medication";
-        input.dataset.id = String(medication.id);
+        row.append(details);
         if (medication.dailyDoses === null) {
-            input.disabled = true;
-            input.value = "0";
             const warning = document.createElement("small");
             warning.textContent = "תדירות לא מזוהה; התרופה לא תישמר עד לעדכון התדירות.";
             details.append(warning);
         } else {
-            input.max = String(medication.dailyDoses);
-            input.setAttribute("aria-label", `מספר מנות שניתנו היום של ${medication.name}`);
+            const doses = document.createElement("div");
+            doses.className = "checklist-items";
+            doses.append(...Array.from({ length: medication.dailyDoses }, (_, index) =>
+                createChecklistItem(`מתן תרופה ${index + 1}`, index < medication.completedDoses,
+                    "medication", medication.id)));
+            row.append(doses);
         }
-        row.append(details, input);
         return row;
     }));
 }
@@ -223,10 +222,13 @@ checklistForm.addEventListener("submit", async (event) => {
             completed: input.checked,
         })),
         feedings: Array.from(checklistForm.querySelectorAll('[data-kind="feeding"]'), (input) => input.checked),
-        medications: Array.from(checklistForm.querySelectorAll('[data-kind="medication"]:not(:disabled)'), (input) => ({
-            id: Number(input.dataset.id),
-            doses: Number(input.value),
-        })),
+        medications: Array.from(checklistForm.querySelectorAll(".checklist-medication-group"))
+            .filter((group) => group.querySelector('[data-kind="medication"]'))
+            .map((group) => ({
+                id: Number(group.dataset.id),
+                doses: Array.from(group.querySelectorAll('[data-kind="medication"]'))
+                    .filter((input) => input.checked).length,
+            })),
     };
 
     saveButton.disabled = true;
