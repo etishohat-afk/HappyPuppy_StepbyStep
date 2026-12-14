@@ -389,19 +389,13 @@ input:focus-visible {
 
 .existing-dog-form {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     padding: 18px;
     border: 1px solid var(--line);
     border-radius: 16px;
     background: var(--card);
     box-shadow: 0 8px 26px rgba(50, 62, 46, 0.035);
-}
-
-.existing-dog-submit {
-    min-width: 150px;
-    margin-top: 0;
 }
 
 .growth-plan {
@@ -563,6 +557,7 @@ input:focus-visible {
     width: 100%;
 }
 
+.checklist-back[hidden],
 .dog-edit-back[hidden] {
     display: none;
 }
@@ -1233,10 +1228,6 @@ input:focus-visible {
         grid-template-columns: 1fr;
         gap: 12px;
         padding: 16px;
-    }
-
-    .existing-dog-submit {
-        width: 100%;
     }
 
     .growth-plan {
@@ -2160,4 +2151,10 @@ body.app-layout {
     .account-delete-dialog {
         padding: 24px 18px;
     }
+}
+
+/* Hides the plan/dog picker while "update dog" or "add dog" opened from another page is loading. */
+.menu-action-pending .growth-plan,
+.menu-action-pending .existing-dogs {
+    display: none;
 }

@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#f8f6ef">
     <title>Happy Puppy | האפליקציה</title>
     <link rel="stylesheet" href="index.css">
+    <script src="unsaved-changes.js" defer></script>
     <script src="app.js" defer></script>
     <script src="ai-chat.js" defer></script>
 </head>
@@ -20,6 +21,7 @@
         <nav class="app-menu" aria-label="אפשרויות בחשבון">
             <button class="app-menu-item" id="menu-update-user" type="button">עדכון פרטי משתמש</button>
             <button class="app-menu-item" id="menu-update-dog" type="button" disabled>עדכון פרטי כלב</button>
+            <button class="app-menu-item" id="menu-add-dog" type="button">הוספת כלב</button>
             <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
             <button class="app-menu-item app-menu-danger" id="menu-delete-account" type="button">ביטול רישום לאפליקציה</button>
             <button class="app-menu-item" id="menu-ai-assistant" type="button">עוזר AI</button>
@@ -90,7 +92,7 @@
 
                 <label class="dog-field">
                     משקל הכלב (ק״ג)
-                    <input name="weight" type="number" inputmode="decimal" min="0.01" max="99.99" step="0.01" required>
+                    <input name="weight" type="text" inputmode="decimal" pattern="(0\.[0-9]{1,2}|[1-9][0-9]?(\.[0-9]{1,2})?)" title="הזינו משקל בין 0.01 ל-99.99, עם נקודה לשברים (לדוגמה 12.5)" autocomplete="off" required>
                 </label>
 
                 <label class="dog-field">
@@ -189,7 +191,6 @@
                     בחירת כלב
                     <select id="existing-dog-select" name="dogId" required></select>
                 </label>
-                <button class="primary-button existing-dog-submit" type="submit">הצגת התוכנית</button>
             </form>
         </section>
 
@@ -289,7 +290,7 @@
         <p>שמירת השינויים תחליף את התוכנית האישית הנוכחית ותעדכן את המעקב היומי בהתאם. התוכנית הישנה לא תישמר.</p>
         <div class="dog-update-actions">
             <button class="primary-button" id="confirm-dog-update" type="button">שמירת שינויים</button>
-            <button class="secondary-button" id="cancel-dog-update" type="button">חזרה לתפריט</button>
+            <button class="secondary-button" id="cancel-dog-update" type="button">חזרה לעדכון פרטי הכלב</button>
         </div>
     </dialog>
 

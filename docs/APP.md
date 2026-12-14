@@ -52,9 +52,11 @@ and sets `dog_isactive` to `1`. Sign-in opens the authenticated `/app` screen.
 On sign-in, `GET /api/dogs` returns the signed-in user's dog IDs and names only.
 If there are no dogs, the app opens the existing dog-details form. If there is
 one dog, its plan loads automatically; if there are several, the user chooses
-which plan to view. The list endpoint requires a valid session and scopes its
+which plan to view from a dropdown (the plan opens as soon as a dog is selected;
+there is no separate button). The list endpoint requires a valid session and scopes its
 query to that user's `dog_owner`.
 
+The weight field is a text field that accepts only a dot for fractions (for example 12.5, up to 99.99), so it never shows a locale-specific comma.
 The dog form requires a name, type, subtype, weight, birthdate, activity level,
 and sex. The special-needs option is disabled in signup and profile editing,
 with a note that it will be available later; new dogs default to `0`. Medication
@@ -67,9 +69,22 @@ is required in both the form and `database_backup.sql`.
 
 The dog-profile editor is opened from the side menu. Saving changes replaces the
 current plan and clears its daily checklist state and completed-training records;
-the confirmation dialog explains that the old plan is not retained. The API only
+the confirmation dialog explains that the old plan is not retained, and its back
+button ("חזרה לעדכון פרטי הכלב") returns to the edit form with the user's changes still filled in. The API only
 allows the owner to read or update their own dog: `GET /api/dogs/:dogId/profile`
 loads the editable fields and `PUT /api/dogs/:dogId` saves them.
+
+The side menu item "הוספת כלב" lets an existing user add another dog. It opens the
+same dog form, empty, with a "חזרה לתוכנית האישית" button to cancel (if no dog was chosen yet, it returns to the dog picker); saving uses
+`POST /api/dogs` (a user may own any number of dogs), opens the new dog's plan, and
+refreshes the dog picker. From the daily-actions page the item opens `/app?dogId=<id>&menuAction=add-dog`.
+
+Leaving a screen with unsaved edits shows a warning pop-up (shared script
+`unsaved-changes.js`). It applies to the personal-details dialog, the dog-update and
+add-dog forms, and the daily-actions checklist, and is triggered by the back buttons,
+cancel/close (including Escape), the logo, and side-menu items that leave the screen.
+"חזרה לעריכה" keeps the screen as it is; "יציאה בלי לשמור" discards the edits. The first
+dog form after signup has no screen to go back to and is not guarded.
 
 After saving the first dog, the app opens its personal growth plan and stores the
 dog ID in the `/app?dogId=<id>` URL so the plan can be loaded again after a

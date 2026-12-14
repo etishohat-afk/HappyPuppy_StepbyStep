@@ -17,7 +17,6 @@ const medicationFields = [
 const medicationNotes = dogForm.elements.medicationNotes;
 const dogRequiredFields = Array.from(dogForm.querySelectorAll("[required]"));
 const existingDogs = document.querySelector("#existing-dogs");
-const existingDogForm = document.querySelector("#existing-dog-form");
 const existingDogSelect = document.querySelector("#existing-dog-select");
 const growthPlan = document.querySelector("#growth-plan");
 const dogPlanSummary = document.querySelector("#dog-plan-summary");
@@ -32,12 +31,25 @@ let currentUser = null;
 let editingDogId = null;
 let pendingDogUpdate = null;
 let existingDogsVisibleBeforeEditing = false;
+// Snapshot of the dog form taken when it opens for editing/adding. If the form no longer matches
+// it, the user has unsaved changes. null = no snapshot (e.g. the very first dog's form).
+let dogFormBaseline = null;
 const dogUpdateDialog = document.querySelector("#dog-update-dialog");
 const confirmDogUpdateButton = document.querySelector("#confirm-dog-update");
 
 const menuToggle = document.querySelector("#app-menu-toggle");
 const menuClose = document.querySelector("#app-menu-close");
 const menuBackdrop = document.querySelector("#app-menu-backdrop");
+
+function dogFormDirty() {
+    return dogFormBaseline !== null && !dogSetup.hidden &&
+        UnsavedChanges.formState(dogForm) !== dogFormBaseline;
+}
+
+// True if it is fine to leave the dog form: nothing changed, or the user chose to discard.
+async function confirmDiscardDogForm() {
+    return !dogFormDirty() || UnsavedChanges.confirmLeave();
+}
 
 function closeMenu() {
     document.body.classList.remove("menu-open");
@@ -52,6 +64,7 @@ function toggleMenu() {
 }
 
 menuToggle.addEventListener("click", toggleMenu);
+UnsavedChanges.guardLink(document.querySelector(".brand"), dogFormDirty);
 menuClose.addEventListener("click", closeMenu);
 menuBackdrop.addEventListener("click", closeMenu);
 document.addEventListener("keydown", (event) => {
@@ -189,30 +202,78 @@ updateActionsButton.addEventListener("click", () => {
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
 });
 
-document.querySelector("#menu-update-dog").addEventListener("click", () => {
+async function startDogEdit() {
     if (currentDogId === null) return;
     closeMenu();
-    openDogEditor(currentDogId).catch(() => {
+    if (!(await confirmDiscardDogForm())) return;
+    try {
+        await openDogEditor(currentDogId);
+    } catch {
         appMessage.textContent = "לא ניתן לטעון את פרטי הכלב לעריכה. נסו שוב.";
-    });
-});
+    }
+}
 
-menuActionsButton.addEventListener("click", () => {
+document.querySelector("#menu-update-dog").addEventListener("click", startDogEdit);
+
+menuActionsButton.addEventListener("click", async () => {
     if (currentDogId === null) return;
     closeMenu();
+    if (!(await confirmDiscardDogForm())) return;
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
 });
 
-dogEditBack.addEventListener("click", () => {
+dogEditBack.addEventListener("click", async () => {
+    if (!(await confirmDiscardDogForm())) return;
+    dogFormBaseline = null;
     editingDogId = null;
     dogSetup.hidden = true;
-    growthPlan.hidden = false;
+    // Only show the plan if a dog was actually chosen; otherwise the user returns to the dog picker.
+    growthPlan.hidden = currentDogId === null;
     existingDogs.hidden = !existingDogsVisibleBeforeEditing;
     dogEditBack.hidden = true;
     setDogEditingMode(false);
     dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
     dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
 });
+
+// "Add a dog" (side menu): opens an empty dog form for an existing user. Saving it goes through
+// the normal POST /api/dogs flow, because editingDogId stays null.
+async function openDogCreator() {
+    closeMenu();
+    // The form is already open for creating the first dog; nothing to switch.
+    if (!dogSetup.hidden && editingDogId === null && dogFormBaseline === null) return;
+    if (!(await confirmDiscardDogForm())) return;
+
+    await loadDogTypes();
+    existingDogsVisibleBeforeEditing = editingDogId !== null
+        ? existingDogsVisibleBeforeEditing
+        : !existingDogs.hidden;
+    editingDogId = null;
+    dogForm.reset();
+    dogType.dispatchEvent(new Event("change"));
+    setDogEditingMode(false);
+    dogSetupTitle.textContent = "הוספת כלב חדש";
+    dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
+    dogForm.querySelector(".dog-submit").disabled = false;
+    dogEditBack.hidden = false;
+    growthPlan.hidden = true;
+    existingDogs.hidden = true;
+    dogSetup.hidden = false;
+    dogFormMessage.textContent = "";
+    appMessage.textContent = "";
+    dogFormBaseline = UnsavedChanges.formState(dogForm);
+    dogSetup.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function startDogAdd() {
+    try {
+        await openDogCreator();
+    } catch {
+        appMessage.textContent = "לא ניתן לפתוח את טופס הכלב. נסו שוב.";
+    }
+}
+
+document.querySelector("#menu-add-dog").addEventListener("click", startDogAdd);
 
 async function openDogEditor(dogId) {
     const [profileResponse] = await Promise.all([
@@ -250,6 +311,7 @@ async function openDogEditor(dogId) {
     existingDogs.hidden = true;
     dogSetup.hidden = false;
     dogFormMessage.textContent = "";
+    dogFormBaseline = UnsavedChanges.formState(dogForm);
     dogSetup.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -309,6 +371,11 @@ accountDeleteForm.addEventListener("submit", async (event) => {
 const userUpdateDialog = document.querySelector("#user-update-dialog");
 const userUpdateForm = document.querySelector("#user-update-form");
 const userUpdateMessage = document.querySelector("#user-update-message");
+let userFormBaseline = null;
+
+function userFormDirty() {
+    return userFormBaseline !== null && UnsavedChanges.formState(userUpdateForm) !== userFormBaseline;
+}
 
 document.querySelector("#menu-update-user").addEventListener("click", () => {
     if (!currentUser) return;
@@ -318,12 +385,22 @@ document.querySelector("#menu-update-user").addEventListener("click", () => {
     userUpdateForm.elements.email.value = currentUser.email;
     userUpdateForm.elements.phone.value = currentUser.phone;
     userUpdateMessage.textContent = "";
+    userFormBaseline = UnsavedChanges.formState(userUpdateForm);
     userUpdateDialog.showModal();
 });
 
-function closeUserUpdateDialog() {
+// Closing with unsaved edits asks first. This also covers the Escape key.
+async function closeUserUpdateDialog() {
+    if (userFormDirty() && !(await UnsavedChanges.confirmLeave())) return;
     userUpdateDialog.close();
 }
+
+userUpdateDialog.addEventListener("cancel", (event) => {
+    if (!userFormDirty()) return;
+    event.preventDefault();
+    closeUserUpdateDialog();
+});
+userUpdateDialog.addEventListener("close", () => { userFormBaseline = null; });
 
 document.querySelector("#user-update-close").addEventListener("click", closeUserUpdateDialog);
 document.querySelector("#user-update-cancel").addEventListener("click", closeUserUpdateDialog);
@@ -407,6 +484,37 @@ async function loadDogTypes() {
     }
 }
 
+// Fills the "choose a dog" dropdown. It is only shown when the user has more than one dog.
+function populateDogSelect(dogs) {
+    if (dogs.length > 1) {
+        // The placeholder only shows until a dog is chosen; it can't be picked again from the list.
+        const placeholder = new Option("בחרו כלב", "", true, true);
+        placeholder.disabled = true;
+        placeholder.hidden = true;
+        existingDogSelect.replaceChildren(placeholder);
+        for (const dog of dogs) {
+            addOption(existingDogSelect, dog.id, dog.name);
+        }
+        existingDogs.hidden = false;
+    } else {
+        existingDogs.hidden = true;
+    }
+}
+
+// After a new dog is saved, reload the user's dogs so the dropdown includes it.
+async function refreshDogSelect(selectedDogId) {
+    try {
+        const response = await fetch("/api/dogs");
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!Array.isArray(data.dogs)) return;
+        populateDogSelect(data.dogs);
+        existingDogSelect.value = String(selectedDogId);
+    } catch {
+        // The plan itself still loads; the dropdown is refreshed on the next page load.
+    }
+}
+
 async function loadExistingDogs() {
     const response = await fetch("/api/dogs");
     if (response.status === 401) {
@@ -434,15 +542,7 @@ async function loadExistingDogs() {
     }
 
     dogSetup.hidden = true;
-    if (data.dogs.length > 1) {
-        existingDogSelect.replaceChildren(new Option("בחרו כלב", ""));
-        for (const dog of data.dogs) {
-            addOption(existingDogSelect, dog.id, dog.name);
-        }
-        existingDogs.hidden = false;
-    } else {
-        existingDogs.hidden = true;
-    }
+    populateDogSelect(data.dogs);
 
     if (dogIdFromUrl !== null) {
         const dogId = Number(dogIdFromUrl);
@@ -475,21 +575,31 @@ if (dogSetupMode) {
     });
 }
 
+// Coming from another page with "update dog" / "add dog", the plan is kept out of sight until the
+// form is ready, so the user doesn't see the plan flash by first (see body.menu-action-pending).
+if (["dog", "add-dog"].includes(menuActionFromUrl)) {
+    document.body.classList.add("menu-action-pending");
+}
+
 loadCurrentUser()
     .then(async (authenticated) => {
         if (!authenticated || dogSetupMode) return;
         await loadExistingDogs();
-        openRequestedMenuAction();
+        await openRequestedMenuAction();
     })
     .catch(() => {
         const message = dogSetupMode || !dogSetup.hidden ? dogFormMessage : appMessage;
         message.textContent = "לא ניתן לטעון את פרטי החשבון או הכלבים. נסו לרענן את הדף.";
+    })
+    .finally(() => {
+        document.body.classList.remove("menu-action-pending");
     });
 
-function openRequestedMenuAction() {
+async function openRequestedMenuAction() {
     const menuActionButtons = {
         user: "#menu-update-user",
         dog: "#menu-update-dog",
+        "add-dog": "#menu-add-dog",
         delete: "#menu-delete-account",
         ai: "#menu-ai-assistant",
     };
@@ -499,21 +609,21 @@ function openRequestedMenuAction() {
     const url = new URL(window.location.href);
     url.searchParams.delete("menuAction");
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
-    document.querySelector(selector).click();
+    if (menuActionFromUrl === "dog") {
+        await startDogEdit();
+    } else if (menuActionFromUrl === "add-dog") {
+        await startDogAdd();
+    } else {
+        document.querySelector(selector).click();
+    }
 }
 
-existingDogForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!existingDogForm.reportValidity()) return;
-
+// Choosing a dog in the dropdown opens its plan right away (there is no "show" button).
+existingDogSelect.addEventListener("change", async () => {
     const dogId = Number(existingDogSelect.value);
-    if (!Number.isSafeInteger(dogId) || dogId < 1) {
-        appMessage.textContent = "בחרו כלב להצגת התוכנית.";
-        return;
-    }
+    if (!Number.isSafeInteger(dogId) || dogId < 1) return;
 
-    const submitButton = existingDogForm.querySelector(".existing-dog-submit");
-    submitButton.disabled = true;
+    existingDogSelect.disabled = true;
     window.history.replaceState(null, "", `/app?dogId=${encodeURIComponent(dogId)}`);
     appMessage.textContent = "טוענים את התוכנית האישית...";
     try {
@@ -522,7 +632,7 @@ existingDogForm.addEventListener("submit", async (event) => {
     } catch {
         appMessage.textContent = "לא ניתן לטעון את התוכנית. נסו לרענן את הדף.";
     } finally {
-        submitButton.disabled = false;
+        existingDogSelect.disabled = false;
     }
 });
 
@@ -594,8 +704,12 @@ dogForm.addEventListener("submit", async (event) => {
         }
 
         dogSaved = true;
+        dogFormBaseline = null;
         window.history.replaceState(null, "", `/app?dogId=${encodeURIComponent(data.dogId)}`);
         dogSetup.hidden = true;
+        dogEditBack.hidden = true;
+        dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
+        await refreshDogSelect(data.dogId);
         appMessage.textContent = "פרטי הכלב נשמרו. טוענים את התוכנית האישית...";
         try {
             await loadGrowthPlan(data.dogId);
@@ -614,17 +728,11 @@ dogForm.addEventListener("submit", async (event) => {
     }
 });
 
+// "Back to editing": close the dialog and keep the edit form exactly as the user left it,
+// so they can fix their changes. Nothing is saved.
 document.querySelector("#cancel-dog-update").addEventListener("click", () => {
     pendingDogUpdate = null;
     dogUpdateDialog.close();
-    editingDogId = null;
-    dogSetup.hidden = true;
-    growthPlan.hidden = false;
-    existingDogs.hidden = !existingDogsVisibleBeforeEditing;
-    dogEditBack.hidden = true;
-    setDogEditingMode(false);
-    dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";
-    dogSetupTitle.textContent = "ספרו לנו על הכלב שלכם";
 });
 
 confirmDogUpdateButton.addEventListener("click", async () => {
@@ -645,6 +753,7 @@ confirmDogUpdateButton.addEventListener("click", async () => {
         }
         dogUpdateDialog.close();
         pendingDogUpdate = null;
+        dogFormBaseline = null;
         existingDogs.hidden = !existingDogsVisibleBeforeEditing;
         dogEditBack.hidden = true;
         setDogEditingMode(false);
