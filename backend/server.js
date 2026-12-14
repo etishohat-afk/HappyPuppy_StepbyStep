@@ -9,6 +9,7 @@ const {
 } = require('./passwordService');
 const { sendResetLink, logNoAccount } = require('./mailer');
 const { getAIReply } = require('./aiService');
+const { toCsv } = require('./csv');
 const {
     hasAIConsent, recordAIConsent, listConversations, getConversation, getRecentMessages, saveExchange,
 } = require('./aiChatStore');
@@ -49,7 +50,7 @@ function clearSessionCookie(res) {
 
 // Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
 // which must never be public, so there is no blanket express.static(ROOT).
-for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'unsaved-changes.js', 'ai-chat.js', 'reset-password.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
+for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'journal.js', 'unsaved-changes.js', 'ai-chat.js', 'reset-password.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
     app.get(`/${file}`, (req, res) => res.sendFile(path.join(ROOT, file)));
 }
 
@@ -95,6 +96,21 @@ app.get('/app/actions', async (req, res, next) => {
         }
         res.set('Cache-Control', 'no-store');
         res.sendFile(path.join(ROOT, 'checklist.html'));
+    } catch (err) {
+        next(err);
+    }
+});
+
+// The dog journal screen (view the last week / month / year and download it as CSV).
+app.get('/app/journal', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        if (!await getSessionUser(token)) {
+            if (token) clearSessionCookie(res);
+            return res.redirect('/');
+        }
+        res.set('Cache-Control', 'no-store');
+        res.sendFile(path.join(ROOT, 'journal.html'));
     } catch (err) {
         next(err);
     }
@@ -452,6 +468,87 @@ app.get('/api/dogs/:dogId/profile', async (req, res, next) => {
             medication.frequency = parsedFrequency ? String(parsedFrequency) : '';
         }
         res.json({ dog: { ...rows[0], medication } });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// Dog journal (spec 5.3.2 journal, 5.3.5 period filter, 5.3.6 export).
+// The filtering is done by the SQL function dogjournal_period(). The two routes below (the
+// on-screen list as JSON and the CSV download) share loadJournal(), which checks who is asking.
+const JOURNAL_PERIODS = ['week', 'month', 'year'];
+const JOURNAL_SOURCE_LABELS = { activity: 'פעילות', weight: 'שקילה', medication: 'תרופה' };
+
+// Sends the error response itself and returns null when the request is not allowed or not valid
+// (401 not logged in, 400 bad dog id or period, 404 not this user's dog). Otherwise returns
+// { dogId, period, dogName, entries } with the entries newest first.
+async function loadJournal(req, res) {
+    const user = await getSessionUser(getSessionToken(req));
+    res.set('Cache-Control', 'no-store');
+    if (!user) {
+        if (getSessionToken(req)) clearSessionCookie(res);
+        res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        return null;
+    }
+
+    const dogId = Number(req.params.dogId);
+    if (!Number.isSafeInteger(dogId) || dogId < 1) {
+        res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        return null;
+    }
+    const period = req.query.period;
+    if (!JOURNAL_PERIODS.includes(period)) {
+        res.status(400).json({ error: 'התקופה אינה תקינה. יש לבחור שבוע, חודש או שנה.' });
+        return null;
+    }
+
+    const dogResult = await pool.query(
+        'SELECT dog_name FROM public.dogs WHERE dog_id = $1 AND dog_owner = $2',
+        [dogId, user.user_id]
+    );
+    if (dogResult.rows.length === 0) {
+        res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        return null;
+    }
+
+    const { rows } = await pool.query(
+        `SELECT to_char(dj_date, 'YYYY-MM-DD HH24:MI') AS date, dj_source, dj_event, dj_detail
+           FROM public.dogjournal_period($1, $2)`,
+        [dogId, period]
+    );
+    const entries = rows.map((row) => ({
+        date: row.date,
+        source: row.dj_source,
+        type: JOURNAL_SOURCE_LABELS[row.dj_source] || row.dj_source,
+        event: row.dj_event,
+        detail: row.dj_detail,
+    }));
+    return { dogId, period, dogName: dogResult.rows[0].dog_name, entries };
+}
+
+app.get('/api/dogs/:dogId/journal', async (req, res, next) => {
+    try {
+        const journal = await loadJournal(req, res);
+        if (!journal) return;
+        res.json({
+            dog: { id: journal.dogId, name: journal.dogName },
+            period: journal.period,
+            entries: journal.entries,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/api/dogs/:dogId/journal/export', async (req, res, next) => {
+    try {
+        const journal = await loadJournal(req, res);
+        if (!journal) return;
+        const csv = toCsv(['תאריך', 'סוג', 'אירוע', 'פרטים'],
+            journal.entries.map((e) => [e.date, e.type, e.event, e.detail]));
+        res.set('Content-Type', 'text/csv; charset=utf-8');
+        res.set('Content-Disposition', `attachment; filename="journal-${journal.dogId}-${journal.period}.csv"`);
+        res.send(csv);
     } catch (err) {
         next(err);
     }

@@ -209,6 +209,28 @@ starts empty and is populated by checklist saves. Exercises completed in trainin
 are removed from the personal plan; editing the dog's profile clears these completion
 records so exercises can reappear in the replacement plan.
 
+## Dog journal (screen, period filter, CSV export)
+
+The journal screen is `/app/journal?dogId=...` (`journal.html` + `journal.js`). It is opened with the
+"יומן הכלב" button on the plan page or the same item in the side menu (also on the daily checklist
+page). The user picks the last week, month (default) or year and sees a table of everything logged
+for the dog: activities, weighings and medication doses, newest first. A button downloads the same
+period as a CSV file. The page itself needs a login (otherwise it redirects to `/`).
+
+Two API routes share the same checks. Both need a login and the dog must belong to the user
+(401 not logged in, 404 not the owner's dog, 400 bad dog id or period):
+
+| Route | Answer |
+|-------|--------|
+| `GET /api/dogs/:dogId/journal?period=week\|month\|year` | JSON `{ dog: {id, name}, period, entries: [{date, source, type, event, detail}] }` for the table. |
+| `GET /api/dogs/:dogId/journal/export?period=week\|month\|year` | The same rows as a CSV file download. |
+
+The period filter is the SQL function `dogjournal_period()`; the routes only add the checks. The table
+shows notes with `textContent` (never as HTML). The CSV is built by `backend/csv.js`: it starts with a
+UTF-8 BOM so Excel shows the Hebrew correctly, and cells that start with `=`, `+`, `-` or `@` get a
+leading `'` so a spreadsheet does not run them as formulas (the screen shows the original text).
+A PDF export is not built.
+
 ## Alerts (daily reminders)
 
 The user sets a time of day and the app notifies him every day at that time.

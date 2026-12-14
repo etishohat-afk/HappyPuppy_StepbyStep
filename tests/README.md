@@ -44,6 +44,19 @@ else changes.
   default of 20 and the env var itself. Its tests run in order and share one counter.
 - Other limits kept in memory work the same way: a test that uses one up needs its own file.
 
+## Dog status and dog journal tests
+
+- `tests/db/dogstatus.test.js`: the view `dogstatus` (age level, weight level) with a mock breed row it
+  creates and removes itself; also checks that `foodrecommendation` has a row for every level pair.
+- `tests/db/journal.test.js`: the view `dogjournal` and the function `dogjournal_period()` (sources,
+  detail texts, week / month / year boundaries, newest first, other dogs excluded, bad periods).
+- `tests/api/journal-export.test.js`: `GET /api/dogs/:dogId/journal` (JSON for the screen),
+  `GET /api/dogs/:dogId/journal/export` (CSV file), and the `/app/journal` page (login, ownership, bad input).
+- `tests/unit/csv.test.js`: `backend/csv.js` (quoting, BOM, CRLF, formula protection).
+- E2E (`requirements.spec.js`, group "5.3 Dog journal screen"): opening the screen, period choice, table, CSV
+  download, error messages, expired session. Not covered in E2E: logout and most side-menu items on the
+  journal page, and the unsaved-changes questions when leaving to the journal.
+
 ## Spec traceability
 
 `tests/e2e/requirements.spec.js` has one test per functional requirement (spec chapter 5),
