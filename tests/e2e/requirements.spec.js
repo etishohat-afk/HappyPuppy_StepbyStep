@@ -181,7 +181,8 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await page.locator('#account-delete-cancel').click();
         await page.locator('#menu-ai-assistant').click();
         await expect(page.locator('#ai-dialog')).toBeVisible();
-        await page.locator('[data-ai-close]').click();
+        // The AI dialog has a close button in both the consent and the chat view; click the visible one.
+        await page.locator('[data-ai-close]:visible').click();
 
         await page.goto(`/app/actions?dogId=${dogId}`);
         await page.setViewportSize({ width: 390, height: 844 });
@@ -189,7 +190,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#app-sidebar')).toBeHidden();
         await page.locator('#app-menu-toggle').click();
         await expect(page.locator('#app-sidebar')).toBeVisible();
-        await expect(page.locator('#app-menu > :last-child')).toHaveId('logout-button');
+        await expect(page.locator('.app-menu > :last-child')).toHaveId('logout-button');
 
         await page.locator('#logout-button').click();
         await expect(page).toHaveURL(/\/$/);
@@ -296,17 +297,229 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await page.waitForURL(/\/app(?:\?dogId=\d+)?$/);
 
         await expect(page.locator('#existing-dogs')).toBeVisible();
+        // Choosing a dog opens its plan immediately: there is no "show plan" button.
+        await expect(page.locator('#existing-dog-form button')).toHaveCount(0);
+
+        // No dog chosen yet: add-dog then "back" must return to the picker, not an empty plan.
+        await page.locator('#menu-add-dog').click();
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await page.locator('#dog-edit-back').click();
+        await expect(page.locator('#existing-dogs')).toBeVisible();
+        await expect(page.locator('#growth-plan')).toBeHidden();
+
         await page.locator('#existing-dog-select').selectOption({ label: 'Buddy' });
-        await page.locator('#existing-dog-form .existing-dog-submit').click();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        // Once a dog is chosen, "בחרו כלב" is only a disabled placeholder: it can't be picked again.
+        await expect(page.locator('#existing-dog-select option[value=""]')).toBeDisabled();
+        await expect(page.locator('#existing-dog-select')).toHaveValue(/^\d+$/);
+        await expect(page.locator('#program-dog-name')).toHaveText('Buddy');
+    });
+
+    // "הוספת כלב" in the side menu lets an existing user add another dog through the UI.
+    // After saving, the new dog's plan opens and both dogs appear in the dog picker.
+    test('existing user can add another dog from the side menu', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+        await expect(page.locator('#existing-dogs')).toBeHidden();
+
+        await page.locator('#menu-add-dog').click();
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await expect(page.locator('#dog-setup-title')).toHaveText('הוספת כלב חדש');
+        await expect(page.locator('#dog-form [name=name]')).toHaveValue('');
+        await expect(page.locator('#dog-form [name=name]')).not.toHaveAttribute('readonly', '');
+
+        // Cancelling returns to the current dog's plan without creating anything.
+        await page.locator('#dog-edit-back').click();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+
+        await page.locator('#menu-add-dog').click();
+        await fillDog(page, 'Buddy');
         await expect(page.locator('#growth-plan')).toBeVisible();
         await expect(page.locator('#program-dog-name')).toHaveText('Buddy');
+        await expect(page.locator('#dog-edit-back')).toBeHidden();
+        await expect(page).toHaveURL(/\/app\?dogId=\d+/);
+
+        // The picker now lists both dogs, and Rex's plan is still intact.
+        await expect(page.locator('#existing-dogs')).toBeVisible();
+        await expect(page.locator('#existing-dog-select option', { hasText: 'Rex' })).toHaveCount(1);
+        await expect(page.locator('#existing-dog-select option', { hasText: 'Buddy' })).toHaveCount(1);
+        await page.locator('#existing-dog-select').selectOption({ label: 'Rex' });
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+    });
+
+    // The weight field is a plain text field that only accepts a dot for fractions (12.5),
+    // so it looks the same in every browser language. A comma is rejected.
+    test('dog weight uses a dot for fractions, not a comma', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        const weight = page.locator('#dog-form [name=weight]');
+        await expect(weight).toHaveAttribute('type', 'text');
+        const isValid = () => weight.evaluate((input) => input.checkValidity());
+
+        for (const bad of ['12,5', '0', '100', 'abc', '12.555']) {
+            await weight.fill(bad);
+            expect(await isValid(), `"${bad}" should be rejected`).toBe(false);
+        }
+        for (const good of ['12.5', '8', '0.5', '99.99']) {
+            await weight.fill(good);
+            expect(await isValid(), `"${good}" should be accepted`).toBe(true);
+        }
+    });
+
+    // Unsaved-changes pop-up: leaving a form that was edited asks the user first. "חזרה לעריכה"
+    // keeps the screen as it is; "יציאה בלי לשמור" leaves and nothing is saved.
+    test('unsaved changes: editing a dog warns before going back to the plan', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        const warning = page.locator('#unsaved-changes-dialog');
+
+        // Nothing changed: going back is immediate, with no warning.
+        await page.locator('#menu-update-dog').click();
+        await page.locator('#dog-edit-back').click();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(warning).toHaveCount(0);
+
+        // Changed: the warning appears; "back to editing" keeps the typed value.
+        await page.locator('#menu-update-dog').click();
+        await page.locator('#dog-form [name=weight]').fill('30');
+        await page.locator('#dog-edit-back').click();
+        await expect(warning).toBeVisible();
+        await page.locator('#unsaved-stay').click();
+        await expect(warning).toBeHidden();
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await expect(page.locator('#dog-form [name=weight]')).toHaveValue('30');
+
+        // The logo is guarded too; "leave without saving" returns to the plan, nothing saved.
+        await page.locator('.brand').click();
+        await expect(warning).toBeVisible();
+        await page.locator('#unsaved-leave').click();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await page.locator('#menu-update-dog').click();
+        await expect(page.locator('#dog-form [name=weight]')).toHaveValue(/^12\.5/);
+    });
+
+    test('unsaved changes: adding a dog warns before going back, and the user form too', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        const warning = page.locator('#unsaved-changes-dialog');
+
+        await page.locator('#menu-add-dog').click();
+        await page.locator('#dog-form [name=name]').fill('Buddy');
+        await page.locator('#dog-edit-back').click();
+        await expect(warning).toBeVisible();
+        await page.locator('#unsaved-leave').click();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+
+        // Personal details dialog: untouched closes silently, edited asks first.
+        await page.locator('#menu-update-user').click();
+        await page.locator('#user-update-cancel').click();
+        await expect(page.locator('#user-update-dialog')).toBeHidden();
+        await expect(warning).toHaveCount(1);   // created earlier above, but must stay closed
+        await expect(warning).toBeHidden();
+
+        await page.locator('#menu-update-user').click();
+        await page.locator('#user-update-form [name=name]').fill('Changed Name');
+        await page.locator('#user-update-cancel').click();
+        await expect(warning).toBeVisible();
+        await page.locator('#unsaved-stay').click();
+        await expect(page.locator('#user-update-dialog')).toBeVisible();
+        await expect(page.locator('#user-update-form [name=name]')).toHaveValue('Changed Name');
+        await page.locator('#user-update-cancel').click();
+        await page.locator('#unsaved-leave').click();
+        await expect(page.locator('#user-update-dialog')).toBeHidden();
+    });
+
+    test('unsaved changes: the daily-actions page warns before going back to the plan', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        // While the checklist is still loading, the back link must not show on its own.
+        await page.route('**/api/dogs/*/checklist', async (route) => {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await route.continue();
+        });
+        await page.locator('#menu-update-actions').click();
+        await expect(page).toHaveURL(/\/app\/actions/);
+        await expect(page.locator('#checklist-form')).toBeHidden();
+        await expect(page.locator('#back-to-plan')).toBeHidden();
+        await expect(page.locator('#checklist-form')).toBeVisible();
+        await expect(page.locator('#back-to-plan')).toBeVisible();
+        await page.unroute('**/api/dogs/*/checklist');
+        const warning = page.locator('#unsaved-changes-dialog');
+
+        // Untouched: the back link goes straight to the plan.
+        await page.locator('#back-to-plan').click();
+        await expect(page).toHaveURL(/\/app\?dogId=\d+$/);
+        await expect(warning).toHaveCount(0);
+
+        await page.locator('#menu-update-actions').click();
+        await expect(page.locator('#checklist-form')).toBeVisible();
+        await page.locator('#feeding-items input[type=checkbox]').first().check();
+        await page.locator('#back-to-plan').click();
+        await expect(warning).toBeVisible();
+        await page.locator('#unsaved-stay').click();
+        await expect(page).toHaveURL(/\/app\/actions/);
+        await expect(page.locator('#feeding-items input[type=checkbox]').first()).toBeChecked();
+
+        // After saving there is nothing left to lose, so the logo leaves silently.
+        await page.locator('#save-checklist').click();
+        await expect(page.locator('#checklist-message')).toContainText('נשמרו');
+        await page.locator('.brand').click();
+        await expect(page).toHaveURL(/\/app\?dogId=\d+$/);
+    });
+
+    // Going from the daily-actions page to "update dog details" must not flash the personal plan
+    // (or its back button) on the way: the plan stays hidden while the edit form is loading.
+    test('update dog from the daily-actions page does not flash the plan', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        await fillDog(page, 'Rex');
+        await page.locator('#menu-update-actions').click();
+        await expect(page.locator('#checklist-form')).toBeVisible();
+
+        // Slow the profile request so the "plan is loaded, form is not yet" window is long.
+        await page.route('**/api/dogs/*/profile', async (route) => {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await route.continue();
+        });
+        const planLoaded = page.waitForResponse((r) => /\/api\/dogs\/\d+\/program/.test(r.url()));
+        await page.locator('#menu-update-dog').click();
+        await planLoaded;
+        await page.waitForTimeout(300);
+        // Non-retrying checks: the plan must already be hidden at this moment, not just later.
+        expect(await page.locator('#growth-plan').isVisible()).toBe(false);
+        expect(await page.locator('#dog-edit-back').isVisible()).toBe(false);
+
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await expect(page.locator('#dog-edit-back')).toBeVisible();
+        await expect(page.locator('#growth-plan')).toBeHidden();
+        // Going back afterwards still shows the plan.
+        await page.locator('#dog-edit-back').click();
+        await expect(page.locator('#growth-plan')).toBeVisible();
+    });
+
+    // The same menu item on the daily-actions page opens the add-dog form on /app.
+    test('add dog is also available from the daily-actions page', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        await fillDog(page, 'Rex');
+        await page.locator('#menu-update-actions').click();
+        await expect(page).toHaveURL(/\/app\/actions\?dogId=\d+/);
+        await page.locator('#menu-add-dog').click();
+        await expect(page).toHaveURL(/\/app\?dogId=\d+$/);
+        await expect(page.locator('#dog-setup-title')).toHaveText('הוספת כלב חדש');
+        await expect(page.locator('#dog-setup')).toBeVisible();
     });
 
     test('dog update replaces the plan and the checklist has AI and readable feeding labels', async ({ page }) => {
         const u = uniqueUser();
         await signUp(page, u);
         await expect(page.locator('.dog-owner')).toContainText('שם משתמש');
-        await expect(page.locator('#dog-form .dog-special-needs')).toBeDisabled();
+        // Playwright's toBeDisabled() ignores a disabled <fieldset> itself, so check the attribute.
+        await expect(page.locator('#dog-form .dog-special-needs')).toHaveAttribute('disabled', '');
         await expect(page.locator('#dog-form .dog-special-needs')).toContainText('יהיה פעיל בהמשך');
         await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toHaveCount(0);
         await expect(page.locator('#dog-form [name=medicationUnit] option[value]:not([value=""])')).toHaveCount(2);
@@ -336,7 +549,8 @@ test.describe('5.1 New puppy parent (Naama)', () => {
             'background-color',
             await page.locator('#dog-owner-name').evaluate((element) => getComputedStyle(element).backgroundColor)
         );
-        await expect(page.locator('#dog-form .dog-special-needs')).toBeDisabled();
+        // Playwright's toBeDisabled() ignores a disabled <fieldset> itself, so check the attribute.
+        await expect(page.locator('#dog-form .dog-special-needs')).toHaveAttribute('disabled', '');
         await expect(page.locator('#dog-form .dog-special-needs')).toHaveCSS('color', 'rgb(146, 152, 141)');
         await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toHaveCount(0);
         await expect(page.locator('#dog-form [name=medicationName]')).toHaveValue('Mock treatment');
@@ -368,6 +582,17 @@ test.describe('5.1 New puppy parent (Naama)', () => {
             }
             await expect(page.locator(`#${buttonId}`)).toHaveCSS('text-decoration-line', 'none');
         }
+        // "Back" in the confirmation dialog returns to the edit form with the user's changes
+        // still filled in, so they can fix them. Nothing is saved yet.
+        await page.locator('#cancel-dog-update').click();
+        await expect(page.locator('#dog-update-dialog')).toBeHidden();
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await expect(page.locator('#growth-plan')).toBeHidden();
+        await expect(page.locator('#dog-form [name=medicationNotes]')).toHaveValue('Updated treatment notes');
+        await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('מ״ל');
+        await expect(page.locator('#dog-form [name=name]')).toHaveAttribute('readonly', '');
+        await page.locator('#dog-form .dog-submit').click();
+        await expect(page.locator('#dog-update-dialog')).toBeVisible();
         await page.locator('#confirm-dog-update').click();
         await expect(page.locator('#program-dog-name')).toHaveText('Rex');
         await page.locator('#menu-update-dog').click();

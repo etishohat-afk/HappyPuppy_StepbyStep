@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#f8f6ef">
     <title>Happy Puppy | עדכון פעולות</title>
     <link rel="stylesheet" href="/index.css">
+    <script src="/unsaved-changes.js" defer></script>
     <script src="/checklist.js" defer></script>
     <script src="/ai-chat.js" defer></script>
 </head>
@@ -20,6 +21,7 @@
         <nav class="app-menu" aria-label="ניווט באפליקציה">
             <button class="app-menu-item" id="menu-update-user" type="button">עדכון פרטי משתמש</button>
             <button class="app-menu-item" id="menu-update-dog" type="button" disabled>עדכון פרטי כלב</button>
+            <button class="app-menu-item" id="menu-add-dog" type="button">הוספת כלב</button>
             <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
             <button class="app-menu-item app-menu-danger" id="menu-delete-account" type="button">ביטול רישום לאפליקציה</button>
             <button class="app-menu-item" id="menu-ai-assistant" type="button">עוזר AI</button>
@@ -73,7 +75,7 @@
                 </div>
             </form>
             <p class="checklist-message" id="checklist-message" role="status" aria-live="polite"></p>
-            <a class="secondary-button checklist-back" id="back-to-plan" href="/app">חזרה לתוכנית האישית</a>
+            <a class="secondary-button checklist-back" id="back-to-plan" href="/app" hidden>חזרה לתוכנית האישית</a>
         </section>
 
         <footer class="site-footer">

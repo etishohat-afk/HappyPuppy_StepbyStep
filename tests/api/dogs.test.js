@@ -72,6 +72,22 @@ test('5.1.1 dogs: existing-dog list is scoped to the signed-in user', async () =
     assert.equal((await createClient(server.base).get('/api/dogs')).status, 401);
 });
 
+// "Add another dog": one user can own several dogs, each with its own plan, and the list
+// returns all of them (the app's dog picker depends on this).
+test('5.1.1 dogs: a user can add a second dog and both are listed', async () => {
+    const owner = createClient(server.base);
+    assert.equal((await owner.post('/api/signup', newUser())).status, 201);
+    const first = await owner.post('/api/dogs', validDog());
+    const second = await owner.post('/api/dogs', { ...validDog(), name: 'Buddy', isFirst: false });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 201);
+    assert.notEqual(first.json.dogId, second.json.dogId);
+
+    const list = await owner.get('/api/dogs');
+    assert.deepEqual(list.json.dogs.map((dog) => dog.name).sort(), ['Buddy', 'Rex']);
+    assert.equal((await owner.get(`/api/dogs/${second.json.dogId}/program`)).status, 200);
+});
+
 // Happy path: save a dog, then read the row back from the database to confirm what was stored.
 // Note the server decides some values itself: dog_isactive is set to 1, and the owner is the
 // signed-in user (it is never taken from the request, so nobody can create a dog for someone else).

@@ -4,6 +4,12 @@ const checklistForm = document.querySelector("#checklist-form");
 const checklistMessage = document.querySelector("#checklist-message");
 const saveButton = document.querySelector("#save-checklist");
 const logoutButtons = document.querySelectorAll("#logout-button, #header-logout-button");
+// Snapshot of the form when it was loaded or last saved; a difference means unsaved changes.
+let checklistBaseline = null;
+function checklistDirty() {
+    return checklistBaseline !== null && !checklistForm.hidden &&
+        UnsavedChanges.formState(checklistForm) !== checklistBaseline;
+}
 const menuToggle = document.querySelector("#app-menu-toggle");
 const menuClose = document.querySelector("#app-menu-close");
 const menuBackdrop = document.querySelector("#app-menu-backdrop");
@@ -32,12 +38,17 @@ document.querySelector("#menu-ai-assistant").addEventListener("click", () => {
     document.querySelector("[data-ai-launcher]").click();
 });
 
-function openAppMenuAction(action) {
+UnsavedChanges.guardLink(document.querySelector(".brand"), checklistDirty);
+UnsavedChanges.guardLink(document.querySelector("#back-to-plan"), checklistDirty);
+
+async function openAppMenuAction(action) {
+    if (checklistDirty() && !(await UnsavedChanges.confirmLeave())) return;
     window.location.assign(`/app?dogId=${encodeURIComponent(dogId)}&menuAction=${action}`);
 }
 
 document.querySelector("#menu-update-user").addEventListener("click", () => openAppMenuAction("user"));
 document.querySelector("#menu-update-dog").addEventListener("click", () => openAppMenuAction("dog"));
+document.querySelector("#menu-add-dog").addEventListener("click", () => openAppMenuAction("add-dog"));
 document.querySelector("#menu-delete-account").addEventListener("click", () => openAppMenuAction("delete"));
 document.querySelector("#menu-update-actions").addEventListener("click", () => {
     closeMenu();
@@ -201,6 +212,9 @@ async function loadChecklist() {
     renderMedications(data.medications);
     updateLastSaved(data.lastUpdated, data.dog.ownerName);
     checklistForm.hidden = false;
+    // Shown only once the form is there, so it never appears alone while loading.
+    document.querySelector("#back-to-plan").hidden = false;
+    checklistBaseline = UnsavedChanges.formState(checklistForm);
 
     const unsupportedCount = data.medications.filter((medication) => medication.dailyDoses === null).length;
     if (unsupportedCount > 0) {
@@ -251,6 +265,7 @@ checklistForm.addEventListener("submit", async (event) => {
             await loadChecklist();
         } catch {
             updateLastSaved(data.lastUpdated, document.querySelector("#checklist-updated-at").dataset.userName);
+            checklistBaseline = UnsavedChanges.formState(checklistForm);
             showMessage("העדכון נשמר, אך לא ניתן לרענן את הטופס. רעננו את הדף כדי לטעון את המצב השמור.", true);
             return;
         }
@@ -267,4 +282,6 @@ checklistForm.addEventListener("submit", async (event) => {
 loadChecklist().catch((error) => {
     showMessage(error.message || "לא ניתן לטעון את הפעילויות. נסו שוב.", true);
     checklistForm.hidden = true;
+    // Loading failed: keep a way back to the plan.
+    document.querySelector("#back-to-plan").hidden = false;
 });
