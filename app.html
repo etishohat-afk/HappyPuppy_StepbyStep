@@ -23,6 +23,7 @@
             <button class="app-menu-item" id="menu-update-dog" type="button" disabled>עדכון פרטי כלב</button>
             <button class="app-menu-item" id="menu-add-dog" type="button">הוספת כלב</button>
             <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
+            <button class="app-menu-item" id="menu-journal" type="button" disabled>יומן הכלב</button>
             <button class="app-menu-item app-menu-danger" id="menu-delete-account" type="button">ביטול רישום לאפליקציה</button>
             <button class="app-menu-item" id="menu-ai-assistant" type="button">עוזר AI</button>
             <button class="app-menu-item app-menu-logout" id="logout-button" type="button">יציאה מהחשבון</button>
@@ -197,7 +198,10 @@
         <section class="choice-section growth-plan" id="growth-plan" aria-labelledby="growth-plan-title" hidden>
             <header class="growth-plan-heading">
                 <h2 id="growth-plan-title">תוכנית גידול אישית ל<span id="program-dog-name"></span></h2>
-                <button class="secondary-button" id="update-actions-button" type="button">עדכון פעולות</button>
+                <div class="growth-plan-actions">
+                    <button class="secondary-button" id="update-actions-button" type="button">עדכון פעולות</button>
+                    <button class="secondary-button" id="journal-button" type="button">יומן הכלב</button>
+                </div>
                 <p class="plan-data-note">ההמלצות מבוססות על נתוני הדגמה שבמאגר ואינן תחליף לייעוץ וטרינרי.</p>
             </header>
 

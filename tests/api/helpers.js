@@ -56,7 +56,9 @@ function createClient(base) {
                 token = value || null;
             }
         }
-        const text = await res.text();
+        // Decode the bytes ourselves: res.text() silently drops a leading UTF-8 BOM, and the CSV
+        // export tests need to see it (Buffer.toString keeps it as \uFEFF).
+        const text = Buffer.from(await res.arrayBuffer()).toString('utf8');
         let json = null;
         try { json = JSON.parse(text); } catch { /* not JSON (for example an HTML page) */ }
         return { status: res.status, json, text, headers: res.headers };

@@ -428,6 +428,59 @@ input:focus-visible {
     grid-column: 1 / -1;
 }
 
+.growth-plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.growth-plan-actions .secondary-button {
+    min-width: 132px;
+}
+
+.journal-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0;
+}
+
+.journal-controls[hidden],
+.journal-table-wrap[hidden],
+.journal-empty[hidden],
+.journal-count[hidden] {
+    display: none;
+}
+
+.journal-table-wrap {
+    overflow-x: auto;
+}
+
+.journal-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.journal-table th,
+.journal-table td {
+    padding: 8px 10px;
+    text-align: start;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    overflow-wrap: anywhere;
+}
+
+.journal-table td:first-child {
+    white-space: nowrap;
+}
+
+.journal-empty,
+.journal-count {
+    color: var(--muted);
+    font-size: 14px;
+}
+
 .growth-plan-subtitle {
     margin: 0;
     color: var(--muted);

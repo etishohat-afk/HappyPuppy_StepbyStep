@@ -50,6 +50,10 @@ document.querySelector("#menu-update-user").addEventListener("click", () => open
 document.querySelector("#menu-update-dog").addEventListener("click", () => openAppMenuAction("dog"));
 document.querySelector("#menu-add-dog").addEventListener("click", () => openAppMenuAction("add-dog"));
 document.querySelector("#menu-delete-account").addEventListener("click", () => openAppMenuAction("delete"));
+document.querySelector("#menu-journal").addEventListener("click", async () => {
+    if (checklistDirty() && !(await UnsavedChanges.confirmLeave())) return;
+    window.location.assign(`/app/journal?dogId=${encodeURIComponent(dogId)}`);
+});
 document.querySelector("#menu-update-actions").addEventListener("click", () => {
     closeMenu();
     checklistForm.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -206,6 +210,7 @@ async function loadChecklist() {
     document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(data.dog.id)}`;
     document.querySelector("#menu-update-dog").disabled = false;
     document.querySelector("#menu-update-actions").disabled = false;
+    document.querySelector("#menu-journal").disabled = false;
     renderActivities(data.activities);
     renderFeedings(data.feedings);
     renderTraining(data.training);

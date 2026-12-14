@@ -119,6 +119,7 @@ function renderGrowthPlan(data) {
     const { dog } = data;
     currentDogId = dog.id;
     menuActionsButton.disabled = false;
+    menuJournalButton.disabled = false;
     document.querySelector("#menu-update-dog").disabled = false;
     document.querySelector("#program-dog-name").textContent = dog.name;
     document.querySelector("#welcome-intro").textContent = `הנה התוכנית האישית של ${dog.name}.`;
@@ -200,6 +201,22 @@ function setDogEditingMode(isEditing) {
 updateActionsButton.addEventListener("click", () => {
     if (currentDogId === null) return;
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
+});
+
+// The journal screen (view the last week / month / year and download it as CSV).
+const journalButton = document.querySelector("#journal-button");
+const menuJournalButton = document.querySelector("#menu-journal");
+
+journalButton.addEventListener("click", () => {
+    if (currentDogId === null) return;
+    window.location.assign(`/app/journal?dogId=${encodeURIComponent(currentDogId)}`);
+});
+
+menuJournalButton.addEventListener("click", async () => {
+    if (currentDogId === null) return;
+    closeMenu();
+    if (!(await confirmDiscardDogForm())) return;
+    window.location.assign(`/app/journal?dogId=${encodeURIComponent(currentDogId)}`);
 });
 
 async function startDogEdit() {

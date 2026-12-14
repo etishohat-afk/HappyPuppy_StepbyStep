@@ -8,6 +8,7 @@
 // Requirements that the app does not implement yet are listed at the bottom as `fixme`. They
 // show up as "skipped" in the report, so the report doubles as a list of what is still missing.
 const crypto = require('crypto');
+const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 
 // Unique valid signup data for each test. Email and phone must be unique in the database, and
@@ -659,6 +660,335 @@ test.describe('5.1 New puppy parent (Naama)', () => {
     });
 });
 
+// Persona 3: Michal, the experienced owner (spec 4.2 and 5.3). The journal screen: view the last
+// week / month / year and download it as a CSV file.
+test.describe('5.3 Dog journal screen: period filter and CSV export (Michal)', () => {
+    const HEADER = '\uFEFF"תאריך","סוג","אירוע","פרטים"';
+
+    // Signs up, creates a dog and waits for its plan page. Returns the dog id from the URL.
+    async function openPlan(page, dogName = 'Rex') {
+        await signUp(page, uniqueUser());
+        await fillDog(page, dogName);
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page).toHaveURL(/\/app\?dogId=\d+/);
+        return Number(new URL(page.url()).searchParams.get('dogId'));
+    }
+
+    // Plan page -> journal screen, through the button the user sees.
+    async function openJournal(page, dogName = 'Rex') {
+        const dogId = await openPlan(page, dogName);
+        await page.locator('#journal-button').click();
+        await page.waitForURL(`**/app/journal?dogId=${dogId}`);
+        await expect(page.locator('#journal-controls')).toBeVisible();
+        return dogId;
+    }
+
+    // Documents one activity in the daily checklist (through the API, with the browser's session).
+    async function saveOneActivity(page, dogId) {
+        const checklist = await (await page.request.get(`/api/dogs/${dogId}/checklist`)).json();
+        const saved = await page.request.post(`/api/dogs/${dogId}/checklist`, {
+            data: {
+                activities: checklist.activities.map((item, i) => ({ id: item.id, completed: i === 0 })),
+                training: checklist.training.map((item) => ({ id: item.id, completed: false })),
+                feedings: [false, false, false, false, false],
+                medications: [],
+            },
+        });
+        expect(saved.ok()).toBe(true);
+    }
+
+    // Clicks the download button and returns the downloaded file's name and text.
+    async function downloadCsv(page) {
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.locator('#journal-export-button').click(),
+        ]);
+        return { filename: download.suggestedFilename(), text: fs.readFileSync(await download.path(), 'utf8') };
+    }
+
+    const entry = (over = {}) => ({ date: '2026-01-02 10:30', source: 'activity', type: 'פעילות', event: 'הליכה', detail: 'x', ...over });
+    const journalJson = (entries, period = 'month') => JSON.stringify({ dog: { id: 1, name: 'Rex' }, period, entries });
+
+    // ---- Getting to the screen ----
+
+    test('5.3.2 the plan page has a journal button that opens the journal screen of the dog', async ({ page }) => {
+        const dogId = await openPlan(page);
+        await expect(page.locator('#journal-button')).toBeVisible();
+        await page.locator('#journal-button').click();
+        await expect(page).toHaveURL(new RegExp(`/app/journal\\?dogId=${dogId}$`));
+        await expect(page.locator('#journal-dog-name')).toHaveText('Rex');
+    });
+
+    test('5.3.2 the side menu has a journal item that opens the screen', async ({ page }) => {
+        const dogId = await openPlan(page);
+        // On a desktop-size window the sidebar is always open (the toggle is only for phones).
+        await expect(page.locator('#app-sidebar')).toBeVisible();
+        await expect(page.locator('#menu-journal')).toBeEnabled();
+        await page.locator('#menu-journal').click();
+        await expect(page).toHaveURL(new RegExp(`/app/journal\\?dogId=${dogId}$`));
+    });
+
+    test('5.3.2 the journal menu item also works from the daily checklist page, and back', async ({ page }) => {
+        const dogId = await openPlan(page);
+        await page.goto(`/app/actions?dogId=${dogId}`);
+        await expect(page.locator('#checklist-form')).toBeVisible();
+        await page.locator('#menu-journal').click();
+        await expect(page).toHaveURL(new RegExp(`/app/journal\\?dogId=${dogId}$`));
+        await page.locator('#menu-update-actions').click();
+        await expect(page).toHaveURL(new RegExp(`/app/actions\\?dogId=${dogId}$`));
+    });
+
+    test('5.3.2 the back link returns to the personal plan of the same dog', async ({ page }) => {
+        const dogId = await openJournal(page);
+        await page.locator('#back-to-plan').click();
+        await expect(page).toHaveURL(new RegExp(`/app\\?dogId=${dogId}$`));
+        await expect(page.locator('#growth-plan')).toBeVisible();
+    });
+
+    test('5.3.2 the journal button is not shown while the new-dog form is open', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        await expect(page.locator('#dog-setup')).toBeVisible();
+        await expect(page.locator('#journal-button')).toBeHidden();
+    });
+
+    test('5.3.2 a visitor who is not logged in is sent to the landing page', async ({ page }) => {
+        await page.goto('/app/journal?dogId=1');
+        await expect(page).toHaveURL((url) => url.pathname === '/');
+        await expect(page.locator('[data-auth="signup"]')).toBeVisible();
+    });
+
+    test('5.3.2 a broken dog id in the link shows a message and no table', async ({ page }) => {
+        await openPlan(page);
+        await page.goto('/app/journal?dogId=abc');
+        await expect(page.locator('#journal-message')).toHaveText('קישור הכלב אינו תקין.');
+        await expect(page.locator('#journal-table-wrap')).toBeHidden();
+        await expect(page.locator('#journal-controls')).toBeHidden();
+    });
+
+    test("5.3.2 another user's dog cannot be opened (message, no table, no download)", async ({ page, browser }) => {
+        const dogId = await openPlan(page, 'Mine');
+        const other = await browser.newContext({ baseURL: page.url().split('/app')[0] });
+        const otherPage = await other.newPage();
+        await signUp(otherPage, uniqueUser());
+        await otherPage.goto(`/app/journal?dogId=${dogId}`);
+        await expect(otherPage.locator('#journal-message')).toHaveText('לא נמצא כלב בחשבון הזה.');
+        await expect(otherPage.locator('#journal-table-wrap')).toBeHidden();
+        await expect(otherPage.locator('#journal-controls')).toBeHidden();
+        expect((await otherPage.request.get(`/api/dogs/${dogId}/journal/export?period=week`)).status()).toBe(404);
+        await other.close();
+    });
+
+    // ---- What the screen shows ----
+
+    test('5.3.5 the period choice is week / month / year and month is the default', async ({ page }) => {
+        await openJournal(page);
+        const select = page.locator('#journal-period');
+        await expect(select.locator('option')).toHaveText(['שבוע אחרון', 'חודש אחרון', 'שנה אחרונה']);
+        await expect(select).toHaveValue('month');
+        await expect(page.locator('#journal-export-button')).toBeEnabled();
+    });
+
+    test('5.3.2 a dog without entries shows an empty-state note, not an empty table', async ({ page }) => {
+        await openJournal(page);
+        await expect(page.locator('#journal-empty')).toBeVisible();
+        await expect(page.locator('#journal-table-wrap')).toBeHidden();
+        await expect(page.locator('#journal-count')).toBeHidden();
+    });
+
+    test('5.3.2 an action documented in the checklist appears as a row in the table', async ({ page }) => {
+        const dogId = await openPlan(page);
+        await saveOneActivity(page, dogId);
+        await page.locator('#journal-button').click();
+        const rows = page.locator('#journal-rows tr');
+        await expect(rows).not.toHaveCount(0);
+        await expect(page.locator('#journal-empty')).toBeHidden();
+        await expect(page.locator('#journal-table')).toBeVisible();
+        await expect(page.locator('#journal-table thead th')).toHaveText(['תאריך', 'סוג', 'אירוע', 'פרטים']);
+        const first = rows.first().locator('td');
+        await expect(first).toHaveCount(4);
+        await expect(first.nth(0)).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+        await expect(first.nth(1)).toHaveText('פעילות');
+        await expect(page.locator('#journal-count')).toHaveText(`${await rows.count()} רשומות`);
+    });
+
+    test('5.3.5 the table follows the chosen period', async ({ page }) => {
+        await openJournal(page);
+        const asked = [];
+        await page.route('**/api/dogs/*/journal?*', (route) => {
+            const period = new URL(route.request().url()).searchParams.get('period');
+            asked.push(period);
+            const entries = { week: [entry({ detail: 'w1' })], month: [entry({ detail: 'm1' }), entry({ detail: 'm2' })],
+                year: [entry({ detail: 'y1' }), entry({ detail: 'y2' }), entry({ detail: 'y3' })] }[period];
+            return route.fulfill({ status: 200, contentType: 'application/json', body: journalJson(entries, period) });
+        });
+        for (const [value, count] of [['week', 1], ['year', 3], ['month', 2]]) {
+            await page.locator('#journal-period').selectOption(value);
+            await expect(page.locator('#journal-rows tr')).toHaveCount(count);
+            await expect(page.locator('#journal-count')).toHaveText(`${count} רשומות`);
+        }
+        expect(asked).toEqual(['week', 'year', 'month']);
+    });
+
+    test('5.3.5 a slow older answer does not overwrite the newer period', async ({ page }) => {
+        await openJournal(page);
+        let releaseWeek;
+        const weekGate = new Promise((resolve) => { releaseWeek = resolve; });
+        await page.route('**/api/dogs/*/journal?*', async (route) => {
+            const period = new URL(route.request().url()).searchParams.get('period');
+            if (period === 'week') await weekGate;
+            const detail = period === 'week' ? 'WEEK-DATA' : 'YEAR-DATA';
+            await route.fulfill({ status: 200, contentType: 'application/json', body: journalJson([entry({ detail })], period) });
+        });
+        await page.locator('#journal-period').selectOption('week');
+        await page.locator('#journal-period').selectOption('year');
+        await expect(page.locator('#journal-rows')).toContainText('YEAR-DATA');
+        releaseWeek();
+        await page.waitForTimeout(300);
+        await expect(page.locator('#journal-rows')).toContainText('YEAR-DATA');
+        await expect(page.locator('#journal-rows')).not.toContainText('WEEK-DATA');
+    });
+
+    // Notes are typed by users. They must be shown as text, never run as HTML.
+    test('5.3.2 text from the journal is shown as text, not as HTML', async ({ page }) => {
+        await openJournal(page);
+        await page.route('**/api/dogs/*/journal?*', (route) => route.fulfill({
+            status: 200, contentType: 'application/json',
+            body: journalJson([entry({ detail: '<b id="injected">bold</b><img src=x onerror="window.hacked=1">' })]),
+        }));
+        await page.locator('#journal-period').selectOption('week');
+        await expect(page.locator('#journal-rows')).toContainText('<b id="injected">bold</b>');
+        await expect(page.locator('#injected')).toHaveCount(0);
+        expect(await page.evaluate(() => window.hacked)).toBeUndefined();
+    });
+
+    test('5.3.2 an entry with no detail shows an empty cell, not "null"', async ({ page }) => {
+        await openJournal(page);
+        await page.route('**/api/dogs/*/journal?*', (route) => route.fulfill({
+            status: 200, contentType: 'application/json', body: journalJson([entry({ detail: null })]),
+        }));
+        await page.locator('#journal-period').selectOption('year');
+        await expect(page.locator('#journal-rows tr td').nth(3)).toHaveText('');
+    });
+
+    test('5.3.2 a server error while loading shows the message and hides the old table', async ({ page }) => {
+        const dogId = await openPlan(page);
+        await saveOneActivity(page, dogId);
+        await page.locator('#journal-button').click();
+        await expect(page.locator('#journal-rows tr')).not.toHaveCount(0);
+        await page.route('**/api/dogs/*/journal?*', (route) => route.fulfill({
+            status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'שגיאת שרת' }),
+        }));
+        await page.locator('#journal-period').selectOption('week');
+        await expect(page.locator('#journal-message')).toHaveText('שגיאת שרת');
+        await expect(page.locator('#journal-table-wrap')).toBeHidden();
+        await expect(page.locator('#journal-empty')).toBeHidden();
+    });
+
+    test('5.3.2 an expired session while changing the period sends the user to the login page', async ({ page, context }) => {
+        await openJournal(page);
+        await context.clearCookies();
+        await page.locator('#journal-period').selectOption('week');
+        await page.waitForURL((url) => url.pathname === '/');
+        await expect(page.locator('[data-auth="signup"]')).toBeVisible();
+    });
+
+    // ---- CSV download ----
+
+    test('5.3.6 the download button saves a CSV file named after the dog and the period', async ({ page }) => {
+        const dogId = await openJournal(page);
+        const { filename, text } = await downloadCsv(page);
+        expect(filename).toBe(`journal-${dogId}-month.csv`);
+        expect(text.startsWith(HEADER)).toBe(true);
+        await expect(page.locator('#journal-message')).toHaveText('הקובץ הורד.');
+        await expect(page.locator('#journal-export-button')).toBeEnabled();
+    });
+
+    test('5.3.6 the file is for the period chosen on the screen', async ({ page }) => {
+        const dogId = await openJournal(page);
+        for (const value of ['week', 'year', 'month']) {
+            await page.locator('#journal-period').selectOption(value);
+            const requested = page.waitForRequest((r) => r.url().includes('/journal/export'));
+            const { filename } = await downloadCsv(page);
+            expect(new URL((await requested).url()).searchParams.get('period')).toBe(value);
+            expect(filename).toBe(`journal-${dogId}-${value}.csv`);
+        }
+    });
+
+    test('5.3.6 the file has the same rows as the table', async ({ page }) => {
+        const dogId = await openPlan(page);
+        await saveOneActivity(page, dogId);
+        await page.locator('#journal-button').click();
+        await expect(page.locator('#journal-rows tr')).not.toHaveCount(0);
+        const shown = await page.locator('#journal-rows tr').count();
+        const { text } = await downloadCsv(page);
+        expect(text.trim().split('\r\n').length - 1).toBe(shown);
+        expect(text).toContain('"פעילות"');
+    });
+
+    test('5.3.6 a dog with no entries downloads a valid header-only file', async ({ page }) => {
+        await openJournal(page);
+        const { text } = await downloadCsv(page);
+        expect(text).toBe(HEADER + '\r\n');
+    });
+
+    test('5.3.6 a server error shows a message and downloads nothing', async ({ page }) => {
+        await openJournal(page);
+        await page.route('**/journal/export*', (route) => route.fulfill({
+            status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'לא נמצא כלב בחשבון הזה.' }),
+        }));
+        let downloaded = false;
+        page.on('download', () => { downloaded = true; });
+        await page.locator('#journal-export-button').click();
+        await expect(page.locator('#journal-message')).toHaveText('לא נמצא כלב בחשבון הזה.');
+        await expect(page.locator('#journal-export-button')).toBeEnabled();
+        expect(downloaded).toBe(false);
+    });
+
+    test('5.3.6 an error without a JSON body shows the generic message', async ({ page }) => {
+        await openJournal(page);
+        await page.route('**/journal/export*', (route) => route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' }));
+        await page.locator('#journal-export-button').click();
+        await expect(page.locator('#journal-message')).toHaveText('הייצוא נכשל. נסו שוב.');
+    });
+
+    test('5.3.6 a network failure shows the generic message and re-enables the button', async ({ page }) => {
+        await openJournal(page);
+        await page.route('**/journal/export*', (route) => route.abort());
+        await page.locator('#journal-export-button').click();
+        await expect(page.locator('#journal-message')).toHaveText('הייצוא נכשל. נסו שוב.');
+        await expect(page.locator('#journal-export-button')).toBeEnabled();
+    });
+
+    // The session is really removed (cookie cleared). Faking only the 401 would not work: "/"
+    // sends a logged-in user straight back to /app.
+    test('5.3.6 an expired session during the download sends the user to the login page', async ({ page, context }) => {
+        await openJournal(page);
+        await context.clearCookies();
+        await page.locator('#journal-export-button').click();
+        await page.waitForURL((url) => url.pathname === '/');
+        await expect(page.locator('[data-auth="signup"]')).toBeVisible();
+    });
+
+    test('5.3.6 the button is disabled while the file is being prepared', async ({ page }) => {
+        await openJournal(page);
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        await page.route('**/journal/export*', async (route) => { await gate; await route.continue(); });
+        await page.locator('#journal-export-button').click();
+        await expect(page.locator('#journal-export-button')).toBeDisabled();
+        release();
+        await expect(page.locator('#journal-export-button')).toBeEnabled();
+    });
+
+    test('5.3.6 the message of a previous download is cleared when the period changes', async ({ page }) => {
+        await openJournal(page);
+        await downloadCsv(page);
+        await expect(page.locator('#journal-message')).toHaveText('הקובץ הורד.');
+        await page.locator('#journal-period').selectOption('week');
+        await expect(page.locator('#journal-message')).toHaveText('');
+    });
+});
+
 // ---- Not implemented yet (no screen / route / SQL wiring in the app). ----
 // Each entry becomes a test that is skipped on purpose (`test.fixme`). When you build one of
 // these features, delete its line here and write a real test for it above, in the same style
@@ -673,11 +1003,8 @@ const NOT_IMPLEMENTED = [
     '5.2.5 reuse of previously entered information',
     '5.2.6 one-click completion of daily tasks',
     '5.3.1 health data over time (weight, nutrition, activity)',
-    '5.3.2 activity journal',
     '5.3.3 trends and significant changes',
     '5.3.4 nutrition plan recommendations',
-    '5.3.5 filter history by week / month / year',
-    '5.3.6 export dog data (CSV / PDF)',
     '5.4.1 medical file',
     '5.4.2 medications and treatments log',
     '5.4.3 medical reminders from the treatment plan',
