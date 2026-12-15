@@ -52,6 +52,9 @@ else changes.
   detail texts, week / month / year boundaries, newest first, other dogs excluded, bad periods).
 - `tests/db/dogaccess.test.js`: the table `dogaccess` (allowed roles, one share per dog and user, foreign keys,
   cascades) and the function `hand_over_dogs` (oldest co-owner takes over; sitters and sole owners untouched).
+- `tests/db/erasure.test.js`: user erasure (`erase_user` for an existing user and its log row, `reapply_erasures()`
+  after a restore, including a co-owned dog being kept) and the constraints / cascades of `dogtraininglog`
+  (completed 0 / 1, one row per dog and training), dog deletion and the AI chat tables.
 - E2E (`requirements.spec.js`, group "Dog sharing"): the share dialog, a sitter's view and checklist, remove buttons
   only for sitters, co-owner rights, and the co-owner taking over when the owner gives up the dog.
 - `tests/api/dog-sharing.test.js`: sharing a dog as co-owner or sitter (roles and validation, what each role may do,
