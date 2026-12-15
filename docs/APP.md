@@ -125,6 +125,53 @@ session is created.
 | `expires_at` | `timestamptz NOT NULL`                  | When the session stops being valid.                    |
 | `created_at` | `timestamptz NOT NULL`, default `now()` | When the session was created.                          |
 
+## Sharing a dog (owner, co-owner and sitter)
+
+A dog has one owner, `dogs.dog_owner` (the person who created it). The owner (or a co-owner) can
+share it with other registered users in one of two roles, chosen in the share dialog. The shares are
+stored in `public.dogaccess`: one row per shared user (`dogacc_dogid`, `dogacc_userid`,
+`dogacc_role`), unique per dog and user. The owner has no row. Rows are deleted with the dog or the
+user (`ON DELETE CASCADE`). `dogacc_role` is `'coowner'` or `'sitter'` (CHECK).
+
+| | owner | co-owner | sitter |
+|---|---|---|---|
+| see the dog in `GET /api/dogs` (with `role`) | yes | yes | yes |
+| plan, checklist, journal, CSV export (read) | yes | yes | yes |
+| save the daily checklist (`POST .../checklist`) | yes | yes | yes |
+| edit form and update (`GET .../profile`, `PUT /api/dogs/:id`) | yes | yes | no (404) |
+| list shares, add a co-owner or sitter | yes | yes | no (404) |
+| remove a sitter | yes | yes | no (404) |
+| remove an owner or co-owner | no (403) | no (403) | no (404) |
+| give up their own access (`POST .../leave`) | only if there is a co-owner | yes | yes |
+
+**Nobody can remove an owner.** Owners and co-owners can only give up their own ownership, and only
+while the dog keeps at least one other owner, so a dog is never left without an owner:
+
+- `POST /api/dogs/:dogId/leave` removes the caller's own access. A sitter or co-owner just loses
+  their row. If the caller is `dog_owner`, the oldest co-owner becomes `dog_owner` (and their
+  `dogaccess` row is deleted, so a user is never both). With no co-owner the answer is `409` and
+  nothing changes (a sitter does not count as an owner). The dog row is locked in the transaction,
+  so two owners can't leave at the same moment.
+- Deleting an account follows the same rule: `public.hand_over_dogs(user_id)` runs first (from
+  `erase_user` and `reapply_erasures`) and hands each dog that has a co-owner to its oldest
+  co-owner. Dogs with no co-owner are deleted with their owner, as before.
+
+The share dialog ("שיתוף הכלב" in the side menu; owner and co-owners only) asks for the email of a
+registered user (case-insensitive) and a role, and the access starts at once (no invitation to
+accept). Routes: `GET /api/dogs/:dogId/shares` (owner, people shared with, and `youAreOwner`),
+`POST /api/dogs/:dogId/shares` with `{ "email": ..., "role": "coowner" | "sitter" }` (the role
+defaults to `sitter`; 400 bad email, bad role, own email or the owner's email; 404 no such user; 409
+already shared; to change someone's role remove the sitter and share again) and
+`DELETE /api/dogs/:dogId/shares/:userId` (sitters only). Everyone gets "ויתור על הכלב" in the side menu.
+
+The backend decides access with one SQL expression, `dogRoleSql()` in `backend/server.js`
+(`'owner'`, the `dogaccess` role, or `NULL`); edit and share routes also require the role to be in
+`MANAGER_ROLES` (owner, co-owner). Dogs not owned by the user show "(משותף)" in the dog picker, and
+sitters see a note on the plan. Known limit: the checklist logs don't record who saved, so the
+"saved by" name is only shown to the owner.
+
+`dogaccess` starts empty: shares are created in the app.
+
 ## Forgot my password
 
 The sign-in dialog has a "שכחתי סיסמה" link. The user enters their email and

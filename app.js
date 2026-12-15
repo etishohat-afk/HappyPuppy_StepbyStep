@@ -120,7 +120,13 @@ function renderGrowthPlan(data) {
     currentDogId = dog.id;
     menuActionsButton.disabled = false;
     menuJournalButton.disabled = false;
-    document.querySelector("#menu-update-dog").disabled = false;
+    // The owner and co-owners ("managers") can edit and share the dog. A sitter can only view it
+    // and tick its daily checklist (the server enforces this too). Everyone can give up their access.
+    const isSitter = dog.role === "sitter";
+    document.querySelector("#menu-update-dog").disabled = isSitter;
+    document.querySelector("#menu-share-dog").disabled = isSitter;
+    document.querySelector("#menu-leave-dog").disabled = false;
+    document.querySelector("#shared-dog-note").hidden = !isSitter;
     document.querySelector("#program-dog-name").textContent = dog.name;
     document.querySelector("#welcome-intro").textContent = `הנה התוכנית האישית של ${dog.name}.`;
     document.querySelector("#activity-plan-title").textContent = `פעילויות מומלצות ל${dog.name}`;
@@ -422,6 +428,138 @@ userUpdateDialog.addEventListener("close", () => { userFormBaseline = null; });
 document.querySelector("#user-update-close").addEventListener("click", closeUserUpdateDialog);
 document.querySelector("#user-update-cancel").addEventListener("click", closeUserUpdateDialog);
 
+// ---- Sharing the dog (side menu "שיתוף הכלב", owner only) ----
+// The owner enters the email of a registered user; that user can then see the dog and tick its
+// daily checklist (GET/POST /api/dogs/:dogId/shares, DELETE /api/dogs/:dogId/shares/:userId).
+const dogShareDialog = document.querySelector("#dog-share-dialog");
+const dogShareForm = document.querySelector("#dog-share-form");
+const dogShareMessage = document.querySelector("#dog-share-message");
+const dogShareList = document.querySelector("#dog-share-list");
+const dogShareEmpty = document.querySelector("#dog-share-empty");
+let sharingDogId = null;
+
+const SHARE_ROLE_LABELS = { owner: "בעלים", coowner: "בעלים משותף", sitter: "מטפל/ת" };
+
+// Lists the owner first, then everyone the dog is shared with. Only sitters get a remove button:
+// an owner or co-owner can't be removed by someone else, they can only give up their own ownership.
+function renderShares(owner, shares) {
+    dogShareList.replaceChildren();
+    dogShareEmpty.hidden = shares.length > 0;
+    for (const person of owner ? [owner, ...shares] : shares) {
+        const item = document.createElement("li");
+        item.append(`${person.name} (${person.email}) — ${SHARE_ROLE_LABELS[person.role]} `);
+        if (person.role === "sitter") {
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "secondary-button";
+            removeButton.textContent = "הסרה";
+            removeButton.addEventListener("click", () => removeShare(person.userId));
+            item.append(removeButton);
+        }
+        dogShareList.append(item);
+    }
+}
+
+async function loadShares() {
+    const response = await fetch(`/api/dogs/${encodeURIComponent(sharingDogId)}/shares`);
+    if (response.status === 401) {
+        window.location.replace("/");
+        return;
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "לא ניתן לטעון את רשימת השיתופים.");
+    renderShares(data.owner, data.shares);
+}
+
+async function removeShare(userId) {
+    dogShareMessage.textContent = "";
+    try {
+        const response = await fetch(
+            `/api/dogs/${encodeURIComponent(sharingDogId)}/shares/${encodeURIComponent(userId)}`,
+            { method: "DELETE" });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "לא ניתן להסיר את השיתוף.");
+        await loadShares();
+        dogShareMessage.textContent = "השיתוף הוסר.";
+    } catch (error) {
+        dogShareMessage.textContent = error.message;
+    }
+}
+
+document.querySelector("#menu-share-dog").addEventListener("click", async () => {
+    if (currentDogId === null) return;
+    closeMenu();
+    if (!(await confirmDiscardDogForm())) return;
+    sharingDogId = currentDogId;
+    document.querySelector("#dog-share-dog-name").textContent =
+        document.querySelector("#program-dog-name").textContent;
+    dogShareForm.reset();
+    dogShareMessage.textContent = "";
+    renderShares(null, []);
+    dogShareDialog.showModal();
+    try {
+        await loadShares();
+    } catch (error) {
+        dogShareMessage.textContent = error.message;
+    }
+});
+
+document.querySelector("#dog-share-close").addEventListener("click", () => dogShareDialog.close());
+
+dogShareForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!dogShareForm.reportValidity()) return;
+    const submitButton = dogShareForm.querySelector("[type=submit]");
+    submitButton.disabled = true;
+    dogShareMessage.textContent = "";
+    try {
+        const response = await fetch(`/api/dogs/${encodeURIComponent(sharingDogId)}/shares`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                email: dogShareForm.elements.email.value,
+                role: dogShareForm.elements.role.value,
+            }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "לא ניתן לשתף את הכלב.");
+        dogShareForm.reset();
+        await loadShares();
+        dogShareMessage.textContent =
+            `הכלב שותף עם ${data.share.name} (${SHARE_ROLE_LABELS[data.share.role]}).`;
+    } catch (error) {
+        dogShareMessage.textContent = error.message;
+    } finally {
+        submitButton.disabled = false;
+    }
+});
+
+// ---- Giving up the dog (side menu "ויתור על הכלב") ----
+// Sitters and co-owners just lose their access. The owner can give up only if the dog has a
+// co-owner, who then becomes the owner; otherwise the server answers 409 and we show why.
+document.querySelector("#menu-leave-dog").addEventListener("click", async () => {
+    if (currentDogId === null) return;
+    closeMenu();
+    if (!(await confirmDiscardDogForm())) return;
+    const dogName = document.querySelector("#program-dog-name").textContent;
+    if (!window.confirm(`לוותר על הגישה ל${dogName}? הכלב יוסר מהחשבון שלך.`)) return;
+    try {
+        const response = await fetch(`/api/dogs/${encodeURIComponent(currentDogId)}/leave`, { method: "POST" });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            window.location.replace("/");
+            return;
+        }
+        if (!response.ok) throw new Error(data.error || "לא ניתן לוותר על הכלב.");
+        window.location.assign("/app");
+    } catch (error) {
+        // appMessage is a small line at the top of the page and is easy to miss when the plan is
+        // scrolled, so a failed "leave" (for example a sole owner) is also shown in a pop-up.
+        appMessage.textContent = error.message;
+        window.alert(error.message);
+    }
+});
+
 userUpdateForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!userUpdateForm.reportValidity()) return;
@@ -510,7 +648,7 @@ function populateDogSelect(dogs) {
         placeholder.hidden = true;
         existingDogSelect.replaceChildren(placeholder);
         for (const dog of dogs) {
-            addOption(existingDogSelect, dog.id, dog.name);
+            addOption(existingDogSelect, dog.id, dog.role === "owner" ? dog.name : `${dog.name} (משותף)`);
         }
         existingDogs.hidden = false;
     } else {
@@ -617,6 +755,8 @@ async function openRequestedMenuAction() {
         user: "#menu-update-user",
         dog: "#menu-update-dog",
         "add-dog": "#menu-add-dog",
+        share: "#menu-share-dog",
+        leave: "#menu-leave-dog",
         delete: "#menu-delete-account",
         ai: "#menu-ai-assistant",
     };

@@ -61,7 +61,7 @@ test('5.1.1 dogs: existing-dog list is scoped to the signed-in user', async () =
 
     const res = await owner.get('/api/dogs');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.json.dogs, [{ id: saved.json.dogId, name: 'Rex' }]);
+    assert.deepEqual(res.json.dogs, [{ id: saved.json.dogId, name: 'Rex', role: 'owner' }]);
 
     const other = createClient(server.base);
     assert.equal((await other.post('/api/signup', newUser())).status, 201);

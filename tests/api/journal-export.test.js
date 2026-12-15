@@ -305,7 +305,7 @@ test('journal json: returns the dog, the period and the entries with all fields'
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /json/);
     assert.equal(res.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(res.json.dog, { id: dogId, name: 'Rex' });
+    assert.deepEqual(res.json.dog, { id: dogId, name: 'Rex', role: 'owner' });
     assert.equal(res.json.period, 'week');
     assert.ok(Array.isArray(res.json.entries) && res.json.entries.length > 0);
     for (const entry of res.json.entries) {
