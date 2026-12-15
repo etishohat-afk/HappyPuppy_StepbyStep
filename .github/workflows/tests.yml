@@ -1,0 +1,24 @@
+name: tests
+
+# Runs the unit tests on every pull request and on every push to main.
+# The unit tests need no database and no secrets (they touch no network and no Neon).
+# The DB / API / E2E suites are NOT run here yet: they need a PostgreSQL database that they are
+# allowed to wipe (TEST_DATABASE_URL). See missing_tests_TODO.md, item 14.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Same major version as the one used for local development (v24).
+          node-version: 24
+          cache: npm
+      # npm ci installs exactly what package-lock.json says.
+      - run: npm ci
+      - run: npm run test:unit

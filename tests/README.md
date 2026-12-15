@@ -67,6 +67,12 @@ else changes.
   download, error messages, expired session. Not covered in E2E: logout and most side-menu items on the
   journal page, and the unsaved-changes questions when leaving to the journal.
 
+## CI (GitHub Actions)
+
+`.github/workflows/tests.yml` runs `npm run test:unit` on every pull request and on every push to `main`.
+The unit tests need no database and no secrets. The DB, API and E2E suites are not in CI yet: they need a
+PostgreSQL database that they may wipe (`TEST_DATABASE_URL`).
+
 ## Spec traceability
 
 `tests/e2e/requirements.spec.js` has one test per functional requirement (spec chapter 5),
