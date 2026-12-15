@@ -400,6 +400,19 @@ app.get('/api/dogs/params', async (req, res, next) => {
     }
 });
 
+// Dog sharing: who may use a dog. The owner is dogs.dog_owner; other people get a row in
+// public.dogaccess with the role 'coowner' (a second owner) or 'sitter'. dogRoleSql() is an SQL
+// expression that gives the role of the user (query parameter number `param`) for the dog row
+// `alias`: 'owner', a dogaccess role, or NULL when the user has no access. Use `... IS NOT NULL`
+// as the "may use this dog" condition. Edit and share routes need a manager: `... IN MANAGER_ROLES`.
+const MANAGER_ROLES = "('owner', 'coowner')";
+function dogRoleSql(alias, param) {
+    return `(CASE WHEN ${alias}.dog_owner = $${param} THEN 'owner'
+                  ELSE (SELECT a.dogacc_role FROM public.dogaccess AS a
+                         WHERE a.dogacc_dogid = ${alias}.dog_id AND a.dogacc_userid = $${param})
+             END)`;
+}
+
 app.get('/api/dogs', async (req, res, next) => {
     try {
         const token = getSessionToken(req);
@@ -410,11 +423,12 @@ app.get('/api/dogs', async (req, res, next) => {
             return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
         }
 
+        // Own dogs and dogs shared with the user; `role` tells the page what the user may do.
         const { rows } = await pool.query(
-            `SELECT dog_id AS id, dog_name AS name
-               FROM public.dogs
-              WHERE dog_owner = $1
-              ORDER BY dog_name, dog_id`,
+            `SELECT d.dog_id AS id, d.dog_name AS name, ${dogRoleSql('d', 1)} AS role
+               FROM public.dogs AS d
+              WHERE ${dogRoleSql('d', 1)} IS NOT NULL
+              ORDER BY d.dog_name, d.dog_id`,
             [user.user_id]
         );
         res.json({ dogs: rows });
@@ -445,7 +459,7 @@ app.get('/api/dogs/:dogId/profile', async (req, res, next) => {
                     d.dog_isspayed = 1 AS "isSpayed"
                FROM public.dogs AS d
                JOIN public.dogsparams AS p ON p.doprm_id = d.dog_type
-              WHERE d.dog_id = $1 AND d.dog_owner = $2`,
+              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IN ${MANAGER_ROLES}`,
             [dogId, user.user_id]
         );
         if (rows.length === 0) {
@@ -503,7 +517,8 @@ async function loadJournal(req, res) {
     }
 
     const dogResult = await pool.query(
-        'SELECT dog_name FROM public.dogs WHERE dog_id = $1 AND dog_owner = $2',
+        `SELECT d.dog_name, ${dogRoleSql('d', 2)} AS role FROM public.dogs AS d
+          WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IS NOT NULL`,
         [dogId, user.user_id]
     );
     if (dogResult.rows.length === 0) {
@@ -523,7 +538,7 @@ async function loadJournal(req, res) {
         event: row.dj_event,
         detail: row.dj_detail,
     }));
-    return { dogId, period, dogName: dogResult.rows[0].dog_name, entries };
+    return { dogId, period, dogName: dogResult.rows[0].dog_name, role: dogResult.rows[0].role, entries };
 }
 
 app.get('/api/dogs/:dogId/journal', async (req, res, next) => {
@@ -531,7 +546,7 @@ app.get('/api/dogs/:dogId/journal', async (req, res, next) => {
         const journal = await loadJournal(req, res);
         if (!journal) return;
         res.json({
-            dog: { id: journal.dogId, name: journal.dogName },
+            dog: { id: journal.dogId, name: journal.dogName, role: journal.role },
             period: journal.period,
             entries: journal.entries,
         });
@@ -574,13 +589,14 @@ app.get('/api/dogs/:dogId/program', async (req, res, next) => {
                     d.dog_activitylevel AS activity_level, d.dog_isfirst AS is_first,
                 d.dog_ismale AS is_male, d.dog_isspayed AS is_spayed, p.doprm_type AS type,
                     p.doprm_subtype AS subtype, s.age_months, s.age_level,
-                    s.age_name, s.weight_level, f.forec_recommend AS food_and_feeding
+                    s.age_name, s.weight_level, f.forec_recommend AS food_and_feeding,
+                    ${dogRoleSql('d', 2)} AS role
                FROM public.dogs AS d
                JOIN public.dogsparams AS p ON p.doprm_id = d.dog_type
                JOIN public.dogstatus AS s ON s.dog_id = d.dog_id
                LEFT JOIN public.foodrecommendation AS f
                  ON f.forec_agelevel = s.age_level AND f.forec_weightlevel = s.weight_level
-              WHERE d.dog_id = $1 AND d.dog_owner = $2`,
+              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IS NOT NULL`,
             [dogId, user.user_id]
         );
         if (dogRows.length === 0) {
@@ -637,10 +653,10 @@ app.get('/api/dogs/:dogId/checklist', async (req, res, next) => {
 
         const { rows: dogs } = await pool.query(
             `SELECT d.dog_id AS id, d.dog_name AS name, d.dog_activitylevel AS activity_level,
-                    u.user_name AS "ownerName"
+                    u.user_name AS "ownerName", ${dogRoleSql('d', 2)} AS role
                FROM public.dogs AS d
                JOIN public.users AS u ON u.user_id = d.dog_owner
-              WHERE d.dog_id = $1 AND d.dog_owner = $2`,
+              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IS NOT NULL`,
             [dogId, user.user_id]
         );
         if (dogs.length === 0) {
@@ -826,10 +842,10 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
             'SELECT CURRENT_TIMESTAMP AS saved_at'
         );
         const { rows: dogs } = await client.query(
-            `SELECT dog_id AS id, dog_activitylevel AS activity_level
-               FROM public.dogs
-              WHERE dog_id = $1 AND dog_owner = $2
-              FOR UPDATE`,
+            `SELECT d.dog_id AS id, d.dog_activitylevel AS activity_level
+               FROM public.dogs AS d
+              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IS NOT NULL
+              FOR UPDATE OF d`,
             [dogId, user.user_id]
         );
         if (dogs.length === 0) {
@@ -1055,6 +1071,218 @@ function parseDogInput(body) {
     };
 }
 
+// ---- Dog sharing ----
+// An owner or co-owner (a "manager") shares the dog with another registered user (found by
+// email) as a co-owner or as a sitter. Rules:
+//  - a sitter sees everything and ticks the checklist, nothing else;
+//  - a co-owner can do everything the owner can;
+//  - nobody can remove an owner or co-owner: owners can only give up their own ownership
+//    (POST .../leave), and only while the dog keeps another owner, so a dog is never left
+//    without an owner. Managers can remove sitters.
+// People without manager rights get 404, the same as for a dog that does not exist, so the
+// routes don't reveal other people's dogs.
+const SHARE_ROLES = ['coowner', 'sitter'];
+
+// Checks the session and that the signed-in user manages the dog in the URL. On failure it sends
+// the error response itself and returns null.
+async function requireDogManager(req, res) {
+    const token = getSessionToken(req);
+    const user = await getSessionUser(token);
+    res.set('Cache-Control', 'no-store');
+    if (!user) {
+        if (token) clearSessionCookie(res);
+        res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        return null;
+    }
+    const dogId = Number(req.params.dogId);
+    if (!Number.isSafeInteger(dogId) || dogId < 1) {
+        res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        return null;
+    }
+    const { rows } = await pool.query(
+        `SELECT d.dog_id, d.dog_name, d.dog_owner FROM public.dogs AS d
+          WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IN ${MANAGER_ROLES}`,
+        [dogId, user.user_id]
+    );
+    if (rows.length === 0) {
+        res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        return null;
+    }
+    return { user, dogId, dogName: rows[0].dog_name, ownerId: rows[0].dog_owner };
+}
+
+app.get('/api/dogs/:dogId/shares', async (req, res, next) => {
+    try {
+        const dog = await requireDogManager(req, res);
+        if (!dog) return;
+        const { rows: owners } = await pool.query(
+            'SELECT user_id AS "userId", user_name AS name, user_email AS email FROM public.users WHERE user_id = $1',
+            [dog.ownerId]
+        );
+        const { rows } = await pool.query(
+            `SELECT u.user_id AS "userId", u.user_name AS name, u.user_email AS email,
+                    a.dogacc_role AS role
+               FROM public.dogaccess AS a
+               JOIN public.users AS u ON u.user_id = a.dogacc_userid
+              WHERE a.dogacc_dogid = $1
+              ORDER BY a.dogacc_role, u.user_name, u.user_id`,
+            [dog.dogId]
+        );
+        res.json({
+            dog: { id: dog.dogId, name: dog.dogName },
+            owner: { ...owners[0], role: 'owner' },
+            shares: rows,
+            youAreOwner: dog.ownerId === dog.user.user_id,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/dogs/:dogId/shares', async (req, res, next) => {
+    try {
+        const dog = await requireDogManager(req, res);
+        if (!dog) return;
+        const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+        if (!email || email.length > MAX_EMAIL || !EMAIL_RE.test(email)) {
+            return res.status(400).json({ error: 'יש להזין כתובת אימייל תקינה.' });
+        }
+        // The role is chosen by the person sharing. Left out = the weaker role (sitter).
+        const role = req.body?.role === undefined ? 'sitter' : req.body.role;
+        if (!SHARE_ROLES.includes(role)) {
+            return res.status(400).json({ error: 'יש לבחור תפקיד: בעלים משותף או מטפל/ת.' });
+        }
+        const { rows: found } = await pool.query(
+            'SELECT user_id, user_name, user_email FROM public.users WHERE lower(user_email) = lower($1)',
+            [email]
+        );
+        if (found.length === 0) {
+            return res.status(404).json({ error: 'לא נמצא משתמש רשום עם האימייל הזה. הוא/היא צריכים להירשם קודם.' });
+        }
+        const target = found[0];
+        if (target.user_id === dog.user.user_id) {
+            return res.status(400).json({ error: 'יש לך כבר גישה מלאה לכלב הזה.' });
+        }
+        if (target.user_id === dog.ownerId) {
+            return res.status(400).json({ error: 'המשתמש הזה הוא כבר הבעלים של הכלב.' });
+        }
+        const { rowCount } = await pool.query(
+            `INSERT INTO public.dogaccess (dogacc_dogid, dogacc_userid, dogacc_role)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (dogacc_dogid, dogacc_userid) DO NOTHING`,
+            [dog.dogId, target.user_id, role]
+        );
+        if (rowCount === 0) {
+            return res.status(409).json({ error: 'הכלב כבר משותף עם המשתמש הזה.' });
+        }
+        res.status(201).json({
+            share: { userId: target.user_id, name: target.user_name, email: target.user_email, role },
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// Managers can remove sitters only. Owners and co-owners leave on their own (POST .../leave).
+app.delete('/api/dogs/:dogId/shares/:userId', async (req, res, next) => {
+    try {
+        const dog = await requireDogManager(req, res);
+        if (!dog) return;
+        const userId = Number(req.params.userId);
+        if (!Number.isSafeInteger(userId) || userId < 1) {
+            return res.status(400).json({ error: 'מזהה המשתמש אינו תקין.' });
+        }
+        const OWNER_REMOVAL_ERROR = 'אי אפשר להסיר בעלים אחר. כל בעלים יכול לוותר רק על הבעלות של עצמו.';
+        if (userId === dog.ownerId) {
+            return res.status(403).json({ error: OWNER_REMOVAL_ERROR });
+        }
+        const { rowCount } = await pool.query(
+            `DELETE FROM public.dogaccess
+              WHERE dogacc_dogid = $1 AND dogacc_userid = $2 AND dogacc_role = 'sitter'`,
+            [dog.dogId, userId]
+        );
+        if (rowCount === 0) {
+            const { rowCount: isCoowner } = await pool.query(
+                'SELECT 1 FROM public.dogaccess WHERE dogacc_dogid = $1 AND dogacc_userid = $2',
+                [dog.dogId, userId]
+            );
+            return isCoowner
+                ? res.status(403).json({ error: OWNER_REMOVAL_ERROR })
+                : res.status(404).json({ error: 'הכלב אינו משותף עם המשתמש הזה.' });
+        }
+        res.json({ ok: true });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// "Leave the dog": the signed-in user gives up their own access. A sitter or co-owner just loses
+// their access row. The owner (dogs.dog_owner) can leave only if there is a co-owner: the oldest
+// co-owner then becomes the owner. Otherwise the answer is 409 and nothing changes.
+app.post('/api/dogs/:dogId/leave', async (req, res, next) => {
+    let client;
+    let inTransaction = false;
+    try {
+        const token = getSessionToken(req);
+        const user = await getSessionUser(token);
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (token) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+        client = await pool.connect();
+        await client.query('BEGIN');
+        inTransaction = true;
+        // Lock the dog row, so two owners leaving at the same moment can't both succeed.
+        const { rows: dogs } = await client.query(
+            'SELECT dog_owner FROM public.dogs WHERE dog_id = $1 FOR UPDATE', [dogId]);
+        let left = false;
+        if (dogs.length > 0 && dogs[0].dog_owner === user.user_id) {
+            const { rows: coowners } = await client.query(
+                `SELECT dogacc_userid FROM public.dogaccess
+                  WHERE dogacc_dogid = $1 AND dogacc_role = 'coowner'
+                  ORDER BY dogacc_id LIMIT 1`,
+                [dogId]
+            );
+            if (coowners.length === 0) {
+                await client.query('ROLLBACK');
+                inTransaction = false;
+                return res.status(409).json({
+                    error: 'אי אפשר לוותר על הבעלות: אין לכלב בעלים נוסף. הוסיפו בעלים משותף ואז נסו שוב.',
+                });
+            }
+            const newOwner = coowners[0].dogacc_userid;
+            await client.query(
+                'DELETE FROM public.dogaccess WHERE dogacc_dogid = $1 AND dogacc_userid = $2',
+                [dogId, newOwner]);
+            await client.query('UPDATE public.dogs SET dog_owner = $2 WHERE dog_id = $1', [dogId, newOwner]);
+            left = true;
+        } else if (dogs.length > 0) {
+            const { rowCount } = await client.query(
+                'DELETE FROM public.dogaccess WHERE dogacc_dogid = $1 AND dogacc_userid = $2',
+                [dogId, user.user_id]);
+            left = rowCount > 0;
+        }
+        if (!left) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        }
+        await client.query('COMMIT');
+        inTransaction = false;
+        res.json({ ok: true });
+    } catch (err) {
+        if (inTransaction) await client.query('ROLLBACK').catch(() => {});
+        next(err);
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.put('/api/dogs/:dogId', async (req, res, next) => {
     let client;
     let inTransaction = false;
@@ -1077,9 +1305,9 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
                     dog_isspecialneeds = 1 AS "hasSpecialNeeds",
                     dog_activitylevel AS "activityLevel", dog_ismale = 1 AS "isMale",
                     dog_isspayed = 1 AS "isSpayed"
-               FROM public.dogs
-              WHERE dog_id = $1 AND dog_owner = $2
-              FOR UPDATE`,
+               FROM public.dogs AS d
+              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IN ${MANAGER_ROLES}
+              FOR UPDATE OF d`,
             [dogId, user.user_id]
         );
         if (ownedDogs.length === 0) {

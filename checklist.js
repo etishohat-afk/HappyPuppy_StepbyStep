@@ -49,6 +49,8 @@ async function openAppMenuAction(action) {
 document.querySelector("#menu-update-user").addEventListener("click", () => openAppMenuAction("user"));
 document.querySelector("#menu-update-dog").addEventListener("click", () => openAppMenuAction("dog"));
 document.querySelector("#menu-add-dog").addEventListener("click", () => openAppMenuAction("add-dog"));
+document.querySelector("#menu-share-dog").addEventListener("click", () => openAppMenuAction("share"));
+document.querySelector("#menu-leave-dog").addEventListener("click", () => openAppMenuAction("leave"));
 document.querySelector("#menu-delete-account").addEventListener("click", () => openAppMenuAction("delete"));
 document.querySelector("#menu-journal").addEventListener("click", async () => {
     if (checklistDirty() && !(await UnsavedChanges.confirmLeave())) return;
@@ -188,7 +190,8 @@ function updateLastSaved(value, userName) {
         minute: "2-digit",
         hourCycle: "h23",
     }).format(date);
-    time.textContent = `${dateText}, בשעה ${timeText} ע"י ${userName}`;
+    // The logs do not record who saved, so for a shared dog (sitter view) no name is shown.
+    time.textContent = `${dateText}, בשעה ${timeText}${userName ? ` ע"י ${userName}` : ""}`;
 }
 
 async function loadChecklist() {
@@ -206,9 +209,13 @@ async function loadChecklist() {
     }
 
     document.querySelector("#checklist-dog-name").textContent = data.dog.name;
-    document.querySelector("#checklist-updated-at").dataset.userName = data.dog.ownerName;
+    document.querySelector("#checklist-updated-at").dataset.userName = data.dog.role === "owner" ? data.dog.ownerName : "";
     document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(data.dog.id)}`;
-    document.querySelector("#menu-update-dog").disabled = false;
+    // Only the owner and co-owners may edit or share the dog; a sitter (dog.role) can still tick
+    // the checklist. Everyone can give up their access.
+    document.querySelector("#menu-update-dog").disabled = data.dog.role === "sitter";
+    document.querySelector("#menu-share-dog").disabled = data.dog.role === "sitter";
+    document.querySelector("#menu-leave-dog").disabled = false;
     document.querySelector("#menu-update-actions").disabled = false;
     document.querySelector("#menu-journal").disabled = false;
     renderActivities(data.activities);

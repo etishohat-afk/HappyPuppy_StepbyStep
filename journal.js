@@ -45,6 +45,8 @@ function openAppMenuAction(action) {
 document.querySelector("#menu-update-user").addEventListener("click", () => openAppMenuAction("user"));
 document.querySelector("#menu-update-dog").addEventListener("click", () => openAppMenuAction("dog"));
 document.querySelector("#menu-add-dog").addEventListener("click", () => openAppMenuAction("add-dog"));
+document.querySelector("#menu-share-dog").addEventListener("click", () => openAppMenuAction("share"));
+document.querySelector("#menu-leave-dog").addEventListener("click", () => openAppMenuAction("leave"));
 document.querySelector("#menu-delete-account").addEventListener("click", () => openAppMenuAction("delete"));
 document.querySelector("#menu-update-actions").addEventListener("click", () => {
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(dogId)}`);
@@ -113,8 +115,12 @@ async function loadJournal() {
     document.querySelector("#journal-dog-name").textContent = data.dog.name;
     document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(data.dog.id)}`;
     document.querySelector("#back-to-plan").hidden = false;
-    for (const id of ["#menu-update-dog", "#menu-update-actions", "#menu-journal"]) {
+    for (const id of ["#menu-update-actions", "#menu-journal", "#menu-leave-dog"]) {
         document.querySelector(id).disabled = false;
+    }
+    // Only the owner and co-owners may edit or share the dog; a sitter can still view the journal.
+    for (const id of ["#menu-update-dog", "#menu-share-dog"]) {
+        document.querySelector(id).disabled = data.dog.role === "sitter";
     }
     controls.hidden = false;
     renderEntries(data.entries);

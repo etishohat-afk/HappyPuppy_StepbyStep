@@ -624,6 +624,13 @@
                 ["wl_date", "timestamp without time zone", "NN"],
                 ["wl_updatedt", "timestamp without time zone", "NN"],
             ] },
+            { name: "dogaccess", group: "dogs", fields: [
+                ["dogacc_id", "integer", "PK"],
+                ["dogacc_dogid", "integer", "NN"],
+                ["dogacc_userid", "integer", "NN"],
+                ["dogacc_role", "character varying(10)", "NN"],
+                ["dogacc_createdt", "timestamp without time zone", "NN"],
+            ] },
             { name: "consenttype", group: "accounts", fields: [
                 ["ctype_code", "character varying(30)", "PK"],
                 ["ctype_description", "text", "NN"],
@@ -718,6 +725,8 @@
             ["dogactivitylog", "actlog_type", "activitytype", "acttype_id", false, "RESTRICT"],
             ["dogmedicationlog", "medlog_medid", "dogmedications", "dogmed_id", false, "CASCADE"],
             ["dogweightlog", "wl_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["dogaccess", "dogacc_dogid", "dogs", "dog_id", false, "CASCADE"],
+            ["dogaccess", "dogacc_userid", "users", "user_id", false, "CASCADE"],
             ["userconsent", "cns_userid", "users", "user_id", false, "CASCADE"],
             ["userconsent", "cns_type", "consenttype", "ctype_code", false, "RESTRICT"],
             ["aiconversation", "aic_userid", "users", "user_id", false, "CASCADE"],

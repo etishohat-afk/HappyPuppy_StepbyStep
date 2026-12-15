@@ -21,6 +21,8 @@
         <nav class="app-menu" aria-label="אפשרויות בחשבון">
             <button class="app-menu-item" id="menu-update-user" type="button">עדכון פרטי משתמש</button>
             <button class="app-menu-item" id="menu-update-dog" type="button" disabled>עדכון פרטי כלב</button>
+            <button class="app-menu-item" id="menu-share-dog" type="button" disabled>שיתוף הכלב</button>
+            <button class="app-menu-item app-menu-danger" id="menu-leave-dog" type="button" disabled>ויתור על הכלב</button>
             <button class="app-menu-item" id="menu-add-dog" type="button">הוספת כלב</button>
             <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
             <button class="app-menu-item" id="menu-journal" type="button" disabled>יומן הכלב</button>
@@ -203,6 +205,7 @@
                     <button class="secondary-button" id="journal-button" type="button">יומן הכלב</button>
                 </div>
                 <p class="plan-data-note">ההמלצות מבוססות על נתוני הדגמה שבמאגר ואינן תחליף לייעוץ וטרינרי.</p>
+                <p class="plan-data-note" id="shared-dog-note" hidden>הכלב הזה משותף איתך כמטפל/ת. אפשר לצפות בכל הפרטים ולסמן את הפעולות היומיות, אבל לא לערוך או לשתף.</p>
             </header>
 
             <dl class="dog-plan-summary" id="dog-plan-summary" aria-label="פרטי הכלב"></dl>
@@ -257,6 +260,30 @@
             <button class="primary-button account-delete-submit" type="submit">מחיקת החשבון לצמיתות</button>
             <button class="secondary-button account-delete-cancel" id="account-delete-cancel" type="button">ביטול</button>
         </form>
+    </dialog>
+
+    <dialog class="account-delete-dialog" id="dog-share-dialog" aria-labelledby="dog-share-title">
+        <button class="ai-close" id="dog-share-close" type="button" aria-label="סגירה">×</button>
+        <h2 id="dog-share-title">שיתוף <span id="dog-share-dog-name"></span></h2>
+        <p>אפשר לשתף את הכלב עם משתמש רשום. <strong>בעלים משותף</strong> יכול לעשות הכול כמו הבעלים (לערוך, לשתף). <strong>מטפל/ת</strong> (למשל דוגווקר) יכול/ה לצפות בכל הפרטים ולסמן את הפעולות היומיות בלבד. אי אפשר להסיר בעלים אחר: כל בעלים יכול לוותר רק על הבעלות של עצמו, ורק אם נשאר לכלב בעלים נוסף.</p>
+        <form id="dog-share-form">
+            <label class="dog-field">
+                דוא״ל של המשתמש
+                <input name="email" type="email" maxlength="50" autocomplete="off" required>
+            </label>
+            <label class="dog-field">
+                תפקיד
+                <select name="role" required>
+                    <option value="sitter">מטפל/ת (צפייה וסימון פעולות יומיות)</option>
+                    <option value="coowner">בעלים משותף (הרשאות מלאות)</option>
+                </select>
+            </label>
+            <button class="primary-button" type="submit">שיתוף</button>
+        </form>
+        <p class="account-delete-message" id="dog-share-message" role="status" aria-live="polite"></p>
+        <h3>משותף עם</h3>
+        <p id="dog-share-empty" hidden>הכלב עדיין לא משותף עם אף אחד.</p>
+        <ul id="dog-share-list"></ul>
     </dialog>
 
     <dialog class="account-delete-dialog" id="user-update-dialog" aria-labelledby="user-update-title">

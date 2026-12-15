@@ -50,6 +50,13 @@ else changes.
   creates and removes itself; also checks that `foodrecommendation` has a row for every level pair.
 - `tests/db/journal.test.js`: the view `dogjournal` and the function `dogjournal_period()` (sources,
   detail texts, week / month / year boundaries, newest first, other dogs excluded, bad periods).
+- `tests/db/dogaccess.test.js`: the table `dogaccess` (allowed roles, one share per dog and user, foreign keys,
+  cascades) and the function `hand_over_dogs` (oldest co-owner takes over; sitters and sole owners untouched).
+- E2E (`requirements.spec.js`, group "Dog sharing"): the share dialog, a sitter's view and checklist, remove buttons
+  only for sitters, co-owner rights, and the co-owner taking over when the owner gives up the dog.
+- `tests/api/dog-sharing.test.js`: sharing a dog as co-owner or sitter (roles and validation, what each role may do,
+  nobody can remove an owner, leaving a dog, the oldest co-owner becomes owner, a dog is never left without an owner,
+  also when an account is deleted).
 - `tests/api/journal-export.test.js`: `GET /api/dogs/:dogId/journal` (JSON for the screen),
   `GET /api/dogs/:dogId/journal/export` (CSV file), and the `/app/journal` page (login, ownership, bad input).
 - `tests/unit/csv.test.js`: `backend/csv.js` (quoting, BOM, CRLF, formula protection).

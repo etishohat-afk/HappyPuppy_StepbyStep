@@ -595,6 +595,11 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await page.locator('#dog-form .dog-submit').click();
         await expect(page.locator('#dog-update-dialog')).toBeVisible();
         await page.locator('#confirm-dog-update').click();
+        // The dog is called "Rex" before and after the update, so its name can't show that the save
+        // is finished. Wait until the app has swapped the edit form for the updated plan; otherwise
+        // the plan can replace the form again right after the next step opens it (slow in Firefox).
+        await expect(page.locator('#dog-setup')).toBeHidden();
+        await expect(page.locator('#growth-plan')).toBeVisible();
         await expect(page.locator('#program-dog-name')).toHaveText('Rex');
         await page.locator('#menu-update-dog').click();
         await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('מ״ל');
@@ -986,6 +991,182 @@ test.describe('5.3 Dog journal screen: period filter and CSV export (Michal)', (
         await expect(page.locator('#journal-message')).toHaveText('הקובץ הורד.');
         await page.locator('#journal-period').selectOption('week');
         await expect(page.locator('#journal-message')).toHaveText('');
+    });
+});
+
+// Sharing a dog (extension of 5.4.5, not in the spec yet). A single owner who presses "ויתור על הכלב"
+// must be told that it is not possible, and the dog must stay in the account.
+test.describe('Dog sharing: giving up a dog', () => {
+    test('a sole owner who gives up the dog gets an error message and keeps the dog', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+        const dogUrl = page.url();
+
+        // The page asks "are you sure?" first (confirm), and then tells the user it failed (alert).
+        const shown = [];
+        page.on('dialog', async (dialog) => {
+            shown.push({ type: dialog.type(), message: dialog.message() });
+            await dialog.accept();
+        });
+        await page.locator('#menu-leave-dog').click();
+        await expect.poll(() => shown.length).toBe(2);
+        expect(shown[0].type).toBe('confirm');
+        expect(shown[1].type).toBe('alert');
+        expect(shown[1].message).toContain('אין לכלב בעלים נוסף');
+
+        // Nothing changed: still on the dog's plan, and the dog is still there after a reload.
+        await expect(page).toHaveURL(dogUrl);
+        await expect(page.locator('#app-message')).toContainText('אין לכלב בעלים נוסף');
+        await page.reload();
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+    });
+});
+
+// Sharing a dog with other people (extension of 5.4.5, not in the spec yet): the owner shares the
+// dog as a "sitter" (view + tick the daily checklist) or a "co-owner" (same rights as the owner).
+// Several people means several browsers, so each extra person gets their own browser context
+// (their own cookies = their own login).
+test.describe('Dog sharing: sitter and co-owner', () => {
+    // Signs a new person up in a separate browser context and leaves them logged in.
+    async function newPerson(browser, baseURL) {
+        const context = await browser.newContext({ baseURL, locale: 'he-IL' });
+        const page = await context.newPage();
+        const u = uniqueUser();
+        await signUp(page, u);
+        return { context, page, u };
+    }
+
+    // Creates an account without a browser, for a person who only needs to exist to be shared with.
+    async function registerOnly(request) {
+        const u = uniqueUser();
+        const res = await request.post('/api/signup', {
+            data: { ...u, consent: { privacy: true, marketing: false } },
+        });
+        expect(res.status()).toBe(201);
+        return u;
+    }
+
+    // Uses the share dialog (side menu "שיתוף הכלב"). The dialog stays open afterwards.
+    async function shareDog(page, person, role) {
+        const dialog = page.locator('#dog-share-dialog');
+        if (!(await dialog.isVisible())) {
+            await page.locator('#menu-share-dog').click();
+        }
+        await expect(dialog).toBeVisible();
+        await dialog.locator('[name=email]').fill(person.email);
+        await dialog.locator('[name=role]').selectOption(role);
+        await dialog.locator('[type=submit]').click();
+        await expect(page.locator('#dog-share-message')).toContainText(`הכלב שותף עם ${person.name}`);
+    }
+
+    test('a sitter sees the shared dog, ticks the checklist, and cannot edit or share it', async ({ page, browser, baseURL }) => {
+        const sitter = await newPerson(browser, baseURL);
+        try {
+            await signUp(page, uniqueUser());               // the owner
+            await fillDog(page, 'Rex');
+            await expect(page.locator('#growth-plan')).toBeVisible();
+            const dogId = new URL(page.url()).searchParams.get('dogId');
+            await fillDog(sitter.page, 'Buddy');            // the sitter has a dog of their own, too
+            await expect(sitter.page.locator('#growth-plan')).toBeVisible();
+
+            await shareDog(page, sitter.u, 'sitter');
+            await expect(page.locator('#dog-share-list li', { hasText: sitter.u.name })).toContainText('מטפל/ת');
+
+            // The sitter's dog list has both dogs; the shared one is marked.
+            await sitter.page.goto('/app');
+            const picker = sitter.page.locator('#existing-dog-select');
+            await expect(picker.locator('option', { hasText: 'Rex (משותף)' })).toHaveCount(1);
+            await expect(picker.locator('option', { hasText: 'Buddy' })).toHaveCount(1);
+            await picker.selectOption({ label: 'Rex (משותף)' });
+            await expect(sitter.page.locator('#program-dog-name')).toHaveText('Rex');
+
+            // Read-only plan: a note, no edit, no sharing; giving up their access stays possible.
+            await expect(sitter.page.locator('#shared-dog-note')).toBeVisible();
+            await expect(sitter.page.locator('#menu-update-dog')).toBeDisabled();
+            await expect(sitter.page.locator('#menu-share-dog')).toBeDisabled();
+            await expect(sitter.page.locator('#menu-leave-dog')).toBeEnabled();
+
+            // The sitter can tick the daily checklist (and the same menu rules apply on that page).
+            await sitter.page.locator('#menu-update-actions').click();
+            await expect(sitter.page.locator('#checklist-form')).toBeVisible();
+            await expect(sitter.page.locator('#menu-update-dog')).toBeDisabled();
+            await expect(sitter.page.locator('#menu-share-dog')).toBeDisabled();
+            await sitter.page.locator('#activity-items input[type="checkbox"]').first().check();
+            await sitter.page.locator('#save-checklist').click();
+            await expect(sitter.page.locator('#checklist-message')).toContainText('הפעילויות נשמרו');
+
+            // The owner sees what the sitter ticked.
+            await page.goto(`/app/actions?dogId=${dogId}`);
+            await expect(page.locator('#activity-items input[type="checkbox"]').first()).toBeChecked();
+
+            // The journal page also locks edit and share for the sitter.
+            await sitter.page.goto(`/app/journal?dogId=${dogId}`);
+            await expect(sitter.page.locator('#journal-dog-name')).toHaveText('Rex');
+            await expect(sitter.page.locator('#menu-update-dog')).toBeDisabled();
+            await expect(sitter.page.locator('#menu-share-dog')).toBeDisabled();
+        } finally {
+            await sitter.context.close();
+        }
+    });
+
+    test('only sitters can be removed from the share list; owner and co-owner have no remove button', async ({ page, request }) => {
+        const coowner = await registerOnly(request);
+        const sitter = await registerOnly(request);
+        await signUp(page, uniqueUser());
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#growth-plan')).toBeVisible();
+
+        await shareDog(page, coowner, 'coowner');
+        await shareDog(page, sitter, 'sitter');
+
+        // Three rows (owner, co-owner, sitter), and a remove button only on the sitter's row.
+        const rows = page.locator('#dog-share-list li');
+        await expect(rows).toHaveCount(3);
+        await expect(rows.nth(0)).toContainText('בעלים');
+        await expect(page.locator('#dog-share-list li button')).toHaveCount(1);
+        await expect(rows.filter({ hasText: coowner.name }).locator('button')).toHaveCount(0);
+        await expect(rows.filter({ hasText: sitter.name }).locator('button')).toHaveCount(1);
+
+        await rows.filter({ hasText: sitter.name }).locator('button').click();
+        await expect(page.locator('#dog-share-message')).toHaveText('השיתוף הוסר.');
+        await expect(rows).toHaveCount(2);
+        await expect(page.locator('#dog-share-list li button')).toHaveCount(0);
+    });
+
+    test('a co-owner has the owner\'s rights, and when the owner gives up the dog the co-owner becomes the owner', async ({ page, browser, baseURL }) => {
+        const co = await newPerson(browser, baseURL);
+        try {
+            await signUp(page, uniqueUser());               // the owner
+            await fillDog(page, 'Rex');
+            await expect(page.locator('#growth-plan')).toBeVisible();
+            await shareDog(page, co.u, 'coowner');
+            await page.locator('#dog-share-close').click();
+
+            // The co-owner sees the dog as their own: no sitter note, edit and share are enabled.
+            await co.page.goto('/app');
+            await expect(co.page.locator('#program-dog-name')).toHaveText('Rex');
+            await expect(co.page.locator('#shared-dog-note')).toBeHidden();
+            await expect(co.page.locator('#menu-update-dog')).toBeEnabled();
+            await expect(co.page.locator('#menu-share-dog')).toBeEnabled();
+
+            // The owner gives up the dog (there is a co-owner, so it is allowed) and has no dog left.
+            page.once('dialog', (dialog) => dialog.accept());          // "are you sure?"
+            await page.locator('#menu-leave-dog').click();
+            await expect(page).toHaveURL(/\/app$/);
+            await expect(page.locator('#dog-setup')).toBeVisible();
+
+            // The former co-owner now owns the dog alone: the share list shows only them.
+            await co.page.reload();
+            await expect(co.page.locator('#program-dog-name')).toHaveText('Rex');
+            await co.page.locator('#menu-share-dog').click();
+            await expect(co.page.locator('#dog-share-list li')).toHaveCount(1);
+            await expect(co.page.locator('#dog-share-list li')).toContainText(co.u.name);
+            await expect(co.page.locator('#dog-share-empty')).toBeVisible();
+        } finally {
+            await co.context.close();
+        }
     });
 });
 
