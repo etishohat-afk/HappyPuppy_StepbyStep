@@ -687,9 +687,9 @@ test.describe('5.1 New puppy parent (Naama)', () => {
     });
 });
 
-// Persona 3: Michal, the experienced owner (spec 4.2 and 5.3). The journal screen: view the last
+// Persona 3: Shani, the experienced owner (spec 4.2 and 5.3). The journal screen: view the last
 // week / month / year and download it as a CSV file.
-test.describe('5.3 Dog journal screen: period filter and CSV export (Michal)', () => {
+test.describe('5.3 Dog journal screen: period filter and CSV export (Shani)', () => {
     const HEADER = '\uFEFF"תאריך","סוג","אירוע","פרטים"';
 
     // Signs up, creates a dog and waits for its plan page. Returns the dog id from the URL.
@@ -1204,7 +1204,7 @@ test.describe('Dog sharing: sitter and co-owner', () => {
 // ---- Not implemented yet (no screen / route / SQL wiring in the app). ----
 // Each entry becomes a test that is skipped on purpose (`test.fixme`). When you build one of
 // these features, delete its line here and write a real test for it above, in the same style
-// (name starting with the requirement ID). Personas: 5.1 Naama, 5.2 Daniel, 5.3 Michal, 5.4 Uri.
+// (name starting with the requirement ID). Personas: 5.1 Naama, 5.2 Daniel, 5.3 Shani, 5.4 Uri.
 const NOT_IMPLEMENTED = [
     '5.1.3 reminders for vaccinations, treatments, feeding and weighing',
     '5.1.5 alert when an important action was not done on time',
