@@ -446,6 +446,15 @@ input:focus-visible {
     margin: 16px 0;
 }
 
+.journal-period-field {
+    width: min(260px, 100%);
+    margin: 0;
+}
+
+.journal-period-field select {
+    width: 100%;
+}
+
 .journal-controls[hidden],
 .journal-table-wrap[hidden],
 .journal-empty[hidden],
@@ -473,6 +482,16 @@ input:focus-visible {
 
 .journal-table td:first-child {
     white-space: nowrap;
+}
+
+.journal-date,
+.journal-time {
+    display: block;
+}
+
+.journal-time {
+    direction: ltr;
+    text-align: right;
 }
 
 .journal-empty,
@@ -2168,6 +2187,69 @@ body.app-layout {
 @media (max-width: 700px) {
     body.app-layout {
         display: block;
+    }
+
+    .journal-controls {
+        display: grid;
+        grid-template-columns: 1fr;
+        align-items: stretch;
+    }
+
+    .journal-period-field {
+        width: 100%;
+    }
+
+    #journal-export-button {
+        width: 100%;
+        margin: 0;
+    }
+
+    .journal-table-wrap {
+        overflow-x: visible;
+    }
+
+    .journal-table {
+        table-layout: fixed;
+        font-size: 12px;
+    }
+
+    .journal-table th,
+    .journal-table td {
+        padding: 7px 4px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .journal-table th {
+        height: 44px;
+        font-size: 11px;
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: normal;
+    }
+
+    .journal-table th:nth-child(1),
+    .journal-table td:nth-child(1) {
+        width: 24%;
+    }
+
+    .journal-table th:nth-child(2),
+    .journal-table td:nth-child(2) {
+        width: 20%;
+    }
+
+    .journal-table th:nth-child(3),
+    .journal-table td:nth-child(3) {
+        width: 28%;
+    }
+
+    .journal-table th:nth-child(4),
+    .journal-table td:nth-child(4) {
+        width: 28%;
+    }
+
+    .journal-table td:first-child {
+        white-space: normal;
     }
 
     .app-sidebar {

@@ -22,7 +22,7 @@
             <button class="app-menu-item" id="menu-update-user" type="button">עדכון פרטי משתמש</button>
             <button class="app-menu-item" id="menu-update-dog" type="button" disabled>עדכון פרטי כלב</button>
             <button class="app-menu-item" id="menu-share-dog" type="button" disabled>שיתוף הכלב</button>
-            <button class="app-menu-item app-menu-danger" id="menu-leave-dog" type="button" disabled>ויתור על הכלב</button>
+            <button class="app-menu-item app-menu-danger" id="menu-leave-dog" type="button" disabled>הסרת מעקב על הכלב</button>
             <button class="app-menu-item" id="menu-add-dog" type="button">הוספת כלב</button>
             <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
             <button class="app-menu-item" id="menu-journal" type="button" disabled>יומן הכלב</button>
@@ -323,6 +323,23 @@
         <div class="dog-update-actions">
             <button class="primary-button" id="confirm-dog-update" type="button">שמירת שינויים</button>
             <button class="secondary-button" id="cancel-dog-update" type="button">חזרה לעדכון פרטי הכלב</button>
+        </div>
+    </dialog>
+
+    <dialog class="account-delete-dialog dog-update-dialog" id="leave-dog-confirm-dialog" aria-labelledby="leave-dog-confirm-title">
+        <h2 id="leave-dog-confirm-title">הסרת מעקב על הכלב</h2>
+        <p id="leave-dog-confirm-message"></p>
+        <div class="dog-update-actions">
+            <button class="primary-button" id="confirm-leave-dog" type="button">הסר מעקב</button>
+            <button class="secondary-button" id="cancel-leave-dog" type="button">ביטול</button>
+        </div>
+    </dialog>
+
+    <dialog class="account-delete-dialog dog-update-dialog" id="leave-dog-result-dialog" aria-labelledby="leave-dog-result-title">
+        <h2 id="leave-dog-result-title">לא ניתן להסיר את המעקב</h2>
+        <p id="leave-dog-result-message"></p>
+        <div class="dog-update-actions">
+            <button class="primary-button" id="close-leave-dog-result" type="button">סגור</button>
         </div>
     </dialog>
 
