@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f8f6ef">
+    <title>Happy Puppy | התזכורות שלי</title>
+    <link rel="stylesheet" href="/index.css">
+    <script src="/reminder-notifications.js" defer></script>
+    <script src="/reminders.js" defer></script>
+</head>
+
+<body class="app-layout">
+    <aside class="app-sidebar" id="app-sidebar" aria-label="תפריט ראשי">
+        <div class="app-sidebar-heading">
+            <span class="app-sidebar-title">תפריט</span>
+            <button class="app-menu-close" id="app-menu-close" type="button" aria-label="סגירת התפריט">×</button>
+        </div>
+        <nav class="app-menu" aria-label="ניווט באפליקציה">
+            <button class="app-menu-item" id="menu-update-user" type="button">עדכון פרטי משתמש</button>
+            <button class="app-menu-item" id="menu-update-dog" type="button" disabled>עדכון פרטי כלב</button>
+            <button class="app-menu-item" id="menu-share-dog" type="button" disabled>שיתוף הכלב</button>
+            <button class="app-menu-item app-menu-danger" id="menu-leave-dog" type="button" disabled>הסרת מעקב על הכלב</button>
+            <button class="app-menu-item" id="menu-add-dog" type="button">הוספת כלב</button>
+            <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
+            <button class="app-menu-item" id="menu-journal" type="button" disabled>יומן הכלב</button>
+            <button class="app-menu-item" id="menu-reminders" type="button" disabled aria-current="page">התזכורות שלי</button>
+            <button class="app-menu-item app-menu-danger" id="menu-delete-account" type="button">ביטול רישום לאפליקציה</button>
+            <button class="app-menu-item" id="menu-ai-assistant" type="button">עוזר AI</button>
+            <button class="app-menu-item app-menu-logout" id="logout-button" type="button">יציאה מהחשבון</button>
+        </nav>
+    </aside>
+    <button class="app-menu-backdrop" id="app-menu-backdrop" type="button" aria-label="סגירת התפריט" tabindex="-1"></button>
+    <main class="page-shell">
+        <header class="site-header">
+            <button class="app-menu-toggle" id="app-menu-toggle" type="button" aria-label="פתיחת התפריט"
+                aria-controls="app-sidebar" aria-expanded="false">
+                <span aria-hidden="true">☰</span>
+            </button>
+            <a class="brand" href="/app" aria-label="Happy Puppy">
+                <span class="brand-mark" aria-hidden="true"><img src="/Puf1.png" alt=""></span>
+                <span>happy puppy</span>
+            </a>
+            <button class="secondary-button app-logout" id="header-logout-button" type="button">יציאה</button>
+        </header>
+
+        <section class="checklist-page reminders-page" aria-labelledby="reminders-title">
+            <p class="eyebrow">מעקב אישי</p>
+            <h1 id="reminders-title">התזכורות שלי</h1>
+            <p class="checklist-hint">התזכורות יוצגו בחלון בתוך האפליקציה כשהיא פתוחה. הן אינן נשלחות למייל או לטלפון.</p>
+
+            <div class="reminder-dog-picker" id="reminder-dog-picker" hidden>
+                <label class="dog-field" for="reminder-dog-select">
+                    בחירת כלב
+                    <select id="reminder-dog-select" required></select>
+                </label>
+            </div>
+
+            <form class="reminders-form" id="create-reminder-form" hidden>
+                <h2>יצירת תזכורת</h2>
+                <label class="dog-field" for="reminder-type">
+                    הזכר לי
+                    <select id="reminder-type" name="reminderId" required>
+                        <option value="">בחרו תזכורת</option>
+                    </select>
+                </label>
+
+                <div class="reminder-target-wrap" id="reminder-target-wrap" hidden>
+                    <label class="dog-field" for="reminder-target-select">
+                        <span id="reminder-target-label">בחירת פעולה</span>
+                        <select id="reminder-target-select"></select>
+                    </label>
+                    <p class="reminder-form-hint" id="reminder-target-hint" hidden></p>
+                </div>
+
+                <fieldset class="reminder-kind-field">
+                    <legend>סוג התזכורת</legend>
+                    <label class="dog-checkbox">
+                        <input type="radio" name="reminderKind" value="once" checked>
+                        <span>חד פעמית</span>
+                    </label>
+                    <label class="dog-checkbox">
+                        <input type="radio" name="reminderKind" value="recurring">
+                        <span>קבועה</span>
+                    </label>
+                </fieldset>
+
+                <fieldset class="reminder-schedule" id="reminder-once-fields">
+                    <legend>בחירת תאריך ושעה</legend>
+                    <label class="dog-field">
+                        תאריך
+                        <input id="reminder-once-date" name="onceDate" type="date" required>
+                    </label>
+                    <label class="dog-field">
+                        שעה
+                        <input id="reminder-once-time" name="onceTime" type="time" required>
+                    </label>
+                </fieldset>
+
+                <fieldset class="reminder-schedule" id="reminder-recurring-fields" disabled>
+                    <legend>ימים ושעות קבועים</legend>
+                    <div class="reminder-days">
+                        <label class="dog-checkbox"><input type="checkbox" name="days" value="1"><span>יום שני</span></label>
+                        <label class="dog-checkbox"><input type="checkbox" name="days" value="2"><span>יום שלישי</span></label>
+                        <label class="dog-checkbox"><input type="checkbox" name="days" value="3"><span>יום רביעי</span></label>
+                        <label class="dog-checkbox"><input type="checkbox" name="days" value="4"><span>יום חמישי</span></label>
+                        <label class="dog-checkbox"><input type="checkbox" name="days" value="5"><span>יום שישי</span></label>
+                        <label class="dog-checkbox"><input type="checkbox" name="days" value="6"><span>שבת</span></label>
+                        <label class="dog-checkbox"><input type="checkbox" name="days" value="7"><span>יום ראשון</span></label>
+                    </div>
+                    <div class="reminder-time-list" id="reminder-time-list">
+                        <label class="dog-field reminder-time-field">
+                            שעה
+                            <input type="time" name="times" required>
+                        </label>
+                    </div>
+                    <button class="secondary-button reminder-add-time" id="add-reminder-time" type="button">הוספת שעה</button>
+                    <p class="reminder-form-hint">התזכורת תמשיך עד למחיקה ידנית.</p>
+                </fieldset>
+
+                <button class="primary-button reminder-submit" id="create-reminder-button" type="submit">צור תזכורת</button>
+                <p class="checklist-message" id="reminder-form-message" role="status" aria-live="polite"></p>
+            </form>
+
+            <section class="reminders-list-section" aria-labelledby="reminders-list-title">
+                <h2 id="reminders-list-title">התזכורות שנשמרו</h2>
+                <p class="reminders-empty" id="reminders-empty" hidden>עדיין לא יצרתם תזכורות לכלב הזה.</p>
+                <ul class="reminders-list" id="reminders-list"></ul>
+            </section>
+            <p class="checklist-message" id="reminders-message" role="status" aria-live="polite"></p>
+            <a class="secondary-button checklist-back" id="back-to-plan" href="/app" hidden>חזרה לתוכנית האישית</a>
+        </section>
+
+        <footer class="site-footer">
+            <span>נוצר באהבה לכלבים <span aria-hidden="true">♥</span></span>
+            <span>Happy Puppy</span>
+        </footer>
+    </main>
+</body>
+
+</html>

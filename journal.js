@@ -52,6 +52,9 @@ document.querySelector("#menu-update-actions").addEventListener("click", () => {
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(dogId)}`);
 });
 document.querySelector("#menu-journal").addEventListener("click", closeMenu);
+document.querySelector("#menu-reminders").addEventListener("click", () => {
+    window.location.assign(`/app/reminders?dogId=${encodeURIComponent(dogId)}`);
+});
 
 logoutButtons.forEach((button) => {
     button.addEventListener("click", async () => {
@@ -127,6 +130,8 @@ async function loadJournal() {
     document.querySelector("#journal-dog-name").textContent = data.dog.name;
     document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(data.dog.id)}`;
     document.querySelector("#back-to-plan").hidden = false;
+    document.querySelector("#menu-reminders").disabled = false;
+    window.HappyPuppyReminderNotifications.setDogId(data.dog.id);
     for (const id of ["#menu-update-actions", "#menu-journal", "#menu-leave-dog"]) {
         document.querySelector(id).disabled = false;
     }

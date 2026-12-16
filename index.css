@@ -2332,6 +2332,254 @@ body.app-layout {
     }
 }
 
+.reminders-plan-action {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+}
+
+.reminders-plan-action .primary-button {
+    width: min(100%, 360px);
+}
+
+.reminders-form,
+.reminders-form[hidden],
+.reminder-target-wrap[hidden],
+.reminder-schedule[hidden] {
+    display: none;
+}
+
+.reminders-form:not([hidden]) {
+    display: grid;
+}
+
+.reminders-form {
+    gap: 14px;
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 0 8px 26px rgba(50, 62, 46, 0.06);
+}
+
+.reminders-form h2,
+.reminders-list-section h2 {
+    margin: 0;
+    font-size: 19px;
+}
+
+.reminder-kind-field,
+.reminder-schedule {
+    min-width: 0;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid #e0e4dc;
+    border-radius: 8px;
+}
+
+.reminder-kind-field legend,
+.reminder-schedule legend {
+    padding: 0 4px;
+    color: #536157;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.reminder-kind-field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 22px;
+}
+
+.reminder-schedule:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.reminder-days {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 12px;
+}
+
+.reminder-time-list {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 8px;
+}
+
+.reminder-time-field {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+}
+
+.reminder-time-field > span {
+    grid-column: 1 / -1;
+}
+
+.reminder-time-field input {
+    grid-column: 1;
+}
+
+.reminder-remove-time {
+    grid-column: 2;
+    min-height: 44px;
+}
+
+.reminder-add-time {
+    grid-column: 1 / -1;
+    justify-self: start;
+}
+
+.reminder-form-hint {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.reminder-submit {
+    width: 100%;
+}
+
+.reminders-list-section {
+    margin-top: 28px;
+}
+
+.reminders-empty {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.reminders-list {
+    display: grid;
+    gap: 12px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.reminder-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+}
+
+.reminder-card-details {
+    min-width: 0;
+}
+
+.reminder-card h3,
+.reminder-card p {
+    margin: 0;
+}
+
+.reminder-card h3 {
+    margin-bottom: 4px;
+    font-size: 16px;
+}
+
+.reminder-card p {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.reminder-card .reminder-card-schedule {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.reminder-delete {
+    flex: 0 0 auto;
+    color: #8d3936;
+}
+
+.reminder-alert-dialog {
+    width: min(380px, calc(100% - 32px));
+    max-width: 100%;
+    max-height: min(90vh, 700px);
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    color: var(--ink);
+    background: var(--card);
+    box-shadow: 0 20px 70px rgba(23, 35, 24, 0.28);
+    text-align: center;
+}
+
+.reminder-alert-dialog::backdrop {
+    background: rgba(26, 34, 27, 0.56);
+}
+
+.reminder-alert-dialog h2 {
+    margin: 0 0 12px;
+}
+
+.reminder-alert-dialog img {
+    display: block;
+    width: min(180px, 60%);
+    max-height: 200px;
+    margin: 0 auto 12px;
+    object-fit: contain;
+    border-radius: 12px;
+}
+
+.reminder-alert-message {
+    margin: 0 0 10px;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.reminder-alert-error {
+    min-height: 1.4em;
+    margin: 0;
+    color: #a33131;
+    font-size: 13px;
+}
+
+.reminder-alert-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.reminder-alert-actions button {
+    min-height: 48px;
+}
+
+@media (max-width: 520px) {
+    .reminders-form {
+        padding: 14px;
+    }
+
+    .reminder-days {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .reminder-card {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .reminder-delete {
+        width: 100%;
+    }
+
+    .reminder-schedule:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Hides the plan/dog picker while "update dog" or "add dog" opened from another page is loading. */
 .menu-action-pending .growth-plan,
 .menu-action-pending .existing-dogs {
