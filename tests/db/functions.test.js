@@ -37,11 +37,11 @@ test('seed: demo users can sign in and have no dog associations', async () => {
            FROM public.users u
           WHERE u.user_email = ANY($1)
           ORDER BY u.user_email`,
-        [['roy.demo@example.com', 'eti.demo@example.com']]
+        [['roy@gmail.com', 'eti@gmail.com']]
     );
     assert.deepEqual(rows.map(({ user_name, user_email }) => [user_name, user_email]), [
-        ['Eti Demo', 'eti.demo@example.com'],
-        ['Roy Demo', 'roy.demo@example.com'],
+        ['אתי', 'eti@gmail.com'],
+        ['רועי', 'roy@gmail.com'],
     ]);
     for (const user of rows) {
         assert.match(user.user_password_hash, /^[a-f0-9]{128}$/);
