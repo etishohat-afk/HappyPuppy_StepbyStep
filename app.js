@@ -101,6 +101,9 @@ function addOption(select, value, label) {
 
 function addSummaryItem(label, value) {
     const item = document.createElement("div");
+    if (["מין", "כלב ראשון", "מסורס/מעוקרת"].includes(label)) {
+        item.className = "plan-summary-compact";
+    }
     const term = document.createElement("dt");
     const description = document.createElement("dd");
     term.textContent = label;
@@ -307,6 +310,23 @@ async function openDogEditor(dogId) {
     if (!profileResponse.ok) throw new Error(profile.error || "Could not load dog profile");
 
     const dog = profile.dog;
+    const updatedNote = document.querySelector("#dog-updated-note");
+    if (dog.updatedAt) {
+        const date = new Date(dog.updatedAt);
+        const dateText = new Intl.DateTimeFormat("he-IL", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+        }).format(date);
+        updatedNote.textContent = `עודכן לאחרונה ב ${dateText}${dog.updatedByName ? ` ע"י ${dog.updatedByName}` : ""}`;
+        updatedNote.hidden = false;
+    } else {
+        updatedNote.textContent = "";
+        updatedNote.hidden = true;
+    }
     editingDogId = dog.id;
     dogForm.elements.name.value = dog.name;
     dogType.value = dog.type;

@@ -11,6 +11,8 @@ class, so the data does not need to be accurate or complete.
 - Don't spend effort on medical, veterinary or nutritional accuracy. Mark made-up
   values as mock/placeholder in a comment.
 - Keep things simple and easy to explain in a presentation.
+- This application is aimed to work on mobile phones. Treat mobile phone
+  layouts and touch-friendly interactions as the primary design and testing target.
 
 ## Tests
 

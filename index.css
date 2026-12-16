@@ -605,6 +605,22 @@ input:focus-visible {
     text-decoration: none;
 }
 
+.checklist-back {
+    min-height: 44px;
+    width: 150px;
+    padding: 0 17px;
+}
+
+.dog-updated-note {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.user-update-submit {
+    width: 100%;
+}
+
 .dog-edit-back {
     grid-column: 1 / -1;
     width: 100%;
@@ -1345,6 +1361,24 @@ input:focus-visible {
 
     .checklist-actions button {
         width: 100%;
+    }
+
+    .checklist-back {
+        width: 100%;
+        margin-top: 12px;
+    }
+
+    .dog-plan-summary {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .dog-plan-summary > div {
+        grid-column: span 3;
+    }
+
+    .dog-plan-summary > .plan-summary-compact {
+        grid-column: span 2;
+        min-height: 68px;
     }
 
     .dog-setup-intro {
