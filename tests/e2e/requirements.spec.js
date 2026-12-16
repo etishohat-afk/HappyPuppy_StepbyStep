@@ -813,6 +813,9 @@ test.describe('5.3 Dog journal screen: period filter and CSV export (Michal)', (
         await expect(select.locator('option')).toHaveText(['שבוע אחרון', 'חודש אחרון', 'שנה אחרונה']);
         await expect(select).toHaveValue('month');
         await expect(page.locator('#journal-export-button')).toBeEnabled();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator('.journal-period-field')).toHaveCSS('width', '358px');
+        await expect(page.locator('#journal-export-button')).toHaveCSS('width', '358px');
     });
 
     test('5.3.2 a dog without entries shows an empty-state note, not an empty table', async ({ page }) => {
@@ -833,7 +836,8 @@ test.describe('5.3 Dog journal screen: period filter and CSV export (Michal)', (
         await expect(page.locator('#journal-table thead th')).toHaveText(['תאריך', 'סוג', 'אירוע', 'פרטים']);
         const first = rows.first().locator('td');
         await expect(first).toHaveCount(4);
-        await expect(first.nth(0)).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+        await expect(first.nth(0).locator('.journal-date')).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
+        await expect(first.nth(0).locator('.journal-time')).toHaveText(/^\d{2}:\d{2}$/);
         await expect(first.nth(1)).toHaveText('פעילות');
         await expect(page.locator('#journal-count')).toHaveText(`${await rows.count()} רשומות`);
     });
@@ -1016,7 +1020,7 @@ test.describe('5.3 Dog journal screen: period filter and CSV export (Michal)', (
     });
 });
 
-// Sharing a dog (extension of 5.4.5, not in the spec yet). A single owner who presses "ויתור על הכלב"
+// Sharing a dog (extension of 5.4.5, not in the spec yet). A single owner who presses "הסרת מעקב על הכלב"
 // must be told that it is not possible, and the dog must stay in the account.
 test.describe('Dog sharing: giving up a dog', () => {
     test('a sole owner who gives up the dog gets an error message and keeps the dog', async ({ page }) => {
@@ -1026,17 +1030,14 @@ test.describe('Dog sharing: giving up a dog', () => {
         await expect(page.locator('#growth-plan')).toBeVisible();
         const dogUrl = page.url();
 
-        // The page asks "are you sure?" first (confirm), and then tells the user it failed (alert).
-        const shown = [];
-        page.on('dialog', async (dialog) => {
-            shown.push({ type: dialog.type(), message: dialog.message() });
-            await dialog.accept();
-        });
+        // Styled confirmation and result dialogs replace the native confirm/alert pop-ups.
         await page.locator('#menu-leave-dog').click();
-        await expect.poll(() => shown.length).toBe(2);
-        expect(shown[0].type).toBe('confirm');
-        expect(shown[1].type).toBe('alert');
-        expect(shown[1].message).toContain('אין לכלב בעלים נוסף');
+        await expect(page.locator('#leave-dog-confirm-dialog')).toBeVisible();
+        await expect(page.locator('#leave-dog-confirm-message')).toContainText('Rex');
+        await page.locator('#confirm-leave-dog').click();
+        await expect(page.locator('#leave-dog-result-dialog')).toBeVisible();
+        await expect(page.locator('#leave-dog-result-message')).toContainText('אין לכלב בעלים נוסף');
+        await page.locator('#close-leave-dog-result').click();
 
         // Nothing changed: still on the dog's plan, and the dog is still there after a reload.
         await expect(page).toHaveURL(dogUrl);

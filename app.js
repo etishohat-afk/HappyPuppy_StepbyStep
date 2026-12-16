@@ -554,15 +554,32 @@ dogShareForm.addEventListener("submit", async (event) => {
     }
 });
 
-// ---- Giving up the dog (side menu "ויתור על הכלב") ----
+// ---- Giving up the dog (side menu "הסרת מעקב על הכלב") ----
 // Sitters and co-owners just lose their access. The owner can give up only if the dog has a
 // co-owner, who then becomes the owner; otherwise the server answers 409 and we show why.
+const leaveDogConfirmDialog = document.querySelector("#leave-dog-confirm-dialog");
+const leaveDogConfirmMessage = document.querySelector("#leave-dog-confirm-message");
+const leaveDogResultDialog = document.querySelector("#leave-dog-result-dialog");
+const leaveDogResultMessage = document.querySelector("#leave-dog-result-message");
+
+document.querySelector("#cancel-leave-dog").addEventListener("click", () => leaveDogConfirmDialog.close());
+document.querySelector("#close-leave-dog-result").addEventListener("click", () => leaveDogResultDialog.close());
+
 document.querySelector("#menu-leave-dog").addEventListener("click", async () => {
     if (currentDogId === null) return;
     closeMenu();
     if (!(await confirmDiscardDogForm())) return;
     const dogName = document.querySelector("#program-dog-name").textContent;
-    if (!window.confirm(`לוותר על הגישה ל${dogName}? הכלב יוסר מהחשבון שלך.`)) return;
+    leaveDogConfirmMessage.textContent =
+        `להסיר את המעקב על ${dogName}? הכלב יוסר מהחשבון שלך.`;
+    leaveDogConfirmDialog.showModal();
+});
+
+document.querySelector("#confirm-leave-dog").addEventListener("click", async () => {
+    if (currentDogId === null) return;
+    leaveDogConfirmDialog.close();
+    const confirmButton = document.querySelector("#confirm-leave-dog");
+    confirmButton.disabled = true;
     try {
         const response = await fetch(`/api/dogs/${encodeURIComponent(currentDogId)}/leave`, { method: "POST" });
         const data = await response.json().catch(() => ({}));
@@ -570,13 +587,14 @@ document.querySelector("#menu-leave-dog").addEventListener("click", async () => 
             window.location.replace("/");
             return;
         }
-        if (!response.ok) throw new Error(data.error || "לא ניתן לוותר על הכלב.");
+        if (!response.ok) throw new Error(data.error || "לא ניתן להסיר את המעקב על הכלב.");
         window.location.assign("/app");
     } catch (error) {
-        // appMessage is a small line at the top of the page and is easy to miss when the plan is
-        // scrolled, so a failed "leave" (for example a sole owner) is also shown in a pop-up.
         appMessage.textContent = error.message;
-        window.alert(error.message);
+        leaveDogResultMessage.textContent = error.message;
+        leaveDogResultDialog.showModal();
+    } finally {
+        confirmButton.disabled = false;
     }
 });
 

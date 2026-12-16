@@ -1255,7 +1255,7 @@ app.post('/api/dogs/:dogId/leave', async (req, res, next) => {
                 await client.query('ROLLBACK');
                 inTransaction = false;
                 return res.status(409).json({
-                    error: 'אי אפשר לוותר על הבעלות: אין לכלב בעלים נוסף. הוסיפו בעלים משותף ואז נסו שוב.',
+                    error: 'אי אפשר להסיר את המעקב על הבעלות: אין לכלב בעלים נוסף. הוסיפו בעלים משותף ואז נסו שוב.',
                 });
             }
             const newOwner = coowners[0].dogacc_userid;

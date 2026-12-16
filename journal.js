@@ -82,9 +82,21 @@ function renderEntries(entries) {
     rowsBody.replaceChildren(...entries.map((entry) => {
         const row = document.createElement("tr");
         row.dataset.source = entry.source;
-        for (const value of [entry.date, entry.type, entry.event, entry.detail]) {
+        const dateParts = String(entry.date ?? "").trim().split(/\s+/);
+        const values = [dateParts, entry.type, entry.event, entry.detail];
+        for (const value of values) {
             const cell = document.createElement("td");
-            cell.textContent = value ?? "";
+            if (Array.isArray(value)) {
+                const dateLine = document.createElement("span");
+                dateLine.className = "journal-date";
+                dateLine.textContent = value[0] || "";
+                const timeLine = document.createElement("span");
+                timeLine.className = "journal-time";
+                timeLine.textContent = value[1] || "";
+                cell.append(dateLine, timeLine);
+            } else {
+                cell.textContent = value ?? "";
+            }
             row.append(cell);
         }
         return row;

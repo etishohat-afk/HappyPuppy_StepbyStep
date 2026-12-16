@@ -791,7 +791,7 @@ INSERT INTO public.dogmedications (dogmed_id, dogmed_dogid, dogmed_medication, d
 --
 
 -- 1 row(s) for public.dogs
-INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_updatedby, dog_activitylevel, dog_ismale, dog_isspayed) VALUES ('1', '1', 'לאקי', '4', '35.00', '2018-01-01', '0', '0', '1', '2026-11-15 20:02:45.370755', '1', '2', '1', '1');
+INSERT INTO public.dogs (dog_id, dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst, dog_isspecialneeds, dog_isactive, dog_updatedt, dog_updatedby, dog_activitylevel, dog_ismale, dog_isspayed) VALUES ('1', '1', 'פוף', '4', '35.00', '2018-01-01', '0', '0', '1', '2026-11-15 20:02:45.370755', '1', '2', '1', '1');
 
 
 --
@@ -971,7 +971,7 @@ INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_
 --
 
 -- 1 row(s) for public.users
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכל', '0502225555', 'Michal@gmail.com', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'מיכל', '0502225555', 'Shani@gmail.com', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
 
 
 --
