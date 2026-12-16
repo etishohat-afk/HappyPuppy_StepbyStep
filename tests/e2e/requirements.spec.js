@@ -1087,6 +1087,7 @@ test.describe('Dog sharing: sitter and co-owner', () => {
     test('a sitter sees the shared dog, ticks the checklist, and cannot edit or share it', async ({ page, browser, baseURL }) => {
         const sitter = await newPerson(browser, baseURL);
         try {
+            await page.setViewportSize({ width: 390, height: 844 });
             await signUp(page, uniqueUser());               // the owner
             await fillDog(page, 'Rex');
             await expect(page.locator('#growth-plan')).toBeVisible();
@@ -1096,6 +1097,13 @@ test.describe('Dog sharing: sitter and co-owner', () => {
 
             await shareDog(page, sitter.u, 'sitter');
             await expect(page.locator('#dog-share-list li', { hasText: sitter.u.name })).toContainText('מטפל/ת');
+            const roleFieldBox = await page.locator('#dog-share-form [name=role]').boundingBox();
+            const shareButtonBox = await page.locator('#dog-share-form [type=submit]').boundingBox();
+            expect(shareButtonBox.y).toBeGreaterThanOrEqual(roleFieldBox.y + roleFieldBox.height);
+            await expect(page.locator('#dog-share-back')).toBeVisible();
+            await page.locator('#dog-share-back').click();
+            await expect(page.locator('#dog-share-dialog')).toBeHidden();
+            await expect(page.locator('#growth-plan')).toBeVisible();
 
             // The sitter's dog list has both dogs; the shared one is marked.
             await sitter.page.goto('/app');
