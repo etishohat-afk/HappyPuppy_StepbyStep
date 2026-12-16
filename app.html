@@ -64,6 +64,7 @@
                 <div>
                     <p class="eyebrow">השלב הבא</p>
                     <h2 id="dog-setup-title">ספרו לנו על הכלב שלכם</h2>
+                    <p class="dog-updated-note" id="dog-updated-note" hidden></p>
                 </div>
             </div>
             <p class="intro dog-setup-intro">מלאו את הפרטים כדי שנתאים את החוויה לכלב שלכם.</p>
@@ -303,15 +304,15 @@
                 <input name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="05[0-9]{8}" autocomplete="tel" required>
             </label>
             <label class="dog-field">
-                סיסמה חדשה (השאירו ריק כדי לא לשנות)
-                <input name="newPassword" type="password" maxlength="128" autocomplete="new-password">
-            </label>
-            <label class="dog-field">
                 סיסמה נוכחית (נדרשת לשינוי דוא״ל או סיסמה)
                 <input name="currentPassword" type="password" maxlength="128" autocomplete="current-password">
             </label>
+            <label class="dog-field">
+                סיסמה חדשה (השאירו ריק כדי לא לשנות)
+                <input name="newPassword" type="password" maxlength="128" autocomplete="new-password">
+            </label>
             <p class="account-delete-message" id="user-update-message" role="status" aria-live="polite"></p>
-            <button class="primary-button" type="submit">שמירת שינויים</button>
+            <button class="primary-button user-update-submit" type="submit">שמירת שינויים</button>
             <button class="secondary-button account-delete-cancel" id="user-update-cancel" type="button">ביטול</button>
         </form>
     </dialog>

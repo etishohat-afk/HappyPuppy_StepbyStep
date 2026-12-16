@@ -456,9 +456,12 @@ app.get('/api/dogs/:dogId/profile', async (req, res, next) => {
                     d.dog_birthdate::text AS birthdate, d.dog_isfirst = 1 AS "isFirst",
                     d.dog_isspecialneeds = 1 AS "hasSpecialNeeds",
                     d.dog_activitylevel AS "activityLevel", d.dog_ismale = 1 AS "isMale",
-                    d.dog_isspayed = 1 AS "isSpayed"
+                    d.dog_isspayed = 1 AS "isSpayed",
+                    d.dog_updatedt AT TIME ZONE current_setting('TIMEZONE') AS "updatedAt",
+                    updater.user_name AS "updatedByName"
                FROM public.dogs AS d
                JOIN public.dogsparams AS p ON p.doprm_id = d.dog_type
+               LEFT JOIN public.users AS updater ON updater.user_id = d.dog_updatedby
               WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IN ${MANAGER_ROLES}`,
             [dogId, user.user_id]
         );
@@ -1365,11 +1368,13 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
             `UPDATE public.dogs
                 SET dog_name = $2, dog_type = $3, dog_weight = $4, dog_birthdate = $5,
                     dog_isfirst = $6, dog_isspecialneeds = $7, dog_activitylevel = $8,
-                    dog_ismale = $9, dog_isspayed = $10, dog_updatedt = CURRENT_TIMESTAMP
+                    dog_ismale = $9, dog_isspayed = $10, dog_updatedt = CURRENT_TIMESTAMP,
+                    dog_updatedby = $11
               WHERE dog_id = $1`,
             [
                 dogId, dog.name, dog.typeId, dog.weight, dog.birthdate, dog.firstValue,
                 dog.specialNeedsValue, dog.activityLevel, Number(dog.isMale), dog.spayedValue,
+                user.user_id,
             ]
         );
         await client.query(
@@ -1475,14 +1480,16 @@ app.post('/api/dogs', async (req, res, next) => {
         const { rows } = await client.query(
             `INSERT INTO public.dogs
                  (dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst,
-                  dog_isspecialneeds, dog_isactive, dog_activitylevel, dog_ismale, dog_isspayed)
-                 SELECT $1, $2, p.doprm_id, $4, $5, $6, $10, 1, $7, $8, $9
+                  dog_isspecialneeds, dog_isactive, dog_updatedby,
+                  dog_activitylevel, dog_ismale, dog_isspayed)
+                 SELECT $1, $2, p.doprm_id, $4, $5, $6, $10, 1, $11, $7, $8, $9
                FROM public.dogsparams AS p
               WHERE p.doprm_id = $3
              RETURNING dog_id`,
             [
                 user.user_id, name, typeId, weight, birthdate, firstValue,
                 activityLevel, Number(isMale), spayedValue, specialNeedsValue,
+                user.user_id,
             ]
         );
         if (rows.length === 0) {

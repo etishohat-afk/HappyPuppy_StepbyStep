@@ -518,6 +518,21 @@ test.describe('5.1 New puppy parent (Naama)', () => {
     test('dog update replaces the plan and the checklist has AI and readable feeding labels', async ({ page }) => {
         const u = uniqueUser();
         await signUp(page, u);
+        await page.locator('#menu-update-user').click();
+        const passwordFieldNames = await page.locator('#user-update-form .dog-field input[type=password]').evaluateAll(
+            (inputs) => inputs.map((input) => input.name)
+        );
+        expect(passwordFieldNames).toEqual(['currentPassword', 'newPassword']);
+        await page.setViewportSize({ width: 390, height: 844 });
+        const submit = page.locator('#user-update-form .user-update-submit');
+        await expect(submit).toHaveCSS('background-color', 'rgb(83, 124, 96)');
+        await expect(submit).toHaveCSS('font-size', '12px');
+        await expect(submit).toHaveCSS('min-height', '44px');
+        const submitWidth = await submit.evaluate((button) => {
+            return button.getBoundingClientRect().width === button.parentElement.getBoundingClientRect().width;
+        });
+        expect(submitWidth).toBe(true);
+        await page.locator('#user-update-cancel').click();
         await expect(page.locator('.dog-owner')).toContainText('שם משתמש');
         // Playwright's toBeDisabled() ignores a disabled <fieldset> itself, so check the attribute.
         await expect(page.locator('#dog-form .dog-special-needs')).toHaveAttribute('disabled', '');
@@ -541,10 +556,17 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await page.locator('#dog-form [name=medicationNotes]').fill('Initial treatment notes');
         await fillDog(page, 'Rex');
         await expect(page.locator('#growth-plan')).toBeVisible();
+        await expect(page.locator('#dog-plan-summary .plan-summary-compact')).toHaveCount(3);
+        const compactTopPositions = await page.locator('#dog-plan-summary .plan-summary-compact').evaluateAll(
+            (items) => items.map((item) => item.getBoundingClientRect().top)
+        );
+        expect(new Set(compactTopPositions).size).toBe(1);
         await expect(page.locator('#dog-edit-back')).toBeHidden();
 
         await page.locator('#menu-update-dog').click();
         await expect(page.locator('#dog-form')).toBeVisible();
+        await expect(page.locator('#dog-updated-note')).toContainText('עודכן לאחרונה ב');
+        await expect(page.locator('#dog-updated-note')).toContainText('ע"י');
         await expect(page.locator('#dog-form [name=name]')).toHaveAttribute('readonly', '');
         await expect(page.locator('#dog-form [name=name]')).toHaveCSS(
             'background-color',
