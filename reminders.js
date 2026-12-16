@@ -18,6 +18,12 @@ const formMessage = document.querySelector("#reminder-form-message");
 const pageMessage = document.querySelector("#reminders-message");
 const remindersList = document.querySelector("#reminders-list");
 const emptyNote = document.querySelector("#reminders-empty");
+const deleteDialog = document.querySelector("#reminder-delete-dialog");
+const deleteMessage = document.querySelector("#reminder-delete-message");
+const deleteError = document.querySelector("#reminder-delete-error");
+const deleteConfirmButton = document.querySelector("#confirm-reminder-delete");
+let reminderToDelete = null;
+const aiAssistantLink = document.querySelector("#open-ai-assistant");
 const logoutButtons = document.querySelectorAll("#logout-button, #header-logout-button");
 const dayNames = ["", "יום שני", "יום שלישי", "יום רביעי", "יום חמישי", "יום שישי", "שבת", "יום ראשון"];
 let currentDogId = null;
@@ -63,6 +69,10 @@ document.querySelector("#back-to-plan").addEventListener("click", (event) => {
     if (currentDogId === null) return;
     event.preventDefault();
     openPage("/app");
+});
+document.querySelector("#cancel-reminder-delete").addEventListener("click", () => {
+    deleteDialog.close();
+    reminderToDelete = null;
 });
 
 function openAppMenuAction(action) {
@@ -250,6 +260,9 @@ async function loadReminders(dogId) {
     document.querySelector("#reminders-title").textContent = `התזכורות שלי — ${data.dog.name}`;
     document.querySelector("#back-to-plan").href = `/app?dogId=${encodeURIComponent(dogId)}`;
     document.querySelector("#back-to-plan").hidden = false;
+    aiAssistantLink.href =
+        `/app?dogId=${encodeURIComponent(dogId)}&menuAction=ai`;
+    aiAssistantLink.hidden = false;
     for (const id of ["#menu-update-actions", "#menu-journal", "#menu-reminders", "#menu-leave-dog"]) {
         document.querySelector(id).disabled = false;
     }
@@ -263,11 +276,23 @@ async function loadReminders(dogId) {
 }
 
 async function deleteReminder(reminderId) {
-    if (!window.confirm("למחוק את התזכורת?")) return;
+    const reminder = reminderData.reminders.find((item) => item.id === reminderId);
+    if (!reminder) return;
+    reminderToDelete = reminderId;
+    deleteMessage.textContent = `למחוק את התזכורת "${reminder.name}"?`;
+    deleteError.textContent = "";
+    deleteConfirmButton.disabled = false;
+    deleteDialog.showModal();
+}
+
+deleteConfirmButton.addEventListener("click", async () => {
+    if (reminderToDelete === null) return;
+    deleteConfirmButton.disabled = true;
+    deleteError.textContent = "";
     pageMessage.textContent = "";
     try {
         const response = await fetch(
-            `/api/dogs/${encodeURIComponent(currentDogId)}/reminders/${encodeURIComponent(reminderId)}`,
+            `/api/dogs/${encodeURIComponent(currentDogId)}/reminders/${encodeURIComponent(reminderToDelete)}`,
             { method: "DELETE" });
         const data = await response.json().catch(() => ({}));
         if (response.status === 401) {
@@ -275,13 +300,16 @@ async function deleteReminder(reminderId) {
             return;
         }
         if (!response.ok) throw new Error(data.error || "לא ניתן למחוק את התזכורת.");
+        deleteDialog.close();
+        reminderToDelete = null;
         await loadReminders(currentDogId);
         pageMessage.textContent = "התזכורת נמחקה.";
     } catch (error) {
-        pageMessage.textContent = error.message || "לא ניתן למחוק את התזכורת.";
-        pageMessage.classList.add("error");
+        deleteError.textContent = error.message || "לא ניתן למחוק את התזכורת.";
+    } finally {
+        deleteConfirmButton.disabled = false;
     }
-}
+});
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();

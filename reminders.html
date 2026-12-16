@@ -129,8 +129,22 @@
                 <ul class="reminders-list" id="reminders-list"></ul>
             </section>
             <p class="checklist-message" id="reminders-message" role="status" aria-live="polite"></p>
-            <a class="secondary-button checklist-back" id="back-to-plan" href="/app" hidden>חזרה לתוכנית האישית</a>
+            <div class="reminders-page-actions">
+                <a class="secondary-button checklist-back" id="back-to-plan" href="/app" hidden>חזרה לתוכנית האישית</a>
+                <a class="secondary-button checklist-back" id="open-ai-assistant" href="/app" hidden>עוזר AI</a>
+            </div>
         </section>
+
+        <dialog class="account-delete-dialog dog-update-dialog" id="reminder-delete-dialog"
+            aria-labelledby="reminder-delete-title">
+            <h2 id="reminder-delete-title">מחיקת תזכורת</h2>
+            <p id="reminder-delete-message"></p>
+            <p class="account-delete-message" id="reminder-delete-error" role="alert"></p>
+            <div class="dog-update-actions">
+                <button class="primary-button" id="confirm-reminder-delete" type="button">מחיקת התזכורת</button>
+                <button class="secondary-button" id="cancel-reminder-delete" type="button">ביטול</button>
+            </div>
+        </dialog>
 
         <footer class="site-footer">
             <span>נוצר באהבה לכלבים <span aria-hidden="true">♥</span></span>

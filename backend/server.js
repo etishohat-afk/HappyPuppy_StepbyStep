@@ -1060,7 +1060,7 @@ app.get('/api/dogs/:dogId/reminders', async (req, res, next) => {
             return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
         }
 
-        const [catalog, activities, training, medications, reminders] = await Promise.all([
+        const [catalog, activities, training, medications, reminders, reminderResponses] = await Promise.all([
             pool.query(
                 'SELECT reminder_id AS id, reminder_name AS name, reminder_description AS description FROM public.reminders ORDER BY reminder_id'
             ),
@@ -1100,8 +1100,37 @@ app.get('/api/dogs/:dogId/reminders', async (req, res, next) => {
                            r.dogreminder_id`,
                 [dogId]
             ),
+            pool.query(
+                `WITH participants AS (
+                     SELECT dog_owner AS user_id FROM public.dogs WHERE dog_id = $1
+                     UNION
+                     SELECT dogacc_userid AS user_id FROM public.dogaccess WHERE dogacc_dogid = $1
+                 )
+                 SELECT response.drr_dogreminderid AS "reminderId",
+                        to_char(response.drr_occurrence, 'YYYY-MM-DD"T"HH24:MI') AS occurrence,
+                        bool_or(response.drr_userid = $2) AS "respondedByYou",
+                        count(DISTINCT response.drr_userid) FILTER (
+                            WHERE response.drr_userid IN (SELECT user_id FROM participants)
+                        ) = (SELECT count(*) FROM participants) AS "allResponded"
+                   FROM public.dogreminderresponse AS response
+                   JOIN public.dogreminder AS r
+                     ON r.dogreminder_id = response.drr_dogreminderid
+                  WHERE r.dogreminder_dogid = $1
+                  GROUP BY response.drr_dogreminderid, response.drr_occurrence`,
+                [dogId, user.user_id]
+            ),
         ]);
         const dog = dogs[0];
+        const responsesByReminder = new Map();
+        for (const response of reminderResponses.rows) {
+            const responses = responsesByReminder.get(response.reminderId) || [];
+            responses.push({
+                occurrence: response.occurrence,
+                respondedByYou: response.respondedByYou,
+                allResponded: response.allResponded,
+            });
+            responsesByReminder.set(response.reminderId, responses);
+        }
         res.json({
             dog: { id: dog.id, name: dog.name, role: dog.role },
             catalog: catalog.rows,
@@ -1117,6 +1146,7 @@ app.get('/api/dogs/:dogId/reminders', async (req, res, next) => {
             reminders: reminders.rows.map((reminder) => ({
                 ...reminder,
                 message: reminder.description.replaceAll('<שם הכלב>', dog.name),
+                responses: responsesByReminder.get(reminder.id) || [],
             })),
         });
     } catch (err) {
@@ -1314,6 +1344,83 @@ app.delete('/api/dogs/:dogId/reminders/:reminderId', async (req, res, next) => {
     }
 });
 
+function reminderHasOccurrence(reminder, occurrence) {
+    if (!reminder.dogreminder_isrecurring) return reminder.once_at === occurrence;
+    const dateTime = new Date(`${occurrence}:00Z`);
+    const weekday = ((dateTime.getUTCDay() + 6) % 7) + 1;
+    const time = `${occurrence.slice(11)}:00`;
+    return reminder.dogreminder_days.includes(weekday) &&
+        reminder.dogreminder_times.some((scheduled) => String(scheduled).startsWith(time));
+}
+
+app.post('/api/dogs/:dogId/reminders/:reminderId/response', async (req, res, next) => {
+    let client;
+    let inTransaction = false;
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const dogId = Number(req.params.dogId);
+        const reminderId = Number(req.params.reminderId);
+        const occurrence = req.body?.occurrence;
+        if (!Number.isSafeInteger(dogId) || dogId < 1 ||
+            !Number.isSafeInteger(reminderId) || reminderId < 1 ||
+            typeof occurrence !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(occurrence)) {
+            return res.status(400).json({ error: 'פרטי התגובה לתזכורת אינם תקינים.' });
+        }
+
+        client = await pool.connect();
+        await client.query('BEGIN');
+        inTransaction = true;
+        const { rows: reminders } = await client.query(
+            `SELECT r.*,
+                    to_char(r.dogreminder_onceat, 'YYYY-MM-DD"T"HH24:MI') AS once_at
+               FROM public.dogreminder AS r
+               JOIN public.dogs AS d ON d.dog_id = r.dogreminder_dogid
+              WHERE r.dogreminder_id = $1 AND r.dogreminder_dogid = $2
+                AND ${dogRoleSql('d', 3)} IS NOT NULL
+              FOR UPDATE OF r, d`,
+            [reminderId, dogId, user.user_id]
+        );
+        if (reminders.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(404).json({ error: 'התזכורת לא נמצאה.' });
+        }
+        if (!reminderHasOccurrence(reminders[0], occurrence)) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'מועד התזכורת אינו תואם ללוח הזמנים שלה.' });
+        }
+        await client.query(
+            `INSERT INTO public.dogreminderresponse
+                (drr_dogreminderid, drr_userid, drr_occurrence, drr_response)
+             VALUES ($1, $2, $3::timestamp, 'not_done')
+             ON CONFLICT (drr_dogreminderid, drr_occurrence, drr_userid)
+             DO NOTHING`,
+            [reminderId, user.user_id, occurrence.replace('T', ' ')]
+        );
+        await client.query('COMMIT');
+        inTransaction = false;
+        res.json({ ok: true });
+    } catch (err) {
+        if (inTransaction) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                return next(rollbackError);
+            }
+        }
+        next(err);
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.post('/api/dogs/:dogId/reminders/:reminderId/complete', async (req, res, next) => {
     const client = await pool.connect();
     let inTransaction = false;
@@ -1354,21 +1461,19 @@ app.post('/api/dogs/:dogId/reminders/:reminderId/complete', async (req, res, nex
             return res.status(404).json({ error: 'התזכורת לא נמצאה.' });
         }
         const reminder = entries[0];
-        let isScheduledOccurrence = false;
-        if (reminder.dogreminder_isrecurring) {
-            const dateTime = new Date(`${occurrence}:00Z`);
-            const weekday = ((dateTime.getUTCDay() + 6) % 7) + 1;
-            const time = `${occurrence.slice(11)}:00`;
-            isScheduledOccurrence = reminder.dogreminder_days.includes(weekday) &&
-                reminder.dogreminder_times.some((scheduled) => String(scheduled).startsWith(time));
-        } else {
-            isScheduledOccurrence = reminder.once_at === occurrence;
-        }
-        if (!isScheduledOccurrence) {
+        if (!reminderHasOccurrence(reminder, occurrence)) {
             await client.query('ROLLBACK');
             inTransaction = false;
             return res.status(400).json({ error: 'מועד התזכורת אינו תואם ללוח הזמנים שלה.' });
         }
+        await client.query(
+            `INSERT INTO public.dogreminderresponse
+                (drr_dogreminderid, drr_userid, drr_occurrence, drr_response)
+             VALUES ($1, $2, $3::timestamp, 'done')
+             ON CONFLICT (drr_dogreminderid, drr_occurrence, drr_userid)
+             DO UPDATE SET drr_response = 'done'`,
+            [reminderId, user.user_id, occurrence.replace('T', ' ')]
+        );
         if (reminder.last_completed_at === occurrence) {
             await client.query('COMMIT');
             inTransaction = false;

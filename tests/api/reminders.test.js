@@ -79,6 +79,26 @@ test('reminders: recurring activity reminders persist without a user id and sync
     assert.equal(reminder.times[0].slice(0, 5), time);
 
     const occurrence = localDateTime(now);
+    const notDone = await owner.post(
+        `/api/dogs/${dogId}/reminders/${saved.json.id}/response`, { occurrence });
+    assert.equal(notDone.status, 200);
+    const ownerView = await owner.get(`/api/dogs/${dogId}/reminders`);
+    const ownerReminder = ownerView.json.reminders.find((item) => item.id === saved.json.id);
+    assert.deepEqual(ownerReminder.responses, [
+        { occurrence, respondedByYou: true, allResponded: false },
+    ]);
+    const sitterView = await sitter.get(`/api/dogs/${dogId}/reminders`);
+    const sitterReminder = sitterView.json.reminders.find((item) => item.id === saved.json.id);
+    assert.deepEqual(sitterReminder.responses, [
+        { occurrence, respondedByYou: false, allResponded: false },
+    ]);
+    assert.equal(sitterReminder.lastCompletedAt, null);
+    assert.equal((await pool.query(
+        `SELECT count(*)::integer AS count FROM public.dogactivitylog
+          WHERE actlog_dogid = $1 AND actlog_dailyid = $2 AND actlog_date::date = current_date`,
+        [dogId, activityId]
+    )).rows[0].count, 0, 'not done records no dog activity');
+
     const complete = await sitter.post(
         `/api/dogs/${dogId}/reminders/${saved.json.id}/complete`, { occurrence });
     assert.equal(complete.status, 200);
@@ -92,6 +112,11 @@ test('reminders: recurring activity reminders persist without a user id and sync
         `/api/dogs/${dogId}/reminders/${saved.json.id}/complete`, { occurrence });
     assert.equal(duplicate.status, 200);
     assert.equal(duplicate.json.alreadyCompleted, true);
+    const completedOwnerView = await owner.get(`/api/dogs/${dogId}/reminders`);
+    assert.deepEqual(
+        completedOwnerView.json.reminders.find((item) => item.id === saved.json.id).responses,
+        [{ occurrence, respondedByYou: true, allResponded: true }]
+    );
     const logCount = await pool.query(
         `SELECT count(*)::integer AS count FROM public.dogactivitylog
           WHERE actlog_dogid = $1 AND actlog_dailyid = $2 AND actlog_date::date = current_date`,

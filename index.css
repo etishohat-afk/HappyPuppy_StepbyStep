@@ -2499,7 +2499,6 @@ body.app-layout {
 
 .reminder-delete {
     flex: 0 0 auto;
-    color: #8d3936;
 }
 
 .reminder-alert-dialog {
@@ -2555,6 +2554,21 @@ body.app-layout {
 
 .reminder-alert-actions button {
     min-height: 48px;
+}
+
+.reminders-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.reminders-page-actions .secondary-button {
+    margin-top: 0;
+}
+
+.reminders-page-actions [hidden] {
+    display: none;
 }
 
 @media (max-width: 520px) {

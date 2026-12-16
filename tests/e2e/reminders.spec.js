@@ -44,6 +44,8 @@ test('my reminders: mobile plan button opens creation page, reminders can be sav
     await expect(page).toHaveURL(/\/app\/reminders\?dogId=\d+/);
     await expect(page.locator('#reminders-title')).toContainText('Rex');
     await expect(page.locator('#create-reminder-button')).toBeEnabled();
+    await expect(page.locator('#open-ai-assistant')).toBeVisible();
+    await expect(page.locator('#open-ai-assistant')).toHaveAttribute('href', /menuAction=ai/);
 
     await page.locator('#reminder-type').selectOption({ label: 'פעילות' });
     await page.locator('#reminder-target-select').selectOption({ index: 1 });
@@ -62,8 +64,15 @@ test('my reminders: mobile plan button opens creation page, reminders can be sav
     await expect(reminder).toBeVisible();
     await expect(reminder).toContainText('Rex');
 
-    page.once('dialog', (dialog) => dialog.accept());
     await reminder.locator('.reminder-delete').click();
+    const deleteDialog = page.locator('#reminder-delete-dialog');
+    await expect(deleteDialog).toBeVisible();
+    await expect(deleteDialog.locator('#reminder-delete-message')).toContainText('פעילות');
+    await page.locator('#cancel-reminder-delete').click();
+    await expect(deleteDialog).toBeHidden();
+    await expect(reminder).toBeVisible();
+    await reminder.locator('.reminder-delete').click();
+    await page.locator('#confirm-reminder-delete').click();
     await expect(page.locator('.reminder-card')).toHaveCount(0);
 
     const setDueDateTime = async () => {
