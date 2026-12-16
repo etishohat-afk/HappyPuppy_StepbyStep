@@ -34,6 +34,9 @@ test('signup: creates the account, logs the user in, stores consent', async () =
            JOIN public.users x ON x.user_id = c.cns_userid WHERE x.user_email = $1`, [u.email]);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].cns_granted, 1);
+    const { rows: profileRows } = await pool.query(
+        'SELECT user_profile, user_person FROM public.users WHERE user_email = $1', [u.email]);
+    assert.deepEqual(profileRows[0], { user_profile: 2, user_person: 3 });
 });
 
 // Security (spec 7.2): we read the row straight from the database and check that the password

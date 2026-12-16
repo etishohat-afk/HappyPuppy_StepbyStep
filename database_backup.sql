@@ -493,8 +493,8 @@ CREATE TABLE public.users (
     user_name character varying(50) NOT NULL,
     user_phone character varying(10) NOT NULL,
     user_email character varying(50) NOT NULL,
-    user_profile integer,
-    user_person integer,
+    user_profile integer DEFAULT 2 NOT NULL,
+    user_person integer DEFAULT 3 NOT NULL,
     user_updatedt timestamp without time zone DEFAULT now() NOT NULL,
     user_password_hash character varying(128),
     user_password_salt character varying(64)
@@ -983,8 +983,8 @@ INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_
 
 -- 3 rows for public.users; Roy and Eti are mock demo accounts without dog data.
 INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'שני', '0502225555', 'Shani@gmail.com', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('2', 'רועי', '0500000001', 'roy@gmail.com', 'cd55c8eedee88f78e987687bd98413510f416a0a53352f564ef4705f3fa8df1251a164a8d2b59e3a5d1aaf043bfed25a3724288d30eaaee5c1333d7949db81de', 'e56ebaac6cecabaac4c4ca319458c3cf');
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('3', 'אתי', '0500000002', 'eti@gmail.com', '3bc92eff8b96eb83a053508530f3479733a9c58a5c7ac927d3afe630fb72791c6dfecf7c753c007951b34d3edc68b7e567a0d734bb45b3618459f358b55564bf', 'd6d1e545af10b6786d0510cb5a1e7825');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_password_hash, user_password_salt) VALUES ('2', 'רועי', '0500000001', 'roy@gmail.com', 2, 3, 'cd55c8eedee88f78e987687bd98413510f416a0a53352f564ef4705f3fa8df1251a164a8d2b59e3a5d1aaf043bfed25a3724288d30eaaee5c1333d7949db81de', 'e56ebaac6cecabaac4c4ca319458c3cf');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_password_hash, user_password_salt) VALUES ('3', 'אתי', '0500000002', 'eti@gmail.com', 2, 3, '3bc92eff8b96eb83a053508530f3479733a9c58a5c7ac927d3afe630fb72791c6dfecf7c753c007951b34d3edc68b7e567a0d734bb45b3618459f358b55564bf', 'd6d1e545af10b6786d0510cb5a1e7825');
 
 
 --
@@ -1747,6 +1747,13 @@ CREATE TABLE public.dogreminder (
 CREATE INDEX dogreminder_dog_idx ON public.dogreminder (dogreminder_dogid);
 CREATE INDEX dogreminder_schedule_idx ON public.dogreminder (dogreminder_onceat);
 
+CREATE TABLE public.dogreminderresponse (
+    drr_dogreminderid integer NOT NULL,
+    drr_userid integer NOT NULL,
+    drr_occurrence timestamp without time zone NOT NULL,
+    drr_response character varying(10) NOT NULL
+);
+
 -- Placeholder row for the class demo; real users can add any number of reminders in the app.
 INSERT INTO public.dogreminder
     (dogreminder_dogid, dogreminder_reminderid, dogreminder_isrecurring, dogreminder_onceat)
@@ -1902,6 +1909,21 @@ ALTER TABLE ONLY public.dogreminder
     ADD CONSTRAINT dogreminder_medicationid_fkey FOREIGN KEY (dogreminder_medicationid)
     REFERENCES public.dogmedications(dogmed_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
+ALTER TABLE ONLY public.dogreminderresponse
+    ADD CONSTRAINT dogreminderresponse_pkey PRIMARY KEY
+    (drr_dogreminderid, drr_occurrence, drr_userid);
+
+ALTER TABLE ONLY public.dogreminderresponse
+    ADD CONSTRAINT dogreminderresponse_response_check
+    CHECK (drr_response IN ('done', 'not_done'));
+
+ALTER TABLE ONLY public.dogreminderresponse
+    ADD CONSTRAINT dogreminderresponse_reminderid_fkey FOREIGN KEY (drr_dogreminderid)
+    REFERENCES public.dogreminder(dogreminder_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.dogreminderresponse
+    ADD CONSTRAINT dogreminderresponse_userid_fkey FOREIGN KEY (drr_userid)
+    REFERENCES public.users(user_id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 --
 -- PostgreSQL database dump complete

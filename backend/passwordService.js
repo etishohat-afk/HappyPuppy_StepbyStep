@@ -70,7 +70,7 @@ async function verifyPassword(password, hash, salt) {
 
 /** Hash the password and insert a new user with hash + salt (plain password is never stored). */
 async function createUser({
-    name, email, password, phone = null, profile = null, person = null,
+    name, email, password, phone = null, profile = 2, person = 3,
     consents = [], consentVersion = null,
 }) {
     if (typeof name !== 'string' || name.trim() === '') {

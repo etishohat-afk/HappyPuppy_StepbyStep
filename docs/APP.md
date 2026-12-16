@@ -48,6 +48,9 @@ dog's details. Dog type and subtype options come from `public.dogsparams`; the
 selected subtype row's `doprm_id` is stored in `dogs.dog_type`. The server sets
 the owner from the signed-in user, uses the database default for `dog_updatedt`,
 and sets `dog_isactive` to `1`. Sign-in opens the authenticated `/app` screen.
+New users start with `user_profile = 2` and `user_person = 3`; these columns are
+non-null and have the same database defaults, including for accounts that have
+not yet entered dog details.
 
 On sign-in, `GET /api/dogs` returns the signed-in user's dog IDs and names only.
 If there are no dogs, the app opens the existing dog-details form. If there is
@@ -273,8 +276,11 @@ The user chooses a reminder type, its related checklist target when relevant, an
 local date/time or recurring weekdays and one or more local times. Recurring reminders continue
 until deleted. In-app checks run every 15 seconds and recurring alerts are presented during the
 first 15 minutes after their scheduled time while the app is open. A missed one-time reminder remains
-available until dismissed or completed. Dismissal of "לא בוצע" is kept in that browser; completion
-is saved to the shared dog record and prevents duplicate completion across devices.
+available until each person with access to the dog responds. "לא בוצע" stores only a per-user
+acknowledgement for that occurrence and does not change the dog's activity or journal. "בוצע"
+stores the same acknowledgement and updates the relevant dog activity or journal. The popup stops
+appearing for a person after they respond, and the occurrence is fully dismissed once all current
+dog partners have responded.
 
 | Table / column | Purpose |
 |----------------|---------|
@@ -292,6 +298,8 @@ is saved to the shared dog record and prevents duplicate completion across devic
 | `dogreminder.dogreminder_trainingid` | Optional FK to the selected `training` target. |
 | `dogreminder.dogreminder_medicationid` | Optional FK to the selected active `dogmedications` row. |
 | `dogreminder.dogreminder_last_completed_at` | The last scheduled occurrence marked done; prevents duplicate shared updates without storing a user ID. |
+| `dogreminderresponse.drr_dogreminderid`, `drr_occurrence`, `drr_userid` | Composite key for one person's response to one scheduled occurrence; responses cascade when the reminder or user is deleted. |
+| `dogreminderresponse.drr_response` | `done` or `not_done`; only `done` updates the dog's activity or journal. |
 
 `dogreminder_schedule_check` requires either recurring days/times or one one-time date. The app
 validates that the selected target matches its reminder type; foreign keys protect the dog and any
@@ -299,7 +307,8 @@ selected activity, training exercise or medication. The seed contains five mock 
 and one future demo reminder. Routes require sign-in and dog access: `GET /api/dogs/:dogId/reminders`
 returns the catalogue, targets and saved reminders; `POST` creates one; `DELETE
 /api/dogs/:dogId/reminders/:reminderId` deletes one; and `POST
-/api/dogs/:dogId/reminders/:reminderId/complete` records the selected occurrence.
+/api/dogs/:dogId/reminders/:reminderId/response` records "לא בוצע" without changing dog logs, while
+`POST /api/dogs/:dogId/reminders/:reminderId/complete` records "בוצע" and updates the selected occurrence.
 
 ## Dog journal (screen, period filter, CSV export)
 

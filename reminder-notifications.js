@@ -1,9 +1,7 @@
 'use strict';
 
 (() => {
-    const dismissedKey = "happy-puppy-dismissed-reminders";
     const recentReminderWindowMs = 15 * 60 * 1000;
-    const dismissedInMemory = new Set();
     let activeDogId = null;
     let currentReminder = null;
     let isChecking = false;
@@ -39,26 +37,6 @@
     dialog.append(title, image, message, error, actions);
     document.body.append(dialog);
 
-    function dismissedReminders() {
-        try {
-            const value = JSON.parse(localStorage.getItem(dismissedKey) || "[]");
-            return new Set(Array.isArray(value) ? value.filter((item) => typeof item === "string") : []);
-        } catch {
-            return new Set(dismissedInMemory);
-        }
-    }
-
-    function rememberDismissed(key) {
-        dismissedInMemory.add(key);
-        const values = dismissedReminders();
-        values.add(key);
-        try {
-            localStorage.setItem(dismissedKey, JSON.stringify(Array.from(values).slice(-500)));
-        } catch {
-            // This session still remembers dismissals when browser storage is unavailable.
-        }
-    }
-
     function localDateTime(date) {
         const datePart = [
             date.getFullYear(),
@@ -73,7 +51,6 @@
     }
 
     function dueOccurrence(reminder, now) {
-        if (reminder.lastCompletedAt === reminder.onceAt && !reminder.recurring) return null;
         if (!reminder.recurring) {
             if (reminder.onceAt > localDateTime(now)) return null;
             return reminder.onceAt;
@@ -85,7 +62,7 @@
         for (const rawTime of reminder.times) {
             const time = String(rawTime).slice(0, 5);
             const occurrence = `${today}T${time}`;
-            if (occurrence > localDateTime(now) || reminder.lastCompletedAt === occurrence) continue;
+            if (occurrence > localDateTime(now)) continue;
             const scheduled = new Date(`${occurrence}:00`);
             if (now.getTime() - scheduled.getTime() <= recentReminderWindowMs) return occurrence;
         }
@@ -94,12 +71,12 @@
 
     function nextDueReminder(reminders) {
         const now = new Date();
-        const dismissed = dismissedReminders();
         return reminders
             .map((reminder) => {
                 const occurrence = dueOccurrence(reminder, now);
-                return occurrence && !dismissed.has(`${reminder.id}:${occurrence}`)
-                    ? { ...reminder, occurrence, dismissId: `${reminder.id}:${occurrence}` }
+                const response = reminder.responses?.find((item) => item.occurrence === occurrence);
+                return occurrence && !response?.respondedByYou && !response?.allResponded
+                    ? { ...reminder, occurrence }
                     : null;
             })
             .filter(Boolean)
@@ -143,16 +120,35 @@
         }
     }
 
-    function closeCurrentReminder() {
+    notDoneButton.addEventListener("click", async () => {
         if (!currentReminder) return;
-        rememberDismissed(currentReminder.dismissId);
-        currentReminder = null;
+        doneButton.disabled = true;
+        notDoneButton.disabled = true;
         error.textContent = "";
-        dialog.close();
-        checkReminders();
-    }
-
-    notDoneButton.addEventListener("click", closeCurrentReminder);
+        try {
+            const response = await fetch(
+                `/api/dogs/${encodeURIComponent(activeDogId)}/reminders/${encodeURIComponent(currentReminder.id)}/response`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ occurrence: currentReminder.occurrence }),
+                });
+            const data = await response.json().catch(() => ({}));
+            if (response.status === 401) {
+                window.location.replace("/");
+                return;
+            }
+            if (!response.ok) throw new Error(data.error || "לא ניתן לשמור את התגובה.");
+            currentReminder = null;
+            dialog.close();
+            checkReminders();
+        } catch (requestError) {
+            error.textContent = requestError.message || "לא ניתן לשמור את התגובה. נסו שוב.";
+        } finally {
+            doneButton.disabled = false;
+            notDoneButton.disabled = false;
+        }
+    });
     dialog.addEventListener("cancel", (event) => event.preventDefault());
     doneButton.addEventListener("click", async () => {
         if (!currentReminder) return;
@@ -174,7 +170,6 @@
                 return;
             }
             if (!response.ok) throw new Error(data.error || "לא ניתן לעדכן את הפעילות.");
-            rememberDismissed(currentReminder.dismissId);
             currentReminder = null;
             dialog.close();
             completionState.set(completedReminder.id, completedReminder.occurrence);
@@ -188,9 +183,6 @@
         }
     });
 
-    window.addEventListener("storage", (event) => {
-        if (event.key === dismissedKey) checkReminders();
-    });
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) checkReminders();
     });

@@ -60,6 +60,28 @@ test('reminders: seeded catalogue and dog reminders have the required fields and
     });
 });
 
+test('reminders: response records are shared by reminder occurrence and user', async () => {
+    const responseTable = await pool.query(
+        `SELECT column_name
+           FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'dogreminderresponse'`
+    );
+    assert.deepEqual(responseTable.rows.map((row) => row.column_name).sort(), [
+        'drr_dogreminderid', 'drr_occurrence', 'drr_response', 'drr_userid',
+    ]);
+    const constraints = await pool.query(
+        `SELECT conname
+           FROM pg_constraint
+          WHERE conrelid = 'public.dogreminderresponse'::regclass
+            AND contype IN ('p', 'f')`
+    );
+    assert.deepEqual(constraints.rows.map((row) => row.conname).sort(), [
+        'dogreminderresponse_pkey',
+        'dogreminderresponse_reminderid_fkey',
+        'dogreminderresponse_userid_fkey',
+    ]);
+});
+
 test('reminders: schedule and target constraints reject incomplete records', async () => {
     const reminderId = (await pool.query(
         "SELECT reminder_id FROM public.reminders WHERE reminder_name = 'וטרינר'"
