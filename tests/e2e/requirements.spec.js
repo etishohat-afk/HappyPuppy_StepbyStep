@@ -18,6 +18,15 @@ function uniqueUser() {
     return { name: `e2e${n}`, email: `e2e${n}@example.com`, phone: `05${n}`, password: 'Puppy123!' };
 }
 
+// On a phone-sized screen the account menu is hidden behind the hamburger button, and choosing
+// a menu item closes it again. Open it first when it is hidden (does nothing on a wide screen).
+async function openMenuIfCollapsed(page) {
+    const toggle = page.locator('#app-menu-toggle');
+    if (await toggle.isVisible() && (await toggle.getAttribute('aria-expanded')) !== 'true') {
+        await toggle.click();
+    }
+}
+
 // Fills in the signup dialog on the landing page and submits it. After a successful signup the
 // app sends the user to /app?setup=dog (the dog form), so we wait for that URL.
 async function signUp(page, u) {
@@ -563,6 +572,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         expect(new Set(compactTopPositions).size).toBe(1);
         await expect(page.locator('#dog-edit-back')).toBeHidden();
 
+        await openMenuIfCollapsed(page);
         await page.locator('#menu-update-dog').click();
         await expect(page.locator('#dog-form')).toBeVisible();
         await expect(page.locator('#dog-updated-note')).toContainText('עודכן לאחרונה ב');
@@ -623,6 +633,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#dog-setup')).toBeHidden();
         await expect(page.locator('#growth-plan')).toBeVisible();
         await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+        await openMenuIfCollapsed(page);
         await page.locator('#menu-update-dog').click();
         await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('מ״ל');
         await expect(page.locator('#dog-form [name=medicationNotes]')).toHaveValue('Updated treatment notes');
@@ -1075,6 +1086,7 @@ test.describe('Dog sharing: sitter and co-owner', () => {
     async function shareDog(page, person, role) {
         const dialog = page.locator('#dog-share-dialog');
         if (!(await dialog.isVisible())) {
+            await openMenuIfCollapsed(page);
             await page.locator('#menu-share-dog').click();
         }
         await expect(dialog).toBeVisible();
@@ -1183,8 +1195,8 @@ test.describe('Dog sharing: sitter and co-owner', () => {
             await expect(co.page.locator('#menu-share-dog')).toBeEnabled();
 
             // The owner gives up the dog (there is a co-owner, so it is allowed) and has no dog left.
-            page.once('dialog', (dialog) => dialog.accept());          // "are you sure?"
             await page.locator('#menu-leave-dog').click();
+            await page.locator('#confirm-leave-dog').click();          // "are you sure?" dialog
             await expect(page).toHaveURL(/\/app$/);
             await expect(page.locator('#dog-setup')).toBeVisible();
 
