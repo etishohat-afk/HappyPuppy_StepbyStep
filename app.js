@@ -456,6 +456,7 @@ const dogShareForm = document.querySelector("#dog-share-form");
 const dogShareMessage = document.querySelector("#dog-share-message");
 const dogShareList = document.querySelector("#dog-share-list");
 const dogShareEmpty = document.querySelector("#dog-share-empty");
+const dogShareBackButton = document.querySelector("#dog-share-back");
 let sharingDogId = null;
 
 const SHARE_ROLE_LABELS = { owner: "בעלים", coowner: "בעלים משותף", sitter: "מטפל/ת" };
@@ -515,6 +516,7 @@ document.querySelector("#menu-share-dog").addEventListener("click", async () => 
         document.querySelector("#program-dog-name").textContent;
     dogShareForm.reset();
     dogShareMessage.textContent = "";
+    dogShareBackButton.hidden = true;
     renderShares(null, []);
     dogShareDialog.showModal();
     try {
@@ -525,6 +527,10 @@ document.querySelector("#menu-share-dog").addEventListener("click", async () => 
 });
 
 document.querySelector("#dog-share-close").addEventListener("click", () => dogShareDialog.close());
+dogShareBackButton.addEventListener("click", () => {
+    dogShareDialog.close();
+    growthPlan.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 dogShareForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -547,6 +553,7 @@ dogShareForm.addEventListener("submit", async (event) => {
         await loadShares();
         dogShareMessage.textContent =
             `הכלב שותף עם ${data.share.name} (${SHARE_ROLE_LABELS[data.share.role]}).`;
+        dogShareBackButton.hidden = false;
     } catch (error) {
         dogShareMessage.textContent = error.message;
     } finally {
