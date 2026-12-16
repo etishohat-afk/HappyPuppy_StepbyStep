@@ -138,6 +138,7 @@ user (`ON DELETE CASCADE`). `dogacc_role` is `'coowner'` or `'sitter'` (CHECK).
 | see the dog in `GET /api/dogs` (with `role`) | yes | yes | yes |
 | plan, checklist, journal, CSV export (read) | yes | yes | yes |
 | save the daily checklist (`POST .../checklist`) | yes | yes | yes |
+| create, see and delete dog reminders | yes | yes | yes |
 | edit form and update (`GET .../profile`, `PUT /api/dogs/:id`) | yes | yes | no (404) |
 | list shares, add a co-owner or sitter | yes | yes | no (404) |
 | remove a sitter | yes | yes | no (404) |
@@ -244,7 +245,7 @@ for that dog. It does not collect or update weight.
 | `dogmedicationlog` | One row per dose marked as given. The number of available doses comes from the integer `dogmed_frequency`; a missing frequency is shown with a warning and skipped. |
 
 `GET /api/dogs/:dogId/checklist` and `POST /api/dogs/:dogId/checklist` require a
-signed-in owner. Each save runs in a transaction and replaces the previous checklist
+signed-in user with access to the dog. Each save runs in a transaction and replaces the previous checklist
 snapshot for that dog: old checklist activity rows, medication dose rows, and training
 checklist rows are removed before the current state is written. Other activity journal
 entries are preserved. Activity, feeding and training checkboxes only use rows dated
@@ -255,6 +256,50 @@ The SQL backup includes mock history in `dogactivitylog`,
 starts empty and is populated by checklist saves. Exercises completed in training
 are removed from the personal plan; editing the dog's profile clears these completion
 records so exercises can reappear in the replacement plan.
+
+## In-app reminders
+
+The "התזכורות שלי" page (`/app/reminders?dogId=...`) is available from the side menu and from a
+button at the bottom of the personal plan. It stores reminders for a dog, not for a user: the owner,
+co-owners and sitters see the same reminders and checklist updates. A reminder popup is shown only
+inside an open app page (the plan, checklist, journal or reminders page); there are no email, SMS,
+or operating-system notifications. The popup uses `Puf2.jpeg` and closes with either "בוצע" or
+"לא בוצע". "בוצע" updates the same dog activity, training, feeding or medication log used by the
+daily checklist; a vet reminder adds a treatment entry to the dog's journal. The updated state is
+shared with every person who has access to that dog. The plan shows the latest activity update date
+and time, and refreshes it after a reminder is marked done.
+
+The user chooses a reminder type, its related checklist target when relevant, and either a one-time
+local date/time or recurring weekdays and one or more local times. Recurring reminders continue
+until deleted. In-app checks run every 15 seconds and recurring alerts are presented during the
+first 15 minutes after their scheduled time while the app is open. A missed one-time reminder remains
+available until dismissed or completed. Dismissal of "לא בוצע" is kept in that browser; completion
+is saved to the shared dog record and prevents duplicate completion across devices.
+
+| Table / column | Purpose |
+|----------------|---------|
+| `reminders.reminder_id` | Increasing catalogue ID and primary key. |
+| `reminders.reminder_name` | The five selectable reminder types: feeding, activity, training, medication and veterinarian. |
+| `reminders.reminder_description` | Popup message template; `<שם הכלב>` is replaced with the dog's name. |
+| `dogreminder.dogreminder_id` | Increasing reminder record ID and primary key. |
+| `dogreminder.dogreminder_dogid` | The dog this reminder belongs to; cascades when the dog is deleted. |
+| `dogreminder.dogreminder_reminderid` | Required foreign key to the selected `reminders` catalogue entry. |
+| `dogreminder.dogreminder_isrecurring` | True for weekly schedules; false for one-time reminders. |
+| `dogreminder.dogreminder_days`, `dogreminder_times` | Recurring weekdays (1 = Monday through 7 = Sunday) and one or more times. |
+| `dogreminder.dogreminder_onceat` | Local date and time for a one-time reminder. |
+| `dogreminder.dogreminder_feedingslot` | One of the five daily feeding slots, when the type is feeding. |
+| `dogreminder.dogreminder_dailyactivityid` | Optional FK to the selected `dailyactivity` target. |
+| `dogreminder.dogreminder_trainingid` | Optional FK to the selected `training` target. |
+| `dogreminder.dogreminder_medicationid` | Optional FK to the selected active `dogmedications` row. |
+| `dogreminder.dogreminder_last_completed_at` | The last scheduled occurrence marked done; prevents duplicate shared updates without storing a user ID. |
+
+`dogreminder_schedule_check` requires either recurring days/times or one one-time date. The app
+validates that the selected target matches its reminder type; foreign keys protect the dog and any
+selected activity, training exercise or medication. The seed contains five mock catalogue entries
+and one future demo reminder. Routes require sign-in and dog access: `GET /api/dogs/:dogId/reminders`
+returns the catalogue, targets and saved reminders; `POST` creates one; `DELETE
+/api/dogs/:dogId/reminders/:reminderId` deletes one; and `POST
+/api/dogs/:dogId/reminders/:reminderId/complete` records the selected occurrence.
 
 ## Dog journal (screen, period filter, CSV export)
 
@@ -278,9 +323,10 @@ UTF-8 BOM so Excel shows the Hebrew correctly, and cells that start with `=`, `+
 leading `'` so a spreadsheet does not run them as formulas (the screen shows the original text).
 A PDF export is not built.
 
-## Alerts (daily reminders)
+## Legacy alerts table
 
-The user sets a time of day and the app notifies him every day at that time.
+`public.alerts` is an older demo schema and is not used by the in-app reminder feature above,
+which uses `public.reminders` and `public.dogreminder`.
 
 | Column | Purpose |
 |--------|---------|

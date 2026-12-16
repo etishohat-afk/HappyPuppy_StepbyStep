@@ -8,6 +8,7 @@
     <title>Happy Puppy | האפליקציה</title>
     <link rel="stylesheet" href="index.css">
     <script src="unsaved-changes.js" defer></script>
+    <script src="reminder-notifications.js" defer></script>
     <script src="app.js" defer></script>
     <script src="ai-chat.js" defer></script>
 </head>
@@ -26,6 +27,7 @@
             <button class="app-menu-item" id="menu-add-dog" type="button">הוספת כלב</button>
             <button class="app-menu-item" id="menu-update-actions" type="button" disabled>עדכון פעולות</button>
             <button class="app-menu-item" id="menu-journal" type="button" disabled>יומן הכלב</button>
+            <button class="app-menu-item" id="menu-reminders" type="button" disabled>התזכורות שלי</button>
             <button class="app-menu-item app-menu-danger" id="menu-delete-account" type="button">ביטול רישום לאפליקציה</button>
             <button class="app-menu-item" id="menu-ai-assistant" type="button">עוזר AI</button>
             <button class="app-menu-item app-menu-logout" id="logout-button" type="button">יציאה מהחשבון</button>
@@ -207,6 +209,9 @@
                 </div>
                 <p class="plan-data-note">ההמלצות מבוססות על נתוני הדגמה שבמאגר ואינן תחליף לייעוץ וטרינרי.</p>
                 <p class="plan-data-note" id="shared-dog-note" hidden>הכלב הזה משותף איתך כמטפל/ת. אפשר לצפות בכל הפרטים ולסמן את הפעולות היומיות, אבל לא לערוך או לשתף.</p>
+                <p class="plan-data-note plan-last-updated" id="program-last-updated" hidden>
+                    עודכנו הפעילויות לאחרונה: <time id="program-last-updated-time"></time>
+                </p>
             </header>
 
             <dl class="dog-plan-summary" id="dog-plan-summary" aria-label="פרטי הכלב"></dl>
@@ -232,6 +237,9 @@
 
             </div>
 
+            <div class="reminders-plan-action">
+                <button class="primary-button" id="open-reminders-button" type="button">התזכורות שלי</button>
+            </div>
         </section>
 
         <footer class="site-footer">

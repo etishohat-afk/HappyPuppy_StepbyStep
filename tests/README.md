@@ -55,6 +55,11 @@ else changes.
 - `tests/db/erasure.test.js`: user erasure (`erase_user` for an existing user and its log row, `reapply_erasures()`
   after a restore, including a co-owned dog being kept) and the constraints / cascades of `dogtraininglog`
   (completed 0 / 1, one row per dog and training), dog deletion and the AI chat tables.
+- `tests/db/reminders.test.js`: reminder catalogue seed, required columns, no user ID, foreign keys and
+  schedule/target constraints.
+- `tests/api/reminders.test.js`: reminder access for dog-sharing users, create/list/delete validation and
+  shared, idempotent activity completion and the personal-plan update timestamp.
+- `tests/e2e/reminders.spec.js`: mobile reminder navigation, create, delete and side-menu access.
 - E2E (`requirements.spec.js`, group "Dog sharing"): the share dialog, a sitter's view and checklist, remove buttons
   only for sitters, co-owner rights, and the co-owner taking over when the owner gives up the dog.
 - `tests/api/dog-sharing.test.js`: sharing a dog as co-owner or sitter (roles and validation, what each role may do,

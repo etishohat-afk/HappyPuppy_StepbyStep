@@ -56,6 +56,10 @@ document.querySelector("#menu-journal").addEventListener("click", async () => {
     if (checklistDirty() && !(await UnsavedChanges.confirmLeave())) return;
     window.location.assign(`/app/journal?dogId=${encodeURIComponent(dogId)}`);
 });
+document.querySelector("#menu-reminders").addEventListener("click", async () => {
+    if (checklistDirty() && !(await UnsavedChanges.confirmLeave())) return;
+    window.location.assign(`/app/reminders?dogId=${encodeURIComponent(dogId)}`);
+});
 document.querySelector("#menu-update-actions").addEventListener("click", () => {
     closeMenu();
     checklistForm.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -218,6 +222,8 @@ async function loadChecklist() {
     document.querySelector("#menu-leave-dog").disabled = false;
     document.querySelector("#menu-update-actions").disabled = false;
     document.querySelector("#menu-journal").disabled = false;
+    document.querySelector("#menu-reminders").disabled = false;
+    window.HappyPuppyReminderNotifications.setDogId(data.dog.id);
     renderActivities(data.activities);
     renderFeedings(data.feedings);
     renderTraining(data.training);
@@ -289,6 +295,32 @@ checklistForm.addEventListener("submit", async (event) => {
     } finally {
         saveButton.disabled = false;
     }
+});
+
+function markReminderCompletedInChecklist(reminder) {
+    if (!reminder) return;
+    let input = null;
+    if (reminder.feedingSlot) {
+        input = checklistForm.querySelector(`[data-kind="feeding"][value="${reminder.feedingSlot}"]`);
+    } else if (reminder.dailyActivityId) {
+        input = checklistForm.querySelector(`[data-kind="activity"][value="${reminder.dailyActivityId}"]`);
+    } else if (reminder.trainingId) {
+        input = checklistForm.querySelector(`[data-kind="training"][value="${reminder.trainingId}"]`);
+    } else if (reminder.medicationId) {
+        const group = checklistForm.querySelector(`.checklist-medication-group[data-id="${reminder.medicationId}"]`);
+        input = Array.from(group?.querySelectorAll('[data-kind="medication"]') || [])
+            .find((dose) => !dose.checked) || null;
+    }
+    if (input) input.checked = true;
+}
+
+document.addEventListener("reminder-completed", (event) => {
+    if (checklistDirty()) {
+        markReminderCompletedInChecklist(event.detail);
+        showMessage("התזכורת עודכנה לכלב. הטופס נשאר פתוח כדי לשמור על שינויים שלא נשמרו; בדקו אותו לפני שמירה.");
+        return;
+    }
+    loadChecklist().catch((error) => showMessage(error.message || "לא ניתן לרענן את הפעילויות.", true));
 });
 
 loadChecklist().catch((error) => {

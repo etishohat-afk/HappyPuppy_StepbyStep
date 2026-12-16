@@ -22,6 +22,8 @@ const growthPlan = document.querySelector("#growth-plan");
 const dogPlanSummary = document.querySelector("#dog-plan-summary");
 const updateActionsButton = document.querySelector("#update-actions-button");
 const menuActionsButton = document.querySelector("#menu-update-actions");
+const menuRemindersButton = document.querySelector("#menu-reminders");
+const openRemindersButton = document.querySelector("#open-reminders-button");
 const dogSetupMode = new URLSearchParams(window.location.search).get("setup") === "dog";
 const appUrlParams = new URLSearchParams(window.location.search);
 const dogIdFromUrl = appUrlParams.get("dogId");
@@ -118,9 +120,34 @@ function addMessageItem(list, message) {
     list.replaceChildren(item);
 }
 
+function updatePlanActivityUpdatedAt(value) {
+    const note = document.querySelector("#program-last-updated");
+    const time = document.querySelector("#program-last-updated-time");
+    if (!value) {
+        note.hidden = true;
+        time.textContent = "";
+        time.removeAttribute("datetime");
+        return;
+    }
+    const date = new Date(value);
+    time.dateTime = date.toISOString();
+    time.textContent = new Intl.DateTimeFormat("he-IL", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    }).format(date);
+    note.hidden = false;
+}
+
 function renderGrowthPlan(data) {
     const { dog } = data;
     currentDogId = dog.id;
+    menuRemindersButton.disabled = false;
+    window.HappyPuppyReminderNotifications.setDogId(dog.id);
+    updatePlanActivityUpdatedAt(data.lastUpdated);
     menuActionsButton.disabled = false;
     menuJournalButton.disabled = false;
     // The owner and co-owners ("managers") can edit and share the dog. A sitter can only view it
@@ -246,6 +273,34 @@ menuActionsButton.addEventListener("click", async () => {
     closeMenu();
     if (!(await confirmDiscardDogForm())) return;
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
+});
+
+function openReminders() {
+    if (currentDogId === null) return;
+    window.location.assign(`/app/reminders?dogId=${encodeURIComponent(currentDogId)}`);
+}
+
+openRemindersButton.addEventListener("click", openReminders);
+menuRemindersButton.addEventListener("click", async () => {
+    closeMenu();
+    if (!(await confirmDiscardDogForm())) return;
+    openReminders();
+});
+
+document.addEventListener("reminder-completed", async () => {
+    if (currentDogId === null) return;
+    try {
+        const response = await fetch(`/api/dogs/${encodeURIComponent(currentDogId)}/program`);
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            window.location.replace("/");
+            return;
+        }
+        if (!response.ok) throw new Error(data.error || "Could not refresh the plan activity time");
+        updatePlanActivityUpdatedAt(data.lastUpdated);
+    } catch {
+        appMessage.textContent = "הפעילות עודכנה, אך לא ניתן לרענן את שעת העדכון בתוכנית.";
+    }
 });
 
 dogEditBack.addEventListener("click", async () => {

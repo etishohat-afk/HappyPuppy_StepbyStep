@@ -50,7 +50,7 @@ function clearSessionCookie(res) {
 
 // Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
 // which must never be public, so there is no blanket express.static(ROOT).
-for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'journal.js', 'unsaved-changes.js', 'ai-chat.js', 'reset-password.js', 'Puf1.png', 'Puf1-cartoon.svg', 'AI_dog.jpg']) {
+for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'journal.js', 'reminders.js', 'reminder-notifications.js', 'unsaved-changes.js', 'ai-chat.js', 'reset-password.js', 'Puf1.png', 'Puf1-cartoon.svg', 'Puf2.jpeg', 'AI_dog.jpg']) {
     app.get(`/${file}`, (req, res) => res.sendFile(path.join(ROOT, file)));
 }
 
@@ -96,6 +96,20 @@ app.get('/app/actions', async (req, res, next) => {
         }
         res.set('Cache-Control', 'no-store');
         res.sendFile(path.join(ROOT, 'checklist.html'));
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/app/reminders', async (req, res, next) => {
+    try {
+        const token = getSessionToken(req);
+        if (!await getSessionUser(token)) {
+            if (token) clearSessionCookie(res);
+            return res.redirect('/');
+        }
+        res.set('Cache-Control', 'no-store');
+        res.sendFile(path.join(ROOT, 'reminders.html'));
     } catch (err) {
         next(err);
     }
@@ -607,7 +621,7 @@ app.get('/api/dogs/:dogId/program', async (req, res, next) => {
         }
 
         const dog = dogRows[0];
-        const [activitiesResult, trainingResult] = await Promise.all([
+        const [activitiesResult, trainingResult, latestUpdateResult] = await Promise.all([
             pool.query(
                 `SELECT a.dact_id AS id, a.dact_name AS name, t.acttype_name AS type
                    FROM public.dailyactivity AS a
@@ -628,12 +642,36 @@ app.get('/api/dogs/:dogId/program', async (req, res, next) => {
                   ORDER BY t.trn_level, t.trn_id`,
                 [dog.id]
             ),
+            pool.query(
+                `SELECT max(updated_at) AS updated_at
+                   FROM (
+                       SELECT max(actlog_date) AT TIME ZONE current_setting('TIMEZONE') AS updated_at
+                         FROM public.dogactivitylog
+                        WHERE actlog_dogid = $1
+                          AND (actlog_dailyid IS NOT NULL
+                               OR actlog_notes ~ '^האכלה [1-5]$'
+                               OR actlog_notes = 'תור לוטרינר')
+                       UNION ALL
+                       SELECT max(dtrnlog_savedt) AS updated_at
+                         FROM public.dogtraininglog
+                        WHERE dtrnlog_dogid = $1
+                       UNION ALL
+                       SELECT max(l.medlog_givendt) AT TIME ZONE current_setting('TIMEZONE') AS updated_at
+                         FROM public.dogmedicationlog AS l
+                         JOIN public.dogmedications AS m ON m.dogmed_id = l.medlog_medid
+                        WHERE m.dogmed_dogid = $1
+                   ) AS updates`,
+                [dog.id]
+            ),
         ]);
 
         res.json({
             dog,
             activities: activitiesResult.rows,
             training: trainingResult.rows,
+            lastUpdated: latestUpdateResult.rows[0].updated_at
+                ? new Date(latestUpdateResult.rows[0].updated_at).toISOString()
+                : null,
         });
     } catch (err) {
         next(err);
@@ -984,6 +1022,448 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
                 .filter((medication) => getDailyDoseCount(medication.frequency) === null)
                 .map((medication) => `לא ניתן לפענח את תדירות התרופה ${medication.name || medication.id}; היא לא נכללה בשמירה.`),
         });
+    } catch (err) {
+        if (inTransaction) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                return next(rollbackError);
+            }
+        }
+        next(err);
+    } finally {
+        client.release();
+    }
+});
+
+app.get('/api/dogs/:dogId/reminders', async (req, res, next) => {
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+        const { rows: dogs } = await pool.query(
+            `SELECT d.dog_id AS id, d.dog_name AS name, d.dog_activitylevel AS activity_level,
+                    ${dogRoleSql('d', 2)} AS role
+               FROM public.dogs AS d
+              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IS NOT NULL`,
+            [dogId, user.user_id]
+        );
+        if (dogs.length === 0) {
+            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        }
+
+        const [catalog, activities, training, medications, reminders] = await Promise.all([
+            pool.query(
+                'SELECT reminder_id AS id, reminder_name AS name, reminder_description AS description FROM public.reminders ORDER BY reminder_id'
+            ),
+            pool.query(
+                `SELECT dact_id AS id, dact_name AS name
+                   FROM public.dailyactivity
+                  WHERE dact_activitylevel = $1
+                  ORDER BY dact_id`,
+                [dogs[0].activity_level]
+            ),
+            pool.query('SELECT trn_id AS id, trn_name AS name FROM public.training ORDER BY trn_level, trn_id'),
+            pool.query(
+                `SELECT dogmed_id AS id, dogmed_medication AS name, dogmed_frequency AS frequency
+                   FROM public.dogmedications
+                  WHERE dogmed_dogid = $1
+                    AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
+                    AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)
+                  ORDER BY dogmed_id`,
+                [dogId]
+            ),
+            pool.query(
+                `SELECT r.dogreminder_id AS id, r.dogreminder_reminderid AS "reminderId",
+                        t.reminder_name AS name, t.reminder_description AS description,
+                        r.dogreminder_isrecurring AS recurring, r.dogreminder_days AS days,
+                        r.dogreminder_times AS times,
+                        to_char(r.dogreminder_onceat, 'YYYY-MM-DD"T"HH24:MI') AS "onceAt",
+                        r.dogreminder_feedingslot AS "feedingSlot",
+                        r.dogreminder_dailyactivityid AS "dailyActivityId",
+                        r.dogreminder_trainingid AS "trainingId",
+                        r.dogreminder_medicationid AS "medicationId",
+                        to_char(r.dogreminder_last_completed_at, 'YYYY-MM-DD"T"HH24:MI')
+                            AS "lastCompletedAt"
+                   FROM public.dogreminder AS r
+                   JOIN public.reminders AS t ON t.reminder_id = r.dogreminder_reminderid
+                  WHERE r.dogreminder_dogid = $1
+                  ORDER BY r.dogreminder_isrecurring DESC, r.dogreminder_onceat NULLS FIRST,
+                           r.dogreminder_id`,
+                [dogId]
+            ),
+        ]);
+        const dog = dogs[0];
+        res.json({
+            dog: { id: dog.id, name: dog.name, role: dog.role },
+            catalog: catalog.rows,
+            targets: {
+                activities: activities.rows,
+                training: training.rows,
+                medications: medications.rows.map((medication) => ({
+                    ...medication,
+                    dailyDoses: getDailyDoseCount(medication.frequency),
+                })),
+                feedingSlots: [1, 2, 3, 4, 5],
+            },
+            reminders: reminders.rows.map((reminder) => ({
+                ...reminder,
+                message: reminder.description.replaceAll('<שם הכלב>', dog.name),
+            })),
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/dogs/:dogId/reminders', async (req, res, next) => {
+    const client = await pool.connect();
+    let inTransaction = false;
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const dogId = Number(req.params.dogId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1) {
+            return res.status(400).json({ error: 'מזהה הכלב אינו תקין.' });
+        }
+        const body = req.body;
+        if (!body || !Number.isSafeInteger(body.reminderId) || body.reminderId < 1 ||
+            typeof body.recurring !== 'boolean') {
+            return res.status(400).json({ error: 'פרטי התזכורת אינם תקינים.' });
+        }
+
+        const times = body.times;
+        const days = body.days;
+        const validTime = (time) => typeof time === 'string' &&
+            /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+        if (body.recurring) {
+            if (!Array.isArray(days) || days.length === 0 ||
+                days.some((day) => !Number.isInteger(day) || day < 1 || day > 7) ||
+                new Set(days).size !== days.length ||
+                !Array.isArray(times) || times.length === 0 ||
+                times.some((time) => !validTime(time)) || new Set(times).size !== times.length) {
+                return res.status(400).json({ error: 'יש לבחור ימים ושעות תקינים לתזכורת קבועה.' });
+            }
+        } else {
+            if (typeof body.onceAt !== 'string' ||
+                !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(body.onceAt)) {
+                return res.status(400).json({ error: 'יש לבחור תאריך ושעה תקינים לתזכורת חד-פעמית.' });
+            }
+            const date = new Date(`${body.onceAt}:00Z`);
+            if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 16) !== body.onceAt) {
+                return res.status(400).json({ error: 'יש לבחור תאריך ושעה תקינים לתזכורת חד-פעמית.' });
+            }
+            const { rows: [validDate] } = await client.query(
+                'SELECT $1::date >= current_date AS valid',
+                [body.onceAt.slice(0, 10)]
+            );
+            if (!validDate.valid) {
+                return res.status(400).json({ error: 'אפשר לבחור רק את התאריך הנוכחי או תאריך עתידי.' });
+            }
+        }
+
+        await client.query('BEGIN');
+        inTransaction = true;
+        const { rows: dogs } = await client.query(
+            `SELECT d.dog_id AS id, d.dog_activitylevel AS activity_level
+               FROM public.dogs AS d
+              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IS NOT NULL
+              FOR UPDATE OF d`,
+            [dogId, user.user_id]
+        );
+        if (dogs.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
+        }
+        const { rows: reminderTypes } = await client.query(
+            'SELECT reminder_name AS name FROM public.reminders WHERE reminder_id = $1',
+            [body.reminderId]
+        );
+        if (reminderTypes.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'סוג התזכורת שנבחר אינו קיים.' });
+        }
+        const reminderName = reminderTypes[0].name;
+        const targetId = body.targetId;
+        const feedingSlot = body.feedingSlot;
+        let dailyActivityId = null;
+        let trainingId = null;
+        let medicationId = null;
+
+        if (reminderName === 'האכלה') {
+            if (!Number.isSafeInteger(feedingSlot) || feedingSlot < 1 || feedingSlot > 5) {
+                await client.query('ROLLBACK');
+                inTransaction = false;
+                return res.status(400).json({ error: 'יש לבחור אחת מחמש ההאכלות.' });
+            }
+        } else if (reminderName === 'פעילות') {
+            const { rows } = await client.query(
+                'SELECT dact_id FROM public.dailyactivity WHERE dact_id = $1 AND dact_activitylevel = $2',
+                [targetId, dogs[0].activity_level]
+            );
+            if (!Number.isSafeInteger(targetId) || rows.length === 0) {
+                await client.query('ROLLBACK');
+                inTransaction = false;
+                return res.status(400).json({ error: 'יש לבחור פעילות מתאימה לכלב.' });
+            }
+            dailyActivityId = targetId;
+        } else if (reminderName === 'אילוף') {
+            const { rows } = await client.query('SELECT trn_id FROM public.training WHERE trn_id = $1', [targetId]);
+            if (!Number.isSafeInteger(targetId) || rows.length === 0) {
+                await client.query('ROLLBACK');
+                inTransaction = false;
+                return res.status(400).json({ error: 'יש לבחור תרגיל אילוף.' });
+            }
+            trainingId = targetId;
+        } else if (reminderName === 'תרופה') {
+            const { rows } = await client.query(
+                `SELECT dogmed_id, dogmed_frequency
+                   FROM public.dogmedications
+                  WHERE dogmed_id = $1 AND dogmed_dogid = $2
+                    AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
+                    AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)`,
+                [targetId, dogId]
+            );
+            if (!Number.isSafeInteger(targetId) || rows.length === 0 ||
+                getDailyDoseCount(rows[0]?.dogmed_frequency) === null) {
+                await client.query('ROLLBACK');
+                inTransaction = false;
+                return res.status(400).json({ error: 'יש לבחור תרופה פעילה עם תדירות יומית תקינה.' });
+            }
+            medicationId = targetId;
+        } else if (reminderName !== 'וטרינר') {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'סוג התזכורת אינו נתמך.' });
+        } else if (targetId !== undefined || feedingSlot !== undefined) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'תזכורת וטרינר אינה דורשת בחירת פעולה.' });
+        }
+
+        const { rows: [saved] } = await client.query(
+            `INSERT INTO public.dogreminder
+                (dogreminder_dogid, dogreminder_reminderid, dogreminder_isrecurring,
+                 dogreminder_days, dogreminder_times, dogreminder_onceat, dogreminder_feedingslot,
+                 dogreminder_dailyactivityid, dogreminder_trainingid, dogreminder_medicationid)
+             VALUES ($1, $2, $3, $4::smallint[], $5::time[], $6::timestamp, $7, $8, $9, $10)
+             RETURNING dogreminder_id AS id`,
+            [dogId, body.reminderId, body.recurring, body.recurring ? days : [],
+                body.recurring ? times : [], body.recurring ? null : body.onceAt.replace('T', ' '),
+                reminderName === 'האכלה' ? feedingSlot : null, dailyActivityId, trainingId, medicationId]
+        );
+        await client.query('COMMIT');
+        inTransaction = false;
+        res.status(201).json({ id: saved.id });
+    } catch (err) {
+        if (inTransaction) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                return next(rollbackError);
+            }
+        }
+        next(err);
+    } finally {
+        client.release();
+    }
+});
+
+app.delete('/api/dogs/:dogId/reminders/:reminderId', async (req, res, next) => {
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const dogId = Number(req.params.dogId);
+        const reminderId = Number(req.params.reminderId);
+        if (!Number.isSafeInteger(dogId) || dogId < 1 ||
+            !Number.isSafeInteger(reminderId) || reminderId < 1) {
+            return res.status(400).json({ error: 'מזהה התזכורת אינו תקין.' });
+        }
+        const { rowCount } = await pool.query(
+            `DELETE FROM public.dogreminder AS r
+              USING public.dogs AS d
+             WHERE r.dogreminder_id = $1 AND r.dogreminder_dogid = $2
+               AND d.dog_id = r.dogreminder_dogid
+              AND ${dogRoleSql('d', 3)} IS NOT NULL`,
+            [reminderId, dogId, user.user_id]
+        );
+        if (rowCount === 0) {
+            return res.status(404).json({ error: 'התזכורת לא נמצאה.' });
+        }
+        res.json({ ok: true });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/dogs/:dogId/reminders/:reminderId/complete', async (req, res, next) => {
+    const client = await pool.connect();
+    let inTransaction = false;
+    try {
+        const user = await getSessionUser(getSessionToken(req));
+        res.set('Cache-Control', 'no-store');
+        if (!user) {
+            if (getSessionToken(req)) clearSessionCookie(res);
+            return res.status(401).json({ error: 'יש להתחבר כדי להמשיך.' });
+        }
+        const dogId = Number(req.params.dogId);
+        const reminderId = Number(req.params.reminderId);
+        const occurrence = req.body?.occurrence;
+        if (!Number.isSafeInteger(dogId) || dogId < 1 ||
+            !Number.isSafeInteger(reminderId) || reminderId < 1 ||
+            typeof occurrence !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(occurrence)) {
+            return res.status(400).json({ error: 'פרטי השלמת התזכורת אינם תקינים.' });
+        }
+
+        await client.query('BEGIN');
+        inTransaction = true;
+        const { rows: entries } = await client.query(
+            `SELECT r.*, t.reminder_name AS name,
+                    to_char(r.dogreminder_onceat, 'YYYY-MM-DD"T"HH24:MI') AS once_at,
+                    to_char(r.dogreminder_last_completed_at, 'YYYY-MM-DD"T"HH24:MI') AS last_completed_at
+               FROM public.dogreminder AS r
+               JOIN public.reminders AS t ON t.reminder_id = r.dogreminder_reminderid
+               JOIN public.dogs AS d ON d.dog_id = r.dogreminder_dogid
+              WHERE r.dogreminder_id = $1 AND r.dogreminder_dogid = $2
+                AND ${dogRoleSql('d', 3)} IS NOT NULL
+              FOR UPDATE OF r, d`,
+            [reminderId, dogId, user.user_id]
+        );
+        if (entries.length === 0) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(404).json({ error: 'התזכורת לא נמצאה.' });
+        }
+        const reminder = entries[0];
+        let isScheduledOccurrence = false;
+        if (reminder.dogreminder_isrecurring) {
+            const dateTime = new Date(`${occurrence}:00Z`);
+            const weekday = ((dateTime.getUTCDay() + 6) % 7) + 1;
+            const time = `${occurrence.slice(11)}:00`;
+            isScheduledOccurrence = reminder.dogreminder_days.includes(weekday) &&
+                reminder.dogreminder_times.some((scheduled) => String(scheduled).startsWith(time));
+        } else {
+            isScheduledOccurrence = reminder.once_at === occurrence;
+        }
+        if (!isScheduledOccurrence) {
+            await client.query('ROLLBACK');
+            inTransaction = false;
+            return res.status(400).json({ error: 'מועד התזכורת אינו תואם ללוח הזמנים שלה.' });
+        }
+        if (reminder.last_completed_at === occurrence) {
+            await client.query('COMMIT');
+            inTransaction = false;
+            return res.json({ ok: true, alreadyCompleted: true });
+        }
+
+        if (reminder.name === 'האכלה') {
+            const { rows: [feedingType] } = await client.query(
+                "SELECT acttype_id FROM public.activitytype WHERE acttype_name = 'האכלה'"
+            );
+            if (!feedingType) throw new Error('The feeding activity type is missing from the database');
+            await client.query(
+                `INSERT INTO public.dogactivitylog
+                    (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
+                 SELECT $1, $2, CURRENT_TIMESTAMP::timestamp, $3, 1
+                  WHERE NOT EXISTS (
+                      SELECT 1 FROM public.dogactivitylog
+                       WHERE actlog_dogid = $1 AND actlog_type = $2 AND actlog_notes = $3
+                         AND actlog_date::date = current_date AND actlog_completed = 1
+                  )`,
+                [dogId, feedingType.acttype_id, `האכלה ${reminder.dogreminder_feedingslot}`]
+            );
+        } else if (reminder.name === 'פעילות') {
+            await client.query(
+                `INSERT INTO public.dogactivitylog
+                    (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed, actlog_dailyid)
+                 SELECT $1, a.dact_type, CURRENT_TIMESTAMP::timestamp, a.dact_name, 1, a.dact_id
+                   FROM public.dailyactivity AS a
+                  WHERE a.dact_id = $2
+                    AND NOT EXISTS (
+                        SELECT 1 FROM public.dogactivitylog AS l
+                         WHERE l.actlog_dogid = $1 AND l.actlog_dailyid = a.dact_id
+                           AND l.actlog_date::date = current_date AND l.actlog_completed = 1
+                    )`,
+                [dogId, reminder.dogreminder_dailyactivityid]
+            );
+        } else if (reminder.name === 'אילוף') {
+            await client.query(
+                `INSERT INTO public.dogtraininglog
+                    (dtrnlog_dogid, dtrnlog_trainingid, dtrnlog_date, dtrnlog_savedt, dtrnlog_completed)
+                 VALUES ($1, $2, current_date, CURRENT_TIMESTAMP, 1)
+                 ON CONFLICT (dtrnlog_dogid, dtrnlog_trainingid)
+                 DO UPDATE SET dtrnlog_date = current_date, dtrnlog_savedt = CURRENT_TIMESTAMP,
+                               dtrnlog_completed = 1`,
+                [dogId, reminder.dogreminder_trainingid]
+            );
+            await client.query(
+                `INSERT INTO public.dogtraining (dtrn_dogid, dtrn_trainingid)
+                 VALUES ($1, $2) ON CONFLICT (dtrn_dogid, dtrn_trainingid) DO NOTHING`,
+                [dogId, reminder.dogreminder_trainingid]
+            );
+        } else if (reminder.name === 'תרופה') {
+            const { rows: medicationRows } = await client.query(
+                `SELECT dogmed_frequency
+                   FROM public.dogmedications
+                  WHERE dogmed_id = $1 AND dogmed_dogid = $2`,
+                [reminder.dogreminder_medicationid, dogId]
+            );
+            const dailyDoses = getDailyDoseCount(medicationRows[0]?.dogmed_frequency);
+            if (dailyDoses === null) throw new Error('The medication schedule is no longer supported');
+            const { rows: [doseCount] } = await client.query(
+                `SELECT count(*)::integer AS count
+                   FROM public.dogmedicationlog
+                  WHERE medlog_medid = $1 AND medlog_givendt::date = current_date`,
+                [reminder.dogreminder_medicationid]
+            );
+            if (doseCount.count < dailyDoses) {
+                await client.query(
+                    `INSERT INTO public.dogmedicationlog (medlog_medid, medlog_givendt)
+                     VALUES ($1, CURRENT_TIMESTAMP::timestamp)`,
+                    [reminder.dogreminder_medicationid]
+                );
+            }
+        } else if (reminder.name === 'וטרינר') {
+            const { rows: [careType] } = await client.query(
+                "SELECT acttype_id FROM public.activitytype WHERE acttype_name = 'טיפול'"
+            );
+            if (!careType) throw new Error('The care activity type is missing from the database');
+            await client.query(
+                `INSERT INTO public.dogactivitylog
+                    (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
+                 VALUES ($1, $2, CURRENT_TIMESTAMP::timestamp, 'תור לוטרינר', 1)`,
+                [dogId, careType.acttype_id]
+            );
+        }
+
+        await client.query(
+            `UPDATE public.dogreminder
+                SET dogreminder_last_completed_at = $3::timestamp
+              WHERE dogreminder_id = $1 AND dogreminder_dogid = $2`,
+            [reminderId, dogId, occurrence.replace('T', ' ')]
+        );
+        await client.query('COMMIT');
+        inTransaction = false;
+        res.json({ ok: true });
     } catch (err) {
         if (inTransaction) {
             try {
