@@ -29,6 +29,28 @@ test('seed: key tables are not empty (demo data)', async () => {
     assert.equal(await count('dogtraininglog'), 0, 'dogtraininglog should start without demo rows');
 });
 
+test('seed: demo users can sign in and have no dog associations', async () => {
+    const { rows } = await pool.query(
+        `SELECT u.user_name, u.user_email, u.user_password_hash, u.user_password_salt,
+                EXISTS (SELECT 1 FROM public.dogs d WHERE d.dog_owner = u.user_id) AS owns_dog,
+                EXISTS (SELECT 1 FROM public.dogaccess a WHERE a.dogacc_userid = u.user_id) AS has_dog_access
+           FROM public.users u
+          WHERE u.user_email = ANY($1)
+          ORDER BY u.user_email`,
+        [['roy.demo@example.com', 'eti.demo@example.com']]
+    );
+    assert.deepEqual(rows.map(({ user_name, user_email }) => [user_name, user_email]), [
+        ['Eti Demo', 'eti.demo@example.com'],
+        ['Roy Demo', 'roy.demo@example.com'],
+    ]);
+    for (const user of rows) {
+        assert.match(user.user_password_hash, /^[a-f0-9]{128}$/);
+        assert.match(user.user_password_salt, /^[a-f0-9]{32}$/);
+        assert.equal(user.owns_dog, false);
+        assert.equal(user.has_dog_access, false);
+    }
+});
+
 // dogjournal_period(dog, period) returns one dog's journal (weights, activities, medications)
 // for the last 'week', 'month' or 'year'. This is the base of the history filter (spec 5.3.5).
 // We check: (1) results come newest first for all three periods, (2) a longer period never

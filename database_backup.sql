@@ -970,8 +970,10 @@ INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- 1 row(s) for public.users
+-- 3 rows for public.users; Roy and Eti are mock demo accounts without dog data.
 INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'שני', '0502225555', 'Shani@gmail.com', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('2', 'Roy Demo', '0500000001', 'roy.demo@example.com', 'cd55c8eedee88f78e987687bd98413510f416a0a53352f564ef4705f3fa8df1251a164a8d2b59e3a5d1aaf043bfed25a3724288d30eaaee5c1333d7949db81de', 'e56ebaac6cecabaac4c4ca319458c3cf');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('3', 'Eti Demo', '0500000002', 'eti.demo@example.com', '3bc92eff8b96eb83a053508530f3479733a9c58a5c7ac927d3afe630fb72791c6dfecf7c753c007951b34d3edc68b7e567a0d734bb45b3618459f358b55564bf', 'd6d1e545af10b6786d0510cb5a1e7825');
 
 
 --
@@ -1053,7 +1055,7 @@ INSERT INTO public.consenttype (ctype_code, ctype_description) VALUES ('ai_usage
 -- Data for Name: userconsent; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- 2 row(s) for public.userconsent (Michal opted in to marketing, and agreed to the AI chat before her mock conversation below)
+-- 2 row(s) for public.userconsent (Shani opted in to marketing, and agreed to the AI chat before her mock conversation below)
 INSERT INTO public.userconsent (cns_userid, cns_type, cns_granted, cns_version, cns_dt) VALUES ('1', 'marketing', '1', 'v1', '2026-11-15 20:02:44.966449');
 INSERT INTO public.userconsent (cns_userid, cns_type, cns_granted, cns_version, cns_dt) VALUES ('1', 'ai_usage', '1', 'ai-v1', '2026-11-16 08:59:00');
 
@@ -1062,7 +1064,7 @@ INSERT INTO public.userconsent (cns_userid, cns_type, cns_granted, cns_version, 
 -- Data for Name: aiconversation, aimessage; Type: TABLE DATA; Schema: public; Owner: -
 --
 
--- Mock demo conversation for Michal (the first INSERT returns the new id, the second uses it).
+-- Mock demo conversation for Shani (the first INSERT returns the new id, the second uses it).
 WITH new_conv AS (
     INSERT INTO public.aiconversation (aic_userid, aic_title, aic_createdt, aic_updatedt)
     VALUES (1, 'כמה זמן אני צריכה ללכת עם הגור שלי?', '2026-11-16 09:00:00', '2026-11-16 09:01:00')
@@ -1156,7 +1158,7 @@ SELECT pg_catalog.setval('public.profilepermissions_prp_id_seq', 46, true);
 -- Name: users_user_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.users_user_id_seq', 1, true);
+SELECT pg_catalog.setval('public.users_user_id_seq', 3, true);
 
 
 --
