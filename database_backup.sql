@@ -972,8 +972,8 @@ INSERT INTO public.profilepermissions (prp_id, prp_profile, prp_permission, prp_
 
 -- 3 rows for public.users; Roy and Eti are mock demo accounts without dog data.
 INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_profile, user_person, user_updatedt, user_password_hash, user_password_salt) VALUES ('1', 'שני', '0502225555', 'Shani@gmail.com', '2', '3', '2026-11-15 20:02:44.966449', 'd2eee7ee4be4344f6a3a8824b3f5a88b11cbd49ac09ad389af4ca36b08d9887fee05a4776e18c98eb99cd6be6f5c9e27e27c361832f91a413307664cc01a2be8', '9394f9b59dac16ea0600980a4bdfe9f2');
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('2', 'Roy', '0500000001', 'roy@gmail.com', 'cd55c8eedee88f78e987687bd98413510f416a0a53352f564ef4705f3fa8df1251a164a8d2b59e3a5d1aaf043bfed25a3724288d30eaaee5c1333d7949db81de', 'e56ebaac6cecabaac4c4ca319458c3cf');
-INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('3', 'Eti', '0500000002', 'eti@gmail.com', '3bc92eff8b96eb83a053508530f3479733a9c58a5c7ac927d3afe630fb72791c6dfecf7c753c007951b34d3edc68b7e567a0d734bb45b3618459f358b55564bf', 'd6d1e545af10b6786d0510cb5a1e7825');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('2', 'רועי', '0500000001', 'roy@gmail.com', 'cd55c8eedee88f78e987687bd98413510f416a0a53352f564ef4705f3fa8df1251a164a8d2b59e3a5d1aaf043bfed25a3724288d30eaaee5c1333d7949db81de', 'e56ebaac6cecabaac4c4ca319458c3cf');
+INSERT INTO public.users (user_id, user_name, user_phone, user_email, user_password_hash, user_password_salt) VALUES ('3', 'אתי', '0500000002', 'eti@gmail.com', '3bc92eff8b96eb83a053508530f3479733a9c58a5c7ac927d3afe630fb72791c6dfecf7c753c007951b34d3edc68b7e567a0d734bb45b3618459f358b55564bf', 'd6d1e545af10b6786d0510cb5a1e7825');
 
 
 --
