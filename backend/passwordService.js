@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const path = require('path');
 const { promisify } = require('util');
 const { Pool } = require('pg');
@@ -17,6 +18,13 @@ const PASSWORD_SYMBOL_RE = /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/;
 const DUMMY_SALT = '00000000000000000000000000000000';
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+// JWT signing secret. Set JWT_SECRET in .env. The fallback is a DEV-ONLY value for the course
+// project; in production the server refuses to start without a real secret.
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET must be set in production.');
+}
+const JWT_SECRET = process.env.JWT_SECRET || 'happy-puppy-dev-only-secret';
+const JWT_ALGORITHM = 'HS256';
 const RESET_LIFETIME_MS = 30 * 60 * 1000; // a reset link works for 30 minutes
 
 // Prefer the configured connection URL; fall back to the standard PG* environment variables.
@@ -38,6 +46,28 @@ function getPasswordValidationError(password) {
 
 function hashSessionToken(token) {
     return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+// Wraps a random session id in a signed JWT: { sub: userId, jti: sessionId, exp }.
+// The JWT proves who the user is; the session row in the DB lets us revoke it (logout etc.).
+function signSessionJwt(userId, sessionId) {
+    return jwt.sign({ sub: String(userId), jti: sessionId }, JWT_SECRET, {
+        algorithm: JWT_ALGORITHM,
+        expiresIn: Math.floor(SESSION_LIFETIME_MS / 1000),
+    });
+}
+
+// Returns the session id inside a valid JWT, or null if it is missing, malformed, tampered with,
+// signed with another key/algorithm, or expired.
+function readSessionId(token) {
+    if (typeof token !== 'string' || token.length === 0) return null;
+    try {
+        const payload = jwt.verify(token, JWT_SECRET, { algorithms: [JWT_ALGORITHM] });
+        return typeof payload.jti === 'string' && SESSION_TOKEN_RE.test(payload.jti)
+            ? payload.jti : null;
+    } catch {
+        return null;
+    }
 }
 
 async function insertSession(client, userId, token) {
@@ -104,7 +134,7 @@ async function createUser({
         }
         await insertSession(client, user.user_id, sessionToken);
         await client.query('COMMIT');
-        return { ...user, sessionToken };
+        return { ...user, sessionToken: signSessionJwt(user.user_id, sessionToken) };
     } catch (err) {
         await client.query('ROLLBACK').catch(() => {});
         throw err;
@@ -120,7 +150,7 @@ async function createSession(userId) {
         await client.query('BEGIN');
         await insertSession(client, userId, sessionToken);
         await client.query('COMMIT');
-        return sessionToken;
+        return signSessionJwt(userId, sessionToken);
     } catch (err) {
         await client.query('ROLLBACK').catch(() => {});
         throw err;
@@ -130,26 +160,24 @@ async function createSession(userId) {
 }
 
 async function getSessionUser(sessionToken) {
-    if (typeof sessionToken !== 'string' || !SESSION_TOKEN_RE.test(sessionToken)) {
-        return null;
-    }
+    const sessionId = readSessionId(sessionToken);
+    if (!sessionId) return null;
     const { rows } = await pool.query(
         `SELECT u.user_id, u.user_name, u.user_email, u.user_phone
            FROM public.app_sessions AS s
            JOIN public.users AS u ON u.user_id = s.user_id
           WHERE s.token_hash = $1 AND s.expires_at > now()`,
-        [hashSessionToken(sessionToken)]
+        [hashSessionToken(sessionId)]
     );
     return rows[0] || null;
 }
 
 async function deleteSession(sessionToken) {
-    if (typeof sessionToken !== 'string' || !SESSION_TOKEN_RE.test(sessionToken)) {
-        return false;
-    }
+    const sessionId = readSessionId(sessionToken);
+    if (!sessionId) return false;
     const { rowCount } = await pool.query(
         'DELETE FROM public.app_sessions WHERE token_hash = $1',
-        [hashSessionToken(sessionToken)]
+        [hashSessionToken(sessionId)]
     );
     return rowCount === 1;
 }
@@ -307,7 +335,7 @@ async function updateUserDetails(userId, changes, keepSessionToken = null) {
         if (changes.password !== undefined) {
             await client.query(
                 'DELETE FROM public.app_sessions WHERE user_id = $1 AND token_hash <> $2',
-                [userId, hashSessionToken(keepSessionToken || '')]
+                [userId, hashSessionToken(readSessionId(keepSessionToken) || '')]
             );
         }
         await client.query('COMMIT');

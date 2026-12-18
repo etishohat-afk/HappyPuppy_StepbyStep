@@ -27,11 +27,18 @@ Why it is needed:
 
 ## App sessions
 
-Database-backed sessions are used after signup and login. The server stores a
-SHA-256 hash of a random session token in `public.app_sessions` and sends the
-raw token only in an `HttpOnly`, `SameSite=Lax` cookie named
-`happy_puppy_session`. The cookie is marked `Secure` in production and expires
-after 30 days.
+Authentication uses a JWT backed by a database session. After signup and login the
+server creates a random session id and stores only its SHA-256 hash in
+`public.app_sessions`. It then signs a JWT (`jsonwebtoken`, HS256, payload
+`{ sub: userId, jti: sessionId, exp }`) and sends it in an `HttpOnly`,
+`SameSite=Lax` cookie named `happy_puppy_session`. The cookie is marked `Secure`
+in production and the JWT expires after 30 days.
+
+On every protected request the server first verifies the JWT signature and expiry,
+then checks that the session row still exists, so logout, password change and
+account deletion revoke a token immediately. The signing key comes from the
+`JWT_SECRET` environment variable (a dev-only fallback is used when it is unset;
+production refuses to start without it).
 
 Signup writes the user, consents, and initial session in one database
 transaction. Login creates a new session. Requests to `/app` and `/api/me`
