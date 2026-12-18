@@ -5,7 +5,7 @@ The signed-in personal-plan and checklist pages include the floating AI chat but
 ## Consent
 
 The first time a user opens the chat, they must confirm the Hebrew disclaimer and
-consent to sending questions to OpenAI. The consent is saved in `public.userconsent`
+consent to sending questions to Google Gemini. The consent is saved in `public.userconsent`
 (`cns_type = 'ai_usage'`, `cns_granted = 1`, `cns_version = 'ai-v1'`). From then on
 the app asks the server (`GET /api/ai/consent`), sees it was granted and skips the
 consent screen without briefly displaying it. The server also refuses chat questions (`403`) from a user who has
@@ -31,11 +31,11 @@ messages and the user can keep writing in it.
 The server, not the browser, builds the history sent to the AI: only the last 6
 saved messages of the conversation, plus the new question.
 
-The backend sends chat messages to OpenAI's Chat Completions API. The `OPENAI_API_KEY` is read server-side and must not
+The backend sends chat messages to Google's Gemini API (`generateContent`). The `GEMINI_API_KEY` is read server-side and must not
 be exposed in frontend code or committed to Git. Add the key to the existing
 local `.env` file (do not overwrite other settings); `.env.example` shows the
-required names. `OPENAI_MODEL` is optional and defaults to
-`gpt-4.1-nano`.
+required names. `GEMINI_MODEL` is optional and defaults to
+`gemini-2.5-flash-lite`.
 
 To keep token usage (and cost) low, the system prompt is short and in English,
 the default model is the cheapest one, replies are capped at 400 tokens, and

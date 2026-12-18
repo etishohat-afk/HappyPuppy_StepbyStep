@@ -1,7 +1,7 @@
 'use strict';
 
 // API TESTS: the AI chat (consent, conversations, input rules, provider errors, conversation list).
-// OpenAI is replaced by a fake whose answer each test can choose (`providerResponse`), so nothing
+// Gemini is replaced by a fake whose answer each test can choose (`providerResponse`), so nothing
 // reaches the real API, nothing costs money and no API key is needed.
 // The rate limit (20 requests per IP) would stop a file this big, so it is raised with
 // AI_RATE_LIMIT_MAX. The limit itself is tested in ai-chat-rate-limit.test.js (its own file/process).
@@ -9,19 +9,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, createClient, newUser, pool } = require('./helpers');
 
-process.env.OPENAI_API_KEY = 'test-key'; // mock key; the real API is never called
+process.env.GEMINI_API_KEY = 'test-key'; // mock key; the real API is never called
 process.env.AI_RATE_LIMIT_MAX = '1000';
 const realFetch = global.fetch;
-const defaultAnswer = () => new Response(JSON.stringify({ choices: [{ message: { content: 'Fake answer' } }] }), {
+const defaultAnswer = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Fake answer' }] } }] }), {
     status: 200, headers: { 'content-type': 'application/json' },
 });
 let providerResponse = defaultAnswer;
 let providerCalls = 0;
-const openAIRequests = []; // bodies of the requests that "reached" the provider
+const providerRequests = []; // bodies of the requests that "reached" the provider
 global.fetch = async (url, options) => {
-    if (String(url).startsWith('https://api.openai.com/')) {
+    if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
         providerCalls += 1;
-        openAIRequests.push(JSON.parse(options.body));
+        providerRequests.push(JSON.parse(options.body));
         return providerResponse();
     }
     return realFetch(url, options);
@@ -93,14 +93,14 @@ test('ai chat: conversations are saved, listed, reopened and continued', async (
 
     const second = await client.post('/api/ai/chat', { message: 'Second question', conversationId: id });
     assert.equal(second.json.conversationId, id);
-    // The server sent the saved history to the AI: system prompt + 2 old messages + the new question.
-    assert.deepEqual(openAIRequests.at(-1).messages.slice(1).map((m) => m.content),
+    // The server sent the saved history to the AI: 2 old messages + the new question (the system prompt is separate).
+    assert.deepEqual(providerRequests.at(-1).contents.map((m) => m.parts[0].text),
         ['First question', 'Fake answer', 'Second question']);
 
     // A new conversation does not carry the old one.
     const other = await client.post('/api/ai/chat', { message: 'Other topic' });
     assert.notEqual(other.json.conversationId, id);
-    assert.equal(openAIRequests.at(-1).messages.length, 2);
+    assert.equal(providerRequests.at(-1).contents.length, 1);
 
     const list = (await client.get('/api/ai/conversations')).json.conversations;
     assert.deepEqual(list.map((c) => c.title), ['Other topic', 'First question']);
@@ -116,9 +116,9 @@ test('ai chat: only the last 6 messages are sent as history', async () => {
     for (let i = 1; i <= 5; i += 1) {
         id = (await client.post('/api/ai/chat', { message: `Q${i}`, conversationId: id })).json.conversationId;
     }
-    // The 5th question: system prompt + the last 6 saved messages + the new question = 8.
-    assert.equal(openAIRequests.at(-1).messages.length, 8);
-    assert.equal(openAIRequests.at(-1).messages[1].content, 'Q2');
+    // The 5th question: the last 6 saved messages + the new question = 7.
+    assert.equal(providerRequests.at(-1).contents.length, 7);
+    assert.equal(providerRequests.at(-1).contents[0].parts[0].text, 'Q2');
 });
 
 // Conversations are private: another user gets 404, both when reading and when continuing.
@@ -151,7 +151,7 @@ test('ai chat: provider failures give clean error statuses and nothing is saved'
         'timeout': { respond: () => { throw new DOMException('timed out', 'TimeoutError'); }, status: 504 },
         'network failure': { respond: () => { throw new TypeError('fetch failed'); }, status: 502 },
         'answer is not JSON': { respond: () => new Response('not json', { status: 200 }), status: 502 },
-        'answer is empty': { respond: () => new Response(JSON.stringify({ choices: [{ message: { content: ' ' } }] }), { status: 200 }), status: 502 },
+        'answer is empty': { respond: () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: ' ' }] } }] }), { status: 200 }), status: 502 },
     };
     for (const [label, { respond, status }] of Object.entries(cases)) {
         providerResponse = respond;
@@ -160,7 +160,7 @@ test('ai chat: provider failures give clean error statuses and nothing is saved'
         assert.equal(typeof res.json.error, 'string', `${label}: a message is returned`);
         assert.equal(res.json.answer, undefined, `${label}: no answer`);
         // The error text must never leak the provider details or our key.
-        assert.doesNotMatch(res.text, /test-key|openai/i, label);
+        assert.doesNotMatch(res.text, /test-key|gemini|google/i, label);
     }
     assert.deepEqual(await savedCounts(userId), { conversations: 0, messages: 0 });
 });
@@ -168,7 +168,7 @@ test('ai chat: provider failures give clean error statuses and nothing is saved'
 // A failure in the middle of an existing conversation must leave that conversation as it was.
 test('ai chat: a failed answer does not change an existing conversation', async () => {
     const { client, userId } = await consentedClient();
-    providerResponse = () => new Response(JSON.stringify({ choices: [{ message: { content: 'First answer' } }] }), { status: 200 });
+    providerResponse = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'First answer' }] } }] }), { status: 200 });
     const first = await client.post('/api/ai/chat', { message: 'First question' });
     assert.equal(first.status, 200);
     const id = first.json.conversationId;
@@ -185,15 +185,15 @@ test('ai chat: a failed answer does not change an existing conversation', async 
 // (getAIReply reads the key on every call, so removing it inside the test is enough.)
 test('ai chat: a server without an API key gives 503 and calls nobody', async () => {
     const { client, userId } = await consentedClient();
-    const key = process.env.OPENAI_API_KEY;
-    delete process.env.OPENAI_API_KEY;
+    const key = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
     const callsBefore = providerCalls;
     try {
         const res = await client.post('/api/ai/chat', { message: 'Hello?' });
         assert.equal(res.status, 503);
         assert.equal(providerCalls, callsBefore, 'the provider must not be called without a key');
     } finally {
-        process.env.OPENAI_API_KEY = key;
+        process.env.GEMINI_API_KEY = key;
     }
     assert.deepEqual(await savedCounts(userId), { conversations: 0, messages: 0 });
 });
@@ -203,12 +203,12 @@ test('ai chat: a server without an API key gives 503 and calls nobody', async ()
 // null means "start a new conversation" and works.
 test('ai chat: invalid conversation ids give 404 and call no provider', async () => {
     const { client } = await consentedClient();
-    const callsBefore = openAIRequests.length;
+    const callsBefore = providerRequests.length;
     for (const conversationId of [0, -1, 1.5, 'abc', 2147483648, true]) {
         const res = await client.post('/api/ai/chat', { message: 'Hi', conversationId });
         assert.equal(res.status, 404, `conversationId ${JSON.stringify(conversationId)}`);
     }
-    assert.equal(openAIRequests.length, callsBefore);
+    assert.equal(providerRequests.length, callsBefore);
     assert.deepEqual((await client.get('/api/ai/conversations')).json.conversations, []);
 
     assert.equal((await client.post('/api/ai/chat', { message: 'Hi', conversationId: null })).status, 200);
@@ -223,7 +223,7 @@ test('ai chat: only string messages are accepted and spaces are trimmed', async 
     assert.equal((await client.post('/api/ai/chat', '"just a string"')).status, 400);
 
     assert.equal((await client.post('/api/ai/chat', { message: '   padded question  \n' })).status, 200);
-    assert.equal(openAIRequests.at(-1).messages.at(-1).content, 'padded question');
+    assert.equal(providerRequests.at(-1).contents.at(-1).parts[0].text, 'padded question');
 });
 
 // The message limit is 2,000 characters: exactly 2,000 is accepted (2,001 -> 400 is tested in ai-chat.test.js).
@@ -233,7 +233,7 @@ test('ai chat: a message of exactly 2,000 characters is accepted', async () => {
     const message = 'x'.repeat(2000);
     const res = await client.post('/api/ai/chat', { message });
     assert.equal(res.status, 200);
-    assert.equal(openAIRequests.at(-1).messages.at(-1).content, message);
+    assert.equal(providerRequests.at(-1).contents.at(-1).parts[0].text, message);
 });
 
 // The title in the list is the first question: line breaks and repeated spaces become one space and
@@ -257,9 +257,9 @@ test('ai chat: continuing a conversation without consent gives 403', async () =>
         `UPDATE public.userconsent SET cns_granted = 0
           WHERE cns_type = 'ai_usage' AND cns_userid = (SELECT user_id FROM public.users WHERE user_email = $1)`,
         [email]);
-    const callsBefore = openAIRequests.length;
+    const callsBefore = providerRequests.length;
     assert.equal((await client.post('/api/ai/chat', { message: 'After', conversationId: id })).status, 403);
-    assert.equal(openAIRequests.length, callsBefore);
+    assert.equal(providerRequests.length, callsBefore);
 });
 
 // The list shows at most 30 conversations, newest first, so the history menu stays short.
