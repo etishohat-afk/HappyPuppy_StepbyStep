@@ -1939,90 +1939,21 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
             return res.status(400).json({ error: parsed.error });
         }
         const dog = parsed.value;
-        const { rows: breeds } = await client.query(
-            'SELECT doprm_id FROM public.dogsparams WHERE doprm_id = $1',
-            [dog.typeId]
-        );
-        if (breeds.length === 0) {
-            await client.query('ROLLBACK');
-            inTransaction = false;
-            return res.status(400).json({ error: 'סוג או תת-סוג הכלב שנבחרו אינם קיימים.' });
-        }
-
         await client.query(
-            `UPDATE public.dogs
-                SET dog_name = $2, dog_type = $3, dog_weight = $4, dog_birthdate = $5,
-                    dog_isfirst = $6, dog_isspecialneeds = $7, dog_activitylevel = $8,
-                    dog_ismale = $9, dog_isspayed = $10, dog_updatedt = CURRENT_TIMESTAMP,
-                    dog_updatedby = $11
-              WHERE dog_id = $1`,
+            `CALL public.upsert_dog(
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+                $12, $13, $14, $15, $16, $17, $18
+             )`,
             [
-                dogId, dog.name, dog.typeId, dog.weight, dog.birthdate, dog.firstValue,
-                dog.specialNeedsValue, dog.activityLevel, Number(dog.isMale), dog.spayedValue,
-                user.user_id,
+                dogId, user.user_id, dog.name, dog.typeId, dog.weight, dog.birthdate,
+                dog.firstValue, dog.specialNeedsValue, dog.activityLevel, Number(dog.isMale),
+                dog.spayedValue, Object.prototype.hasOwnProperty.call(input, 'medication'),
+                dog.hasMedicationDetails, dog.medicationName || null,
+                dog.hasMedicationDetails ? Number(dog.medicationFrequency) : null,
+                dog.hasMedicationDetails ? Number(dog.medicationDosage) : null,
+                dog.medicationUnit || null, dog.medicationNotes || null,
             ]
         );
-        await client.query(
-            `DELETE FROM public.dogactivitylog
-              WHERE actlog_dogid = $1
-                AND (actlog_dailyid IS NOT NULL OR actlog_notes ~ '^האכלה [1-5]$')`,
-            [dogId]
-        );
-        await client.query('DELETE FROM public.dogtraininglog WHERE dtrnlog_dogid = $1', [dogId]);
-        await client.query('DELETE FROM public.dogtraining WHERE dtrn_dogid = $1', [dogId]);
-        await client.query(
-            `DELETE FROM public.dogmedicationlog
-              WHERE medlog_medid IN (
-                    SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = $1
-              )`,
-            [dogId]
-        );
-        if (Object.prototype.hasOwnProperty.call(input, 'medication')) {
-            const { rows: medications } = await client.query(
-                `SELECT dogmed_id
-                   FROM public.dogmedications
-                  WHERE dogmed_dogid = $1
-                    AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)
-                    AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
-                  ORDER BY dogmed_id
-                  LIMIT 1
-                  FOR UPDATE`,
-                [dogId]
-            );
-            if (dog.hasMedicationDetails) {
-                if (medications.length > 0) {
-                    await client.query(
-                        `UPDATE public.dogmedications
-                            SET dogmed_medication = $2, dogmed_frequency = $3,
-                                dogmed_dosage = $4, dogmed_unit = $5, dogmed_notes = $6,
-                                dogmed_updatedt = CURRENT_TIMESTAMP
-                          WHERE dogmed_id = $1`,
-                        [
-                            medications[0].dogmed_id, dog.medicationName,
-                            Number(dog.medicationFrequency), Number(dog.medicationDosage),
-                            dog.medicationUnit, dog.medicationNotes || null,
-                        ]
-                    );
-                } else {
-                    await client.query(
-                        `INSERT INTO public.dogmedications
-                            (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage,
-                             dogmed_unit, dogmed_notes, dogmed_startdt)
-                         VALUES ($1, $2, $3, $4, $5, $6, current_date)`,
-                        [
-                             dogId, dog.medicationName, Number(dog.medicationFrequency),
-                             Number(dog.medicationDosage), dog.medicationUnit,
-                             dog.medicationNotes || null,
-                        ]
-                    );
-                }
-            } else if (medications.length > 0) {
-                await client.query(
-                    'DELETE FROM public.dogmedications WHERE dogmed_id = $1',
-                    [medications[0].dogmed_id]
-                );
-            }
-        }
         await client.query('COMMIT');
         inTransaction = false;
         res.json({ ok: true, dogId });
@@ -2033,6 +1964,9 @@ app.put('/api/dogs/:dogId', async (req, res, next) => {
             } catch (rollbackError) {
                 return next(rollbackError);
             }
+        }
+        if (err.code === 'P0001') {
+            return res.status(400).json({ error: err.message });
         }
         next(err);
     } finally {
@@ -2063,44 +1997,25 @@ app.post('/api/dogs', async (req, res, next) => {
         await client.query('BEGIN');
         inTransaction = true;
         const { rows } = await client.query(
-            `INSERT INTO public.dogs
-                 (dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst,
-                  dog_isspecialneeds, dog_isactive, dog_updatedby,
-                  dog_activitylevel, dog_ismale, dog_isspayed)
-                 SELECT $1, $2, p.doprm_id, $4, $5, $6, $10, 1, $11, $7, $8, $9
-               FROM public.dogsparams AS p
-              WHERE p.doprm_id = $3
-             RETURNING dog_id`,
+            `CALL public.upsert_dog(
+                NULL, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+                $11, $12, $13, $14, $15, $16, $17
+             )`,
             [
                 user.user_id, name, typeId, weight, birthdate, firstValue,
-                activityLevel, Number(isMale), spayedValue, specialNeedsValue,
-                user.user_id,
+                specialNeedsValue, activityLevel, Number(isMale), spayedValue,
+                hasMedicationDetails || Object.prototype.hasOwnProperty.call(req.body, 'medication'),
+                hasMedicationDetails, medicationName || null,
+                hasMedicationDetails ? Number(medicationFrequency) : null,
+                hasMedicationDetails ? Number(medicationDosage) : null,
+                medicationUnit || null, medicationNotes || null,
             ]
         );
-        if (rows.length === 0) {
-            await client.query('ROLLBACK');
-            inTransaction = false;
-            return res.status(400).json({ error: 'סוג או תת-סוג הכלב שנבחרו אינם קיימים.' });
-        }
-        if (hasMedicationDetails) {
-            await client.query(
-                `INSERT INTO public.dogmedications
-                    (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage,
-                     dogmed_unit, dogmed_notes, dogmed_startdt)
-                 VALUES ($1, $2, $3, $4, $5, $6, current_date)`,
-                [
-                    rows[0].dog_id,
-                    medicationName,
-                    Number(medicationFrequency),
-                    Number(medicationDosage),
-                    medicationUnit,
-                    medicationNotes || null,
-                ]
-            );
-        }
+        const dogId = rows[0]?.p_dog_id;
+        if (!dogId) throw new Error('הכלב לא נשמר.');
         await client.query('COMMIT');
         inTransaction = false;
-        res.status(201).json({ ok: true, dogId: rows[0].dog_id });
+        res.status(201).json({ ok: true, dogId });
     } catch (err) {
         if (client && inTransaction) {
             try {
@@ -2108,6 +2023,9 @@ app.post('/api/dogs', async (req, res, next) => {
             } catch (rollbackError) {
                 return next(rollbackError);
             }
+        }
+        if (err.code === 'P0001') {
+            return res.status(400).json({ error: err.message });
         }
         next(err);
     } finally {

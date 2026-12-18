@@ -47,7 +47,9 @@ After signup, `/app?setup=dog` welcomes the new user by name and collects their
 dog's details. Dog type and subtype options come from `public.dogsparams`; the
 selected subtype row's `doprm_id` is stored in `dogs.dog_type`. The server sets
 the owner from the signed-in user, uses the database default for `dog_updatedt`,
-and sets `dog_isactive` to `1`. Sign-in opens the authenticated `/app` screen.
+and sets `dog_isactive` to `1`. Dog creation and profile updates use the PostgreSQL
+procedure `public.upsert_dog`; the API routes call it instead of issuing direct dog
+insert/update statements. Sign-in opens the authenticated `/app` screen.
 New users start with `user_profile = 2` and `user_person = 3`; these columns are
 non-null and have the same database defaults, including for accounts that have
 not yet entered dog details.
@@ -75,7 +77,8 @@ current plan and clears its daily checklist state and completed-training records
 the confirmation dialog explains that the old plan is not retained, and its back
 button ("חזרה לעדכון פרטי הכלב") returns to the edit form with the user's changes still filled in. The API only
 allows the owner to read or update their own dog: `GET /api/dogs/:dogId/profile`
-loads the editable fields and `PUT /api/dogs/:dogId` saves them.
+loads the editable fields and `PUT /api/dogs/:dogId` calls `public.upsert_dog`
+to save them and reset the personal plan.
 
 The side menu item "הוספת כלב" lets an existing user add another dog. It opens the
 same dog form, empty, with a "חזרה לתוכנית האישית" button to cancel (if no dog was chosen yet, it returns to the dog picker); saving uses
