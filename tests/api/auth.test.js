@@ -9,6 +9,7 @@
 // wrong credentials, 409 = conflict (already exists).
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const jwt = require('jsonwebtoken');
 const { startServer, createClient, newUser, pool } = require('./helpers');
 
 let server;
@@ -153,6 +154,56 @@ test('logout: revokes the session on the server', async () => {
     const replay = createClient(server.base);
     replay.token = stolen;
     assert.equal((await replay.get('/api/me')).status, 401, 'old token must not work after logout');
+});
+
+// JWT (course requirement): after signup/login the cookie must hold a real JWT (3 dot-separated
+// parts) whose payload names the user and has an expiry, signed with the server secret.
+test('jwt: login issues a signed JWT with the user id and an expiry', async () => {
+    const u = newUser();
+    await createClient(server.base).post('/api/signup', u);
+    const c = createClient(server.base);
+    assert.equal((await c.post('/api/login', { email: u.email, password: u.password })).status, 200);
+    assert.equal(c.token.split('.').length, 3, 'cookie is a JWT');
+    const payload = jwt.decode(c.token);
+    const { rows } = await pool.query('SELECT user_id FROM public.users WHERE user_email = $1', [u.email]);
+    assert.equal(payload.sub, String(rows[0].user_id));
+    assert.ok(payload.exp > Math.floor(Date.now() / 1000), 'has a future expiry');
+    assert.equal((await c.get('/api/me')).status, 200, 'the JWT authenticates protected routes');
+});
+
+// A JWT signed with a different secret, an "alg: none" token, and a valid JWT with a tampered
+// payload must all be rejected. We reuse a real session id so only the JWT check can stop them.
+test('jwt: forged, unsigned and tampered tokens are rejected', async () => {
+    const c = createClient(server.base);
+    await c.post('/api/signup', newUser());
+    const real = c.token;
+    const { jti, sub } = jwt.decode(real);
+
+    c.token = jwt.sign({ sub, jti }, 'some-other-secret', { expiresIn: 60 });
+    assert.equal((await c.get('/api/me')).status, 401, 'wrong secret');
+
+    const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    c.token = `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub, jti })}.`;
+    assert.equal((await c.get('/api/me')).status, 401, 'alg none');
+
+    const [h, , sig] = real.split('.');
+    c.token = `${h}.${b64({ sub: '999999', jti })}.${sig}`;
+    assert.equal((await c.get('/api/me')).status, 401, 'tampered payload');
+
+    c.token = real;
+    assert.equal((await c.get('/api/me')).status, 200, 'the untouched token still works');
+});
+
+// A JWT whose own exp has passed is rejected even though its signature is valid and the
+// session row in the database is still alive. We sign it with the real server secret by
+// re-signing the payload of a genuine token (the dev secret is the fallback used in tests).
+test('jwt: an expired JWT is rejected', async () => {
+    const c = createClient(server.base);
+    await c.post('/api/signup', newUser());
+    const { sub, jti } = jwt.decode(c.token);
+    const secret = process.env.JWT_SECRET || 'happy-puppy-dev-only-secret';
+    c.token = jwt.sign({ sub, jti }, secret, { expiresIn: -10 });
+    assert.equal((await c.get('/api/me')).status, 401);
 });
 
 // Page access rules: an anonymous visitor to /app is sent back to the landing page, and a
