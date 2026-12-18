@@ -13,10 +13,6 @@
 -- Dumped from database version 18.7 (3190d2f)
 -- Dumped by pg_dump version 18.7 (Debian 18.7-1.pgdg13+5)
 
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -1554,7 +1550,6 @@ BEGIN
 END;
 $$;
 
-<<<<<<< HEAD
 -- Replaces today's checklist snapshot for one dog. It validates access and the current
 -- activity/training/medication lists, preserving unrelated journal entries.
 CREATE PROCEDURE public.save_dog_checklist(
@@ -1790,7 +1785,6 @@ BEGIN
     END LOOP;
 END;
 $$;
-=======
 -- Creates a new dog or updates an existing dog and replaces the related plan state.
 -- p_dog_id is NULL for creation and contains the resulting dog id after CALL.
 CREATE PROCEDURE public.upsert_dog(
@@ -1889,7 +1883,6 @@ BEGIN
 END;
 $$;
 
->>>>>>> main
 
 --
 -- Daily activity checklist (spec 5.1.2, 5.2.6)
