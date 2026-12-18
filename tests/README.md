@@ -32,8 +32,8 @@ else changes.
 
 ## AI chat tests
 
-- **No real AI calls.** Every AI test replaces `fetch` with a fake answer and uses a mock `OPENAI_API_KEY`,
-  so nothing reaches OpenAI and nothing costs money, even if your `.env` has a real key. Keep it that way.
+- **No real AI calls.** Every AI test replaces `fetch` with a fake answer and uses a mock `GEMINI_API_KEY`,
+  so nothing reaches Gemini and nothing costs money, even if your `.env` has a real key. Keep it that way.
 - `tests/unit/ai-service.test.js` tests the call to the provider (request details, error codes).
 - `tests/api/ai-chat.test.js` tests the chat routes: consent, conversations, input rules, provider
   errors and the conversation list. Most AI API tests live in this one file.

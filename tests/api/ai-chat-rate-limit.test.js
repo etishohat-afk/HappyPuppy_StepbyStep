@@ -10,14 +10,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, createClient, newUser } = require('./helpers');
 
-process.env.OPENAI_API_KEY = 'test-key'; // mock key; the real API is never called
+process.env.GEMINI_API_KEY = 'test-key'; // mock key; the real API is never called
 delete process.env.AI_RATE_LIMIT_MAX; // the first test checks the default of 20, whatever the developer's .env says
 const realFetch = global.fetch;
 let providerCalls = 0;
 global.fetch = async (url, options) => {
-    if (String(url).startsWith('https://api.openai.com/')) {
+    if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
         providerCalls += 1;
-        return new Response(JSON.stringify({ choices: [{ message: { content: 'Fake answer' } }] }), { status: 200 });
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Fake answer' }] } }] }), { status: 200 });
     }
     return realFetch(url, options);
 };
