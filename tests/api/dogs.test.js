@@ -106,6 +106,52 @@ test('5.1.1 dogs: a valid dog is saved for the signed-in owner', async () => {
     assert.equal(rows[0].dog_isspecialneeds, 0);
 });
 
+test('dog upsert stored procedure creates and updates dog details', async () => {
+    const owner = await pool.query(
+        'SELECT dog_owner FROM public.dogs LIMIT 1'
+    ).then(({ rows }) => rows[0]?.dog_owner);
+    assert.ok(owner, 'the test setup should contain an owner');
+
+    const created = await pool.query(
+        `CALL public.upsert_dog(
+            NULL::integer, $1, 'Procedure Dog'::character varying, $2,
+            '14.25'::numeric, '2024-02-20'::date,
+            1::smallint, 0::smallint, 3::smallint, 1::smallint, 0::smallint,
+            false, false, NULL::character varying, NULL::integer, NULL::integer,
+            NULL::character varying, NULL::text
+         )`,
+        [owner, typeId]
+    );
+    const dogId = created.rows[0]?.p_dog_id;
+    assert.ok(dogId, 'the procedure should return the created dog id');
+
+    await pool.query(
+        `CALL public.upsert_dog(
+            $1, $2, 'Procedure Dog'::character varying, $3,
+            '16.75'::numeric, '2024-02-20'::date,
+            0::smallint, 0::smallint, 2::smallint, 0::smallint, 1::smallint,
+            false, false, NULL::character varying, NULL::integer, NULL::integer,
+            NULL::character varying, NULL::text
+         )`,
+        [dogId, owner, typeId]
+    );
+
+    const { rows } = await pool.query(
+        `SELECT dog_weight::text AS weight, dog_activitylevel, dog_isfirst,
+                dog_ismale, dog_isspayed
+           FROM public.dogs WHERE dog_id = $1`,
+        [dogId]
+    );
+    assert.deepEqual(rows[0], {
+        weight: '16.75',
+        dog_activitylevel: 2,
+        dog_isfirst: 0,
+        dog_ismale: 0,
+        dog_isspayed: 1,
+    });
+    await pool.query('DELETE FROM public.dogs WHERE dog_id = $1', [dogId]);
+});
+
 test('5.1.1 dogs: registration saves complete medication details as integer dosage', async () => {
     const saved = await client.post('/api/dogs', {
         ...validDog(),

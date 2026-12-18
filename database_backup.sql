@@ -1554,6 +1554,104 @@ BEGIN
 END;
 $$;
 
+-- Creates a new dog or updates an existing dog and replaces the related plan state.
+-- p_dog_id is NULL for creation and contains the resulting dog id after CALL.
+CREATE PROCEDURE public.upsert_dog(
+    INOUT p_dog_id integer,
+    IN p_user_id integer,
+    IN p_name character varying,
+    IN p_type_id integer,
+    IN p_weight numeric,
+    IN p_birthdate date,
+    IN p_isfirst smallint,
+    IN p_isspecialneeds smallint,
+    IN p_activitylevel smallint,
+    IN p_ismale smallint,
+    IN p_isspayed smallint,
+    IN p_medication_supplied boolean,
+    IN p_has_medication boolean,
+    IN p_medication_name character varying,
+    IN p_medication_frequency integer,
+    IN p_medication_dosage integer,
+    IN p_medication_unit character varying,
+    IN p_medication_notes text
+)
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_medication_id integer;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.dogsparams WHERE doprm_id = p_type_id) THEN
+        RAISE EXCEPTION 'סוג או תת-סוג הכלב שנבחרו אינם קיימים.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF p_dog_id IS NULL THEN
+        INSERT INTO public.dogs
+            (dog_owner, dog_name, dog_type, dog_weight, dog_birthdate, dog_isfirst,
+             dog_isspecialneeds, dog_isactive, dog_updatedby,
+             dog_activitylevel, dog_ismale, dog_isspayed)
+        VALUES
+            (p_user_id, p_name, p_type_id, p_weight, p_birthdate, p_isfirst,
+             p_isspecialneeds, 1, p_user_id,
+             p_activitylevel, p_ismale, p_isspayed)
+        RETURNING dog_id INTO p_dog_id;
+    ELSE
+        UPDATE public.dogs
+           SET dog_name = p_name, dog_type = p_type_id, dog_weight = p_weight,
+               dog_birthdate = p_birthdate, dog_isfirst = p_isfirst,
+               dog_isspecialneeds = p_isspecialneeds, dog_activitylevel = p_activitylevel,
+               dog_ismale = p_ismale, dog_isspayed = p_isspayed,
+               dog_updatedt = CURRENT_TIMESTAMP, dog_updatedby = p_user_id
+         WHERE dog_id = p_dog_id;
+
+        DELETE FROM public.dogactivitylog
+         WHERE actlog_dogid = p_dog_id
+           AND (actlog_dailyid IS NOT NULL OR actlog_notes ~ '^האכלה [1-5]$');
+        DELETE FROM public.dogtraininglog WHERE dtrnlog_dogid = p_dog_id;
+        DELETE FROM public.dogtraining WHERE dtrn_dogid = p_dog_id;
+        DELETE FROM public.dogmedicationlog
+         WHERE medlog_medid IN (
+             SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = p_dog_id
+         );
+    END IF;
+
+    IF p_medication_supplied THEN
+        SELECT dogmed_id INTO v_medication_id
+          FROM public.dogmedications
+         WHERE dogmed_dogid = p_dog_id
+           AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)
+           AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
+         ORDER BY dogmed_id
+         LIMIT 1
+         FOR UPDATE;
+
+        IF p_has_medication THEN
+            IF v_medication_id IS NOT NULL THEN
+                UPDATE public.dogmedications
+                   SET dogmed_medication = p_medication_name,
+                       dogmed_frequency = p_medication_frequency,
+                       dogmed_dosage = p_medication_dosage,
+                       dogmed_unit = p_medication_unit,
+                       dogmed_notes = p_medication_notes,
+                       dogmed_updatedt = CURRENT_TIMESTAMP
+                 WHERE dogmed_id = v_medication_id;
+            ELSE
+                INSERT INTO public.dogmedications
+                    (dogmed_dogid, dogmed_medication, dogmed_frequency, dogmed_dosage,
+                     dogmed_unit, dogmed_notes, dogmed_startdt)
+                VALUES
+                    (p_dog_id, p_medication_name, p_medication_frequency, p_medication_dosage,
+                     p_medication_unit, p_medication_notes, current_date);
+            END IF;
+        ELSE
+            IF v_medication_id IS NOT NULL THEN
+                DELETE FROM public.dogmedications WHERE dogmed_id = v_medication_id;
+            END IF;
+        END IF;
+    END IF;
+END;
+$$;
+
 
 --
 -- Daily activity checklist (spec 5.1.2, 5.2.6)
