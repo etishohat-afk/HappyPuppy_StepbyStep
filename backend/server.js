@@ -879,148 +879,31 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
 
         await client.query('BEGIN');
         inTransaction = true;
-        const { rows: [{ saved_at: savedAt }] } = await client.query(
-            'SELECT CURRENT_TIMESTAMP AS saved_at'
+        const { rows } = await client.query(
+            `CALL public.save_dog_checklist(
+                $1, $2, $3::integer[], $4::smallint[], $5::boolean[],
+                $6::integer[], $7::smallint[], $8::integer[], $9::integer[],
+                NULL::timestamp, NULL::text[]
+             )`,
+            [
+                dogId, user.user_id,
+                body.activities.map((entry) => entry.id),
+                body.activities.map((entry) => entry.completed ? 1 : 0),
+                body.feedings,
+                body.training.map((entry) => entry.id),
+                body.training.map((entry) => entry.completed ? 1 : 0),
+                body.medications.map((entry) => entry.id),
+                body.medications.map((entry) => entry.doses),
+            ]
         );
-        const { rows: dogs } = await client.query(
-            `SELECT d.dog_id AS id, d.dog_activitylevel AS activity_level
-               FROM public.dogs AS d
-              WHERE d.dog_id = $1 AND ${dogRoleSql('d', 2)} IS NOT NULL
-              FOR UPDATE OF d`,
-            [dogId, user.user_id]
-        );
-        if (dogs.length === 0) {
-            await client.query('ROLLBACK');
-            inTransaction = false;
-            return res.status(404).json({ error: 'לא נמצא כלב בחשבון הזה.' });
-        }
-        const dog = dogs[0];
-        const [activitiesResult, trainingResult, medicationsResult, feedingTypeResult] = await Promise.all([
-            client.query(
-                'SELECT dact_id AS id, dact_type AS type FROM public.dailyactivity WHERE dact_activitylevel = $1',
-                [dog.activity_level]
-            ),
-            client.query(
-                `SELECT t.trn_id AS id
-                   FROM public.training AS t
-                  WHERE NOT EXISTS (
-                        SELECT 1 FROM public.dogtraining AS x
-                         WHERE x.dtrn_trainingid = t.trn_id AND x.dtrn_dogid = $1
-                  )
-                    OR EXISTS (
-                        SELECT 1 FROM public.dogtraininglog AS l
-                         WHERE l.dtrnlog_trainingid = t.trn_id
-                           AND l.dtrnlog_dogid = $1
-                           AND l.dtrnlog_completed = 1
-                           AND l.dtrnlog_date = current_date
-                  )`,
-                [dog.id]
-            ),
-            client.query(
-                `SELECT dogmed_id AS id, dogmed_medication AS name, dogmed_frequency AS frequency
-                   FROM public.dogmedications
-                  WHERE dogmed_dogid = $1
-                    AND (dogmed_startdt IS NULL OR dogmed_startdt <= current_date)
-                    AND (dogmed_enddt IS NULL OR dogmed_enddt >= current_date)`,
-                [dog.id]
-            ),
-            client.query("SELECT acttype_id AS id FROM public.activitytype WHERE acttype_name = 'האכלה'"),
-        ]);
-        if (feedingTypeResult.rows.length === 0) {
-            throw new Error('The feeding activity type is missing from the database');
-        }
-
-        const validateEntries = (entries, rows) => {
-            const allowed = new Set(rows.map((row) => row.id));
-            const received = entries.map((entry) => entry.id);
-            return received.length === allowed.size && new Set(received).size === received.length &&
-                received.every((id) => allowed.has(id));
-        };
-        const supportedMedications = medicationsResult.rows
-            .map((medication) => ({ ...medication, dailyDoses: getDailyDoseCount(medication.frequency) }))
-            .filter((medication) => medication.dailyDoses !== null);
-        if (!validateEntries(body.activities, activitiesResult.rows) ||
-            !validateEntries(body.training, trainingResult.rows) ||
-            !validateEntries(body.medications, supportedMedications) ||
-            body.medications.some((entry) => {
-                const medication = supportedMedications.find((candidate) => candidate.id === entry.id);
-                return medication && entry.doses > medication.dailyDoses;
-            })) {
-            await client.query('ROLLBACK');
-            inTransaction = false;
-            return res.status(400).json({ error: 'רשימת הפעילויות השתנתה. רעננו את הדף ונסו שוב.' });
-        }
-
-        await client.query(
-            `DELETE FROM public.dogactivitylog
-              WHERE actlog_dogid = $1
-                AND (actlog_dailyid IS NOT NULL OR
-                     (actlog_type = $2 AND actlog_notes ~ '^האכלה [1-5]$'))`,
-            [dog.id, feedingTypeResult.rows[0].id]
-        );
-        await client.query(
-            `DELETE FROM public.dogmedicationlog
-              WHERE medlog_medid IN (
-                    SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = $1
-              )`,
-            [dog.id]
-        );
-        await client.query('DELETE FROM public.dogtraininglog WHERE dtrnlog_dogid = $1', [dog.id]);
-
-        for (const activity of body.activities) {
-            const definition = activitiesResult.rows.find((row) => row.id === activity.id);
-            await client.query(
-                `INSERT INTO public.dogactivitylog
-                    (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed, actlog_dailyid)
-                 SELECT $1, dact_type, CURRENT_TIMESTAMP::timestamp, dact_name, $3, dact_id
-                   FROM public.dailyactivity
-                  WHERE dact_id = $2`,
-                [dog.id, definition.id, activity.completed ? 1 : 0]
-            );
-        }
-        for (let index = 0; index < body.feedings.length; index++) {
-            if (!body.feedings[index]) continue;
-            await client.query(
-                `INSERT INTO public.dogactivitylog
-                    (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
-                 VALUES ($1, $2, CURRENT_TIMESTAMP::timestamp, $3, 1)`,
-                [dog.id, feedingTypeResult.rows[0].id, `האכלה ${index + 1}`]
-            );
-        }
-        for (const exercise of body.training) {
-            await client.query(
-                `INSERT INTO public.dogtraininglog
-                    (dtrnlog_dogid, dtrnlog_trainingid, dtrnlog_date, dtrnlog_savedt, dtrnlog_completed)
-                 VALUES ($1, $2, current_date, CURRENT_TIMESTAMP, $3)`,
-                [dog.id, exercise.id, exercise.completed ? 1 : 0]
-            );
-            if (exercise.completed) {
-                await client.query(
-                    `INSERT INTO public.dogtraining (dtrn_dogid, dtrn_trainingid)
-                     VALUES ($1, $2)
-                     ON CONFLICT (dtrn_dogid, dtrn_trainingid) DO NOTHING`,
-                    [dog.id, exercise.id]
-                );
-            }
-        }
-        for (const medication of body.medications) {
-            for (let dose = 0; dose < medication.doses; dose++) {
-                await client.query(
-                    `INSERT INTO public.dogmedicationlog (medlog_medid, medlog_givendt)
-                     VALUES ($1, CURRENT_TIMESTAMP::timestamp)`,
-                    [medication.id]
-                );
-            }
-        }
+        const saved = rows[0];
 
         await client.query('COMMIT');
         inTransaction = false;
         res.json({
             ok: true,
-            lastUpdated: new Date(savedAt).toISOString(),
-            warnings: medicationsResult.rows
-                .filter((medication) => getDailyDoseCount(medication.frequency) === null)
-                .map((medication) => `לא ניתן לפענח את תדירות התרופה ${medication.name || medication.id}; היא לא נכללה בשמירה.`),
+            lastUpdated: new Date(saved.p_saved_at).toISOString(),
+            warnings: saved.p_warnings || [],
         });
     } catch (err) {
         if (inTransaction) {
@@ -1029,6 +912,12 @@ app.post('/api/dogs/:dogId/checklist', async (req, res, next) => {
             } catch (rollbackError) {
                 return next(rollbackError);
             }
+        }
+        if (err.code === 'P0404') {
+            return res.status(404).json({ error: err.message });
+        }
+        if (err.code === 'P0001') {
+            return res.status(400).json({ error: err.message });
         }
         next(err);
     } finally {

@@ -57,6 +57,57 @@ test.before(async () => {
 
 test.after(async () => { await server.close(); });
 
+test('checklist: save_dog_checklist procedure writes the checklist snapshot', async () => {
+    const initial = await client.get(`/api/dogs/${dogId}/checklist`);
+    assert.equal(initial.status, 200);
+    const ownerRow = await pool.query(
+        'SELECT dog_owner FROM public.dogs WHERE dog_id = $1',
+        [dogId]
+    );
+    assert.ok(ownerRow.rows[0]);
+
+    const activityIds = initial.json.activities.map((item) => item.id);
+    const activityCompleted = initial.json.activities.map((item, index) => index === 0 ? 1 : 0);
+    const trainingIds = initial.json.training.map((item) => item.id);
+    const trainingCompleted = initial.json.training.map((item, index) => index === 0 ? 1 : 0);
+    const medication = initial.json.medications.find((item) => item.dailyDoses !== null);
+    const medicationIds = medication ? [medication.id] : [];
+    const medicationDoses = medication ? [2] : [];
+    const saved = await pool.query(
+        `CALL public.save_dog_checklist(
+            $1, $2, $3::integer[], $4::smallint[],
+            ARRAY[true, false, true, false, false]::boolean[],
+            $5::integer[], $6::smallint[],
+            $7::integer[], $8::integer[],
+            NULL::timestamp, NULL::text[]
+         )`,
+        [dogId, ownerRow.rows[0].dog_owner, activityIds, activityCompleted,
+         trainingIds, trainingCompleted, medicationIds, medicationDoses]
+    );
+    assert.ok(saved.rows[0].p_saved_at);
+
+    const owner = await pool.query(
+        'SELECT dog_owner FROM public.dogs WHERE dog_id = $1',
+        [dogId]
+    );
+    assert.ok(owner.rows[0]);
+    await pool.query(
+        `DELETE FROM public.dogactivitylog
+          WHERE actlog_dogid = $1
+            AND (actlog_dailyid IS NOT NULL OR actlog_notes ~ '^האכלה [1-5]$')`,
+        [dogId]
+    );
+    await pool.query(
+        `DELETE FROM public.dogmedicationlog
+          WHERE medlog_medid IN (
+              SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = $1
+          )`,
+        [dogId]
+    );
+    await pool.query('DELETE FROM public.dogtraininglog WHERE dtrnlog_dogid = $1', [dogId]);
+    await pool.query('DELETE FROM public.dogtraining WHERE dtrn_dogid = $1', [dogId]);
+});
+
 test('checklist: owner can save and reload the latest state without replacing unrelated journal entries', async () => {
     const initial = await client.get(`/api/dogs/${dogId}/checklist`);
     assert.equal(initial.status, 200);

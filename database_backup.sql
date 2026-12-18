@@ -1554,6 +1554,243 @@ BEGIN
 END;
 $$;
 
+<<<<<<< HEAD
+-- Replaces today's checklist snapshot for one dog. It validates access and the current
+-- activity/training/medication lists, preserving unrelated journal entries.
+CREATE PROCEDURE public.save_dog_checklist(
+    IN p_dog_id integer,
+    IN p_user_id integer,
+    IN p_activity_ids integer[],
+    IN p_activity_completed smallint[],
+    IN p_feedings boolean[],
+    IN p_training_ids integer[],
+    IN p_training_completed smallint[],
+    IN p_medication_ids integer[],
+    IN p_medication_doses integer[],
+    OUT p_saved_at timestamp without time zone,
+    OUT p_warnings text[]
+)
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_activity_level smallint;
+    v_feeding_type_id integer;
+    v_index integer;
+    v_activity_id integer;
+    v_training_id integer;
+    v_medication_id integer;
+    v_medication_doses integer;
+    v_dose_index integer;
+BEGIN
+    SELECT d.dog_activitylevel INTO v_activity_level
+      FROM public.dogs AS d
+     WHERE d.dog_id = p_dog_id
+       AND (
+            d.dog_owner = p_user_id
+            OR EXISTS (
+                SELECT 1 FROM public.dogaccess AS a
+                 WHERE a.dogacc_dogid = d.dog_id
+                   AND a.dogacc_userid = p_user_id
+            )
+       )
+     FOR UPDATE OF d;
+
+    IF v_activity_level IS NULL THEN
+        RAISE EXCEPTION 'לא נמצא כלב בחשבון הזה.'
+            USING ERRCODE = 'P0404';
+    END IF;
+
+    SELECT acttype_id INTO v_feeding_type_id
+      FROM public.activitytype
+     WHERE acttype_name = 'האכלה';
+    IF v_feeding_type_id IS NULL THEN
+        RAISE EXCEPTION 'The feeding activity type is missing from the database';
+    END IF;
+
+    IF cardinality(p_activity_ids) <> cardinality(p_activity_completed)
+       OR cardinality(p_training_ids) <> cardinality(p_training_completed)
+       OR cardinality(p_feedings) <> 5
+       OR cardinality(p_medication_ids) <> cardinality(p_medication_doses)
+       OR EXISTS (
+            SELECT 1 FROM unnest(p_activity_completed) AS completed
+             WHERE completed NOT IN (0, 1)
+       )
+       OR EXISTS (
+            SELECT 1 FROM unnest(p_training_completed) AS completed
+             WHERE completed NOT IN (0, 1)
+       )
+       OR EXISTS (
+            SELECT 1 FROM unnest(p_medication_doses) AS doses
+             WHERE doses IS NULL OR doses < 0
+       ) THEN
+        RAISE EXCEPTION 'רשימת הפעילויות השתנתה. רעננו את הדף ונסו שוב.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM unnest(p_activity_ids) AS id
+         WHERE id IS NULL
+            OR NOT EXISTS (
+                SELECT 1 FROM public.dailyactivity
+                 WHERE dact_id = id AND dact_activitylevel = v_activity_level
+            )
+    ) OR (
+        SELECT count(DISTINCT id) FROM unnest(p_activity_ids) AS id
+    ) <> cardinality(p_activity_ids)
+       OR cardinality(p_activity_ids) <> (
+            SELECT count(*) FROM public.dailyactivity
+             WHERE dact_activitylevel = v_activity_level
+       ) THEN
+        RAISE EXCEPTION 'רשימת הפעילויות השתנתה. רעננו את הדף ונסו שוב.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM unnest(p_training_ids) AS id
+         WHERE id IS NULL
+            OR NOT EXISTS (
+                SELECT 1 FROM public.training
+                 WHERE trn_id = id
+                   AND (
+                        NOT EXISTS (
+                            SELECT 1 FROM public.dogtraining AS dt
+                             WHERE dt.dtrn_trainingid = trn_id
+                               AND dt.dtrn_dogid = p_dog_id
+                        )
+                        OR EXISTS (
+                            SELECT 1 FROM public.dogtraininglog AS tl
+                             WHERE tl.dtrnlog_trainingid = trn_id
+                               AND tl.dtrnlog_dogid = p_dog_id
+                               AND tl.dtrnlog_completed = 1
+                               AND tl.dtrnlog_date = current_date
+                        )
+                   )
+            )
+    ) OR (
+        SELECT count(DISTINCT id) FROM unnest(p_training_ids) AS id
+    ) <> cardinality(p_training_ids)
+       OR cardinality(p_training_ids) <> (
+            SELECT count(*)
+              FROM public.training AS t
+             WHERE NOT EXISTS (
+                    SELECT 1 FROM public.dogtraining AS dt
+                     WHERE dt.dtrn_trainingid = t.trn_id
+                       AND dt.dtrn_dogid = p_dog_id
+                   )
+                OR EXISTS (
+                    SELECT 1 FROM public.dogtraininglog AS tl
+                     WHERE tl.dtrnlog_trainingid = t.trn_id
+                       AND tl.dtrnlog_dogid = p_dog_id
+                       AND tl.dtrnlog_completed = 1
+                       AND tl.dtrnlog_date = current_date
+                )
+       ) THEN
+        RAISE EXCEPTION 'רשימת הפעילויות השתנתה. רעננו את הדף ונסו שוב.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM unnest(p_medication_ids) WITH ORDINALITY AS m(id, ord)
+          JOIN unnest(p_medication_doses) WITH ORDINALITY AS d(dose, ord)
+            USING (ord)
+         WHERE id IS NULL
+            OR NOT EXISTS (
+                SELECT 1 FROM public.dogmedications AS dm
+                 WHERE dm.dogmed_id = id
+                   AND dm.dogmed_dogid = p_dog_id
+                   AND (dm.dogmed_startdt IS NULL OR dm.dogmed_startdt <= current_date)
+                   AND (dm.dogmed_enddt IS NULL OR dm.dogmed_enddt >= current_date)
+                   AND dm.dogmed_frequency > 0
+                   AND dose <= dm.dogmed_frequency
+            )
+    ) OR (
+        SELECT count(DISTINCT id) FROM unnest(p_medication_ids) AS id
+    ) <> cardinality(p_medication_ids)
+       OR cardinality(p_medication_ids) <> (
+            SELECT count(*)
+              FROM public.dogmedications AS dm
+             WHERE dm.dogmed_dogid = p_dog_id
+               AND (dm.dogmed_startdt IS NULL OR dm.dogmed_startdt <= current_date)
+               AND (dm.dogmed_enddt IS NULL OR dm.dogmed_enddt >= current_date)
+               AND dm.dogmed_frequency > 0
+       ) THEN
+        RAISE EXCEPTION 'רשימת הפעילויות השתנתה. רעננו את הדף ונסו שוב.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    p_saved_at := CURRENT_TIMESTAMP::timestamp;
+    p_warnings := ARRAY(
+        SELECT format(
+            'לא ניתן לפענח את תדירות התרופה %s; היא לא נכללה בשמירה.',
+            COALESCE(dm.dogmed_medication, dm.dogmed_id::text)
+        )
+          FROM public.dogmedications AS dm
+         WHERE dm.dogmed_dogid = p_dog_id
+           AND (dm.dogmed_startdt IS NULL OR dm.dogmed_startdt <= current_date)
+           AND (dm.dogmed_enddt IS NULL OR dm.dogmed_enddt >= current_date)
+           AND (dm.dogmed_frequency IS NULL OR dm.dogmed_frequency <= 0)
+    );
+
+    DELETE FROM public.dogactivitylog
+     WHERE actlog_dogid = p_dog_id
+       AND (actlog_dailyid IS NOT NULL OR
+            (actlog_type = v_feeding_type_id AND actlog_notes ~ '^האכלה [1-5]$'));
+    DELETE FROM public.dogmedicationlog
+     WHERE medlog_medid IN (
+        SELECT dogmed_id FROM public.dogmedications WHERE dogmed_dogid = p_dog_id
+     );
+    DELETE FROM public.dogtraininglog WHERE dtrnlog_dogid = p_dog_id;
+
+    FOR v_index IN 1..cardinality(p_activity_ids) LOOP
+        v_activity_id := p_activity_ids[v_index];
+        INSERT INTO public.dogactivitylog
+            (actlog_dogid, actlog_type, actlog_date, actlog_notes,
+             actlog_completed, actlog_dailyid)
+        SELECT p_dog_id, dact_type, p_saved_at, dact_name,
+               p_activity_completed[v_index], dact_id
+          FROM public.dailyactivity
+         WHERE dact_id = v_activity_id;
+    END LOOP;
+
+    FOR v_index IN 1..cardinality(p_feedings) LOOP
+        IF p_feedings[v_index] THEN
+            INSERT INTO public.dogactivitylog
+                (actlog_dogid, actlog_type, actlog_date, actlog_notes, actlog_completed)
+            VALUES
+                (p_dog_id, v_feeding_type_id, p_saved_at,
+                 'האכלה ' || v_index::text, 1);
+        END IF;
+    END LOOP;
+
+    FOR v_index IN 1..cardinality(p_training_ids) LOOP
+        v_training_id := p_training_ids[v_index];
+        INSERT INTO public.dogtraininglog
+            (dtrnlog_dogid, dtrnlog_trainingid, dtrnlog_date,
+             dtrnlog_savedt, dtrnlog_completed)
+        VALUES
+            (p_dog_id, v_training_id, current_date,
+             p_saved_at, p_training_completed[v_index]);
+
+        IF p_training_completed[v_index] = 1 THEN
+            INSERT INTO public.dogtraining (dtrn_dogid, dtrn_trainingid)
+            VALUES (p_dog_id, v_training_id)
+            ON CONFLICT (dtrn_dogid, dtrn_trainingid) DO NOTHING;
+        END IF;
+    END LOOP;
+
+    FOR v_index IN 1..cardinality(p_medication_ids) LOOP
+        v_medication_id := p_medication_ids[v_index];
+        v_medication_doses := p_medication_doses[v_index];
+        FOR v_dose_index IN 1..v_medication_doses LOOP
+            INSERT INTO public.dogmedicationlog (medlog_medid, medlog_givendt)
+            VALUES (v_medication_id, p_saved_at);
+        END LOOP;
+    END LOOP;
+END;
+$$;
+=======
 -- Creates a new dog or updates an existing dog and replaces the related plan state.
 -- p_dog_id is NULL for creation and contains the resulting dog id after CALL.
 CREATE PROCEDURE public.upsert_dog(
@@ -1652,6 +1889,7 @@ BEGIN
 END;
 $$;
 
+>>>>>>> main
 
 --
 -- Daily activity checklist (spec 5.1.2, 5.2.6)
