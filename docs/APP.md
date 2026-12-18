@@ -248,9 +248,11 @@ for that dog. It does not collect or update weight.
 | `dogmedicationlog` | One row per dose marked as given. The number of available doses comes from the integer `dogmed_frequency`; a missing frequency is shown with a warning and skipped. |
 
 `GET /api/dogs/:dogId/checklist` and `POST /api/dogs/:dogId/checklist` require a
-signed-in user with access to the dog. Each save runs in a transaction and replaces the previous checklist
+signed-in user with access to the dog. Each save runs in a transaction and calls the
+PostgreSQL procedure `public.save_dog_checklist`, which replaces the previous checklist
 snapshot for that dog: old checklist activity rows, medication dose rows, and training
-checklist rows are removed before the current state is written. Other activity journal
+checklist rows are removed before the current state is written. The API does not issue
+separate insert/delete queries for those checklist tables. Other activity journal
 entries are preserved. Activity, feeding and training checkboxes only use rows dated
 today, so a new day starts unchecked. The latest save time is shown with the account
 name. The next page load reads the latest state and its save timestamp from the logs.
