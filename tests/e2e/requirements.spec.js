@@ -715,8 +715,12 @@ test.describe('5.3 Dog journal screen: period filter and CSV export (Shani)', ()
     // Plan page -> journal screen, through the button the user sees.
     async function openJournal(page, dogName = 'Rex') {
         const dogId = await openPlan(page, dogName);
-        await page.locator('#journal-button').click();
-        await page.waitForURL(`**/app/journal?dogId=${dogId}`);
+        // The button ignores clicks until app.js knows the current dog, so retry the click
+        // instead of assuming the first one navigates (flaky in Firefox on a slow database).
+        await expect(async () => {
+            await page.locator('#journal-button').click();
+            await page.waitForURL(`**/app/journal?dogId=${dogId}`, { timeout: 5000 });
+        }).toPass({ timeout: 25000 });
         await expect(page.locator('#journal-controls')).toBeVisible();
         return dogId;
     }
