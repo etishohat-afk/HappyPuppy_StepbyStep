@@ -36,6 +36,8 @@ async function addDog(page) {
 }
 
 test('my reminders: mobile plan button opens creation page, reminders can be saved and deleted', async ({ page }) => {
+    // Two in-app popups are each found by the 15-second reminder poll, so 30s is not enough.
+    test.setTimeout(90000);
     await page.setViewportSize({ width: 390, height: 844 });
     await signUp(page, uniqueUser());
     await addDog(page);
@@ -102,7 +104,7 @@ test('my reminders: mobile plan button opens creation page, reminders can be sav
     await setDueDateTime();
     await page.locator('#create-reminder-button').click();
     await expect(popup).toBeVisible({ timeout: 20000 });
-    await popup.getByRole('button', { name: 'בוצע' }).click();
+    await popup.getByRole('button', { name: 'בוצע', exact: true }).click();
     await expect(popup).toBeHidden();
 
     await page.locator('#back-to-plan').click();

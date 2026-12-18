@@ -46,11 +46,21 @@ test.before(async () => {
 test.after(async () => { await server.close(); });
 
 test('reminders: the catalogue is available to shared users and includes dog-specific copy', async () => {
+    // A new dog has no reminders (only the seeded demo dog does), so create one to check the copy.
+    const vetReminderId = catalog.find((item) => item.name === 'וטרינר').id;
+    const created = await owner.post(`/api/dogs/${dogId}/reminders`, {
+        reminderId: vetReminderId,
+        recurring: false,
+        onceAt: localDateTime(new Date(Date.now() + 26 * 60 * 60 * 1000)),
+    });
+    assert.equal(created.status, 201);
+
     const response = await sitter.get(`/api/dogs/${dogId}/reminders`);
     assert.equal(response.status, 200);
     assert.deepEqual(response.json.catalog.map((item) => item.name),
         ['האכלה', 'פעילות', 'אילוף', 'תרופה', 'וטרינר']);
     assert.ok(response.json.reminders.some((item) => item.message.includes('Rex')));
+    assert.equal((await owner.delete(`/api/dogs/${dogId}/reminders/${created.json.id}`)).status, 200);
     assert.equal(response.json.dog.role, 'sitter');
     assert.equal((await createClient(server.base).get(`/api/dogs/${dogId}/reminders`)).status, 401);
     assert.equal((await owner.get('/api/dogs/invalid/reminders')).status, 400);
