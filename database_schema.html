@@ -4,23 +4,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f7fb">
+    <meta name="theme-color" content="#FFFAF5">
     <title>Happy Puppy | ERD ו-UML למסד הנתונים</title>
     <style>
         :root {
             color-scheme: light;
-            --ink: #17243b;
-            --muted: #64748b;
-            --line: #dce4ef;
-            --surface: #fff;
-            --canvas: #f5f7fb;
-            --accent: #4967d2;
-            --accent-soft: #edf1ff;
-            --dog: #d97706;
-            --accounts: #4967d2;
-            --activity: #0e8a72;
-            --learning: #8154bd;
-            --ai: #c04c79;
+            --primary: #D9748D;
+            --secondary: #7A9E7A;
+            --accent: #D0824B;
+            --text-primary: #734635;
+            --blush: #EEA8A7;
+            --pink-light: #FBE8ED;
+            --green-light: #E5EFE3;
+            --cream: #FAE8D1;
+            --background: #FFFAF5;
+            --surface: #FFFFFF;
+            --primary-dark: #B65370;
+            --secondary-dark: #537653;
+            --ink: var(--text-primary);
+            --muted: var(--text-primary);
+            --line: var(--green-light);
+            --canvas: var(--background);
+            --accent-soft: var(--pink-light);
+            --dog: var(--accent);
+            --accounts: var(--primary);
+            --activity: var(--secondary);
+            --learning: var(--primary-dark);
+            --ai: var(--blush);
             font-family: "Segoe UI", Arial, sans-serif;
         }
 
@@ -48,8 +58,8 @@
             padding: 28px;
             border: 1px solid var(--line);
             border-radius: 20px;
-            background: linear-gradient(120deg, #fff 55%, #eef2ff);
-            box-shadow: 0 10px 35px #22365a0a;
+            background: linear-gradient(120deg, var(--surface) 55%, var(--pink-light));
+            box-shadow: 0 10px 35px rgba(115, 70, 53, 0.04);
         }
 
         .eyebrow {
@@ -141,7 +151,7 @@
             border: 1px solid var(--line);
             border-radius: 16px;
             background: var(--surface);
-            box-shadow: 0 10px 35px #22365a0a;
+            box-shadow: 0 10px 35px rgba(115, 70, 53, 0.04);
         }
 
         .panel[hidden] {
@@ -187,10 +197,10 @@
             display: none;
             margin: 20px;
             padding: 14px;
-            border: 1px solid #f4c7c7;
+            border: 1px solid var(--blush);
             border-radius: 10px;
-            color: #8c2525;
-            background: #fff4f4;
+            color: var(--primary-dark);
+            background: var(--pink-light);
             direction: rtl;
             text-align: right;
         }
@@ -214,10 +224,10 @@
         .note {
             margin: 16px 0;
             padding: 13px 16px;
-            border: 1px solid #f4dfb6;
+            border: 1px solid var(--accent);
             border-radius: 12px;
-            color: #694d1d;
-            background: #fff9eb;
+            color: var(--text-primary);
+            background: var(--cream);
             font-size: 13px;
             line-height: 1.65;
         }
@@ -251,7 +261,7 @@
         }
 
         details.entity[open] {
-            box-shadow: 0 8px 24px #22365a0a;
+            box-shadow: 0 8px 24px rgba(115, 70, 53, 0.04);
         }
 
         .entity summary {
@@ -296,7 +306,7 @@
         .field-list th,
         .field-list td {
             padding: 8px 12px;
-            border-bottom: 1px solid #edf1f6;
+            border-bottom: 1px solid var(--green-light);
             font-size: 12px;
             vertical-align: top;
         }
@@ -318,7 +328,7 @@
         }
 
         .field-type {
-            color: #475569;
+            color: var(--text-primary);
             font-family: Consolas, monospace;
             overflow-wrap: anywhere;
         }
@@ -381,7 +391,7 @@
 
         @media print {
             body {
-                background: #fff;
+                background: var(--surface);
             }
 
             .page {
@@ -750,11 +760,11 @@
             ai: "שיחות AI",
         };
         const groupColors = {
-            accounts: "#4967d2",
-            dogs: "#d97706",
-            activity: "#0e8a72",
-            learning: "#8154bd",
-            ai: "#c04c79",
+            accounts: "#D9748D",
+            dogs: "#D0824B",
+            activity: "#7A9E7A",
+            learning: "#B65370",
+            ai: "#EEA8A7",
         };
 
         const tableByName = new Map(tables.map((table) => [table.name, table]));
@@ -893,12 +903,12 @@
                 useMaxWidth: false,
             },
             themeVariables: {
-                primaryColor: "#f8faff",
-                primaryTextColor: "#17243b",
-                primaryBorderColor: "#9bb0d0",
-                lineColor: "#526987",
-                secondaryColor: "#edf1ff",
-                tertiaryColor: "#fff",
+                primaryColor: "#FBE8ED",
+                primaryTextColor: "#734635",
+                primaryBorderColor: "#D9748D",
+                lineColor: "#537653",
+                secondaryColor: "#E5EFE3",
+                tertiaryColor: "#FFFFFF",
                 fontFamily: "Segoe UI, Arial, sans-serif",
                 fontSize: "13px",
             },
