@@ -124,6 +124,7 @@ function renderTraining(training) {
     }
     list.replaceChildren(...training.map((exercise) => {
         const label = createChecklistItem(exercise.name, exercise.completed, "training", exercise.id);
+        label.classList.add("checklist-item-training");
         if (exercise.description) {
             const description = document.createElement("span");
             description.className = "checklist-description";

@@ -61,6 +61,17 @@ async function fillDog(page, name) {
 
 // Persona 1: Naama, the new puppy parent (spec 4.2 and 5.1).
 test.describe('5.1 New puppy parent (Naama)', () => {
+    test('landing page shows the updated welcome copy', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/');
+        await expect(page.locator('.header-note')).toHaveCount(0);
+        await expect(page.locator('.welcome .eyebrow')).toHaveCount(0);
+        await expect(page.locator('#welcome-title')).toContainText('יותר כישכושים.');
+        await expect(page.locator('#welcome-title')).toContainText('פחות דאגות.');
+        await expect(page.locator('#welcome-title')).not.toContainText('המון אהבה');
+        await expect(page.locator('#welcome-title')).not.toContainText('טיפול טוב יותר');
+    });
+
     // The main user journey: register, fill in the dog's details, then see the personalized
     // plan. Reloading the plan URL must load the same owner's saved data.
     test('5.1.1-5.1.2 dog onboarding: sign up, save profile and view its plan', async ({ page }) => {
@@ -643,6 +654,17 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#update-actions-button')).toBeVisible();
         await page.locator('#update-actions-button').click();
         await expect(page.locator('#checklist-form')).toBeVisible();
+        const trainingItem = page.locator('#training-items .checklist-item-training')
+            .filter({ has: page.locator('.checklist-description') }).first();
+        await expect(trainingItem).toBeVisible();
+        const trainingCopyIsAligned = await trainingItem.evaluate((item) => {
+            const title = item.querySelector(':scope > span:first-of-type').getBoundingClientRect();
+            const description = item.querySelector(':scope > .checklist-description').getBoundingClientRect();
+            return getComputedStyle(item).display === 'grid'
+                && Math.abs(title.right - description.right) < 1
+                && description.top >= title.bottom;
+        });
+        expect(trainingCopyIsAligned).toBe(true);
         await expect(page.locator('#back-to-plan')).toHaveCSS('background-color', 'rgb(122, 158, 122)');
         await expect(page.locator('#back-to-plan')).toHaveCSS('text-decoration-line', 'none');
         const backMatchesSave = await page.evaluate(() => {

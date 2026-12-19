@@ -45,6 +45,9 @@ test('my reminders: mobile plan button opens creation page, reminders can be sav
     await page.locator('#open-reminders-button').click();
     await expect(page).toHaveURL(/\/app\/reminders\?dogId=\d+/);
     await expect(page.locator('#reminders-title')).toContainText('Rex');
+    await expect(page.locator('#reminder-recurring-fields .reminder-days .dog-checkbox span')).toHaveText([
+        'יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת',
+    ]);
     await expect(page.locator('#create-reminder-button')).toBeEnabled();
     await expect(page.locator('#open-ai-assistant')).toBeVisible();
     await expect(page.locator('#open-ai-assistant')).toHaveAttribute('href', /menuAction=ai/);
