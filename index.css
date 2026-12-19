@@ -93,12 +93,13 @@ button {
 .brand-mark {
     display: grid;
     overflow: hidden;
-    width: 35px;
-    height: 35px;
+    width: 150px;
+    height: 44px;
     place-items: center;
-    border-radius: 12px;
-    background: #e7eddf;
-    font-size: 18px;
+}
+
+.brand-mark img {
+    object-fit: contain;
 }
 
 .brand-mark img,
