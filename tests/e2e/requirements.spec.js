@@ -114,14 +114,14 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await form.locator('.form-submit').click();
         await expect(message).toContainText('כתובת הדוא״ל כבר רשומה');
         await expect(message).toHaveClass(/form-message-error/);
-        await expect(message).toHaveCSS('color', 'rgb(182, 56, 56)');
+        await expect(message).toHaveCSS('color', 'rgb(182, 83, 112)');
 
         await form.locator('[name=email]').fill(attempt.email);
         await form.locator('[name=phone]').fill(existing.phone);
         await form.locator('.form-submit').click();
         await expect(message).toContainText('מספר הטלפון כבר רשום');
         await expect(message).toHaveClass(/form-message-error/);
-        await expect(message).toHaveCSS('color', 'rgb(182, 56, 56)');
+        await expect(message).toHaveCSS('color', 'rgb(182, 83, 112)');
     });
 
     // The app screen (/app) is only for logged-in users: an anonymous visitor is sent back to
@@ -534,7 +534,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         expect(passwordFieldNames).toEqual(['currentPassword', 'newPassword']);
         await page.setViewportSize({ width: 390, height: 844 });
         const submit = page.locator('#user-update-form .user-update-submit');
-        await expect(submit).toHaveCSS('background-color', 'rgb(83, 124, 96)');
+        await expect(submit).toHaveCSS('background-color', 'rgb(122, 158, 122)');
         await expect(submit).toHaveCSS('font-size', '12px');
         await expect(submit).toHaveCSS('min-height', '44px');
         const submitWidth = await submit.evaluate((button) => {
@@ -584,7 +584,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         );
         // Playwright's toBeDisabled() ignores a disabled <fieldset> itself, so check the attribute.
         await expect(page.locator('#dog-form .dog-special-needs')).toHaveAttribute('disabled', '');
-        await expect(page.locator('#dog-form .dog-special-needs')).toHaveCSS('color', 'rgb(146, 152, 141)');
+        await expect(page.locator('#dog-form .dog-special-needs')).toHaveCSS('color', 'rgb(115, 70, 53)');
         await expect(page.locator('#dog-form [name=hasSpecialNeeds]')).toHaveCount(0);
         await expect(page.locator('#dog-form [name=medicationName]')).toHaveValue('Mock treatment');
         await expect(page.locator('#dog-form [name=medicationUnit]')).toHaveValue('גרם');
@@ -593,7 +593,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#dog-form [name=medicationFrequency]')).toHaveJSProperty('required', true);
         await expect(page.locator('#dog-form [name=birthdate]')).toHaveValue('2024-01-15');
         await expect(page.locator('#dog-edit-back')).toBeVisible();
-        await expect(page.locator('#dog-edit-back')).toHaveCSS('background-color', 'rgb(83, 124, 96)');
+        await expect(page.locator('#dog-edit-back')).toHaveCSS('background-color', 'rgb(122, 158, 122)');
         expect(await page.locator('#dog-edit-back').evaluate((button) =>
             button === button.form.lastElementChild)).toBe(true);
         await page.locator('#dog-form [name=medicationUnit]').selectOption('מ״ל');
@@ -643,7 +643,7 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#update-actions-button')).toBeVisible();
         await page.locator('#update-actions-button').click();
         await expect(page.locator('#checklist-form')).toBeVisible();
-        await expect(page.locator('#back-to-plan')).toHaveCSS('background-color', 'rgb(83, 124, 96)');
+        await expect(page.locator('#back-to-plan')).toHaveCSS('background-color', 'rgb(122, 158, 122)');
         await expect(page.locator('#back-to-plan')).toHaveCSS('text-decoration-line', 'none');
         const backMatchesSave = await page.evaluate(() => {
             const back = getComputedStyle(document.querySelector('#back-to-plan'));
