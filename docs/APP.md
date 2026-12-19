@@ -166,9 +166,11 @@ while the dog keeps at least one other owner, so a dog is never left without an 
   `dogaccess` row is deleted, so a user is never both). With no co-owner the answer is `409` and
   nothing changes (a sitter does not count as an owner). The dog row is locked in the transaction,
   so two owners can't leave at the same moment.
-- Deleting an account follows the same rule: `public.hand_over_dogs(user_id)` runs first (from
-  `erase_user` and `reapply_erasures`) and hands each dog that has a co-owner to its oldest
-  co-owner. Dogs with no co-owner are deleted with their owner, as before.
+- Deleting an account follows the same rule: the endpoint calls the
+  `CALL public.erase_user(user_id, NULL)` stored procedure, which first runs
+  `public.hand_over_dogs(user_id)` and hands each dog that has a co-owner to its oldest co-owner.
+  `reapply_erasures` performs the same handover when restoring a backup. Dogs with no co-owner are
+  deleted with their owner, as before.
 
 The share dialog ("שיתוף הכלב" in the side menu; owner and co-owners only) asks for the email of a
 registered user (case-insensitive) and a role, and the access starts at once (no invitation to

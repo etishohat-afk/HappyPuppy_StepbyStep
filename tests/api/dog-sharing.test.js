@@ -271,7 +271,7 @@ test('account deletion: a dog with a co-owner is handed over; one without is del
     assert.equal((await share(a, handedDog, users.b.email, 'coowner')).status, 201);
     assert.equal((await share(a, handedDog, users.c.email, 'coowner')).status, 201);
 
-    assert.equal((await pool.query('SELECT public.erase_user($1) AS erased', [users.a.id])).rows[0].erased, true);
+    assert.equal((await pool.query('CALL public.erase_user($1, NULL)', [users.a.id])).rows[0].p_erased, true);
 
     assert.equal(await ownerOf(handedDog), users.b.id, 'the oldest co-owner becomes the owner');
     assert.deepEqual(await accessRows(handedDog), [{ id: users.c.id, role: 'coowner' }]);
@@ -288,8 +288,8 @@ test('account deletion: deleting a co-owner or sitter removes their access but k
     assert.equal((await share(d, dog, users.e.email, 'coowner')).status, 201);
     assert.equal((await share(d, dog, users.f.email, 'sitter')).status, 201);
 
-    await pool.query('SELECT public.erase_user($1)', [users.e.id]);
-    await pool.query('SELECT public.erase_user($1)', [users.f.id]);
+    await pool.query('CALL public.erase_user($1, NULL)', [users.e.id]);
+    await pool.query('CALL public.erase_user($1, NULL)', [users.f.id]);
 
     assert.deepEqual(await accessRows(dog), []);
     assert.equal(await ownerOf(dog), users.d.id);

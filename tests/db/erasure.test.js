@@ -1,6 +1,6 @@
 'use strict';
 
-// DATABASE TESTS: user erasure (erase_user, reapply_erasures) and cascades / constraints of the
+// DATABASE TESTS: user erasure (erase_user procedure, reapply_erasures) and cascades / constraints of the
 // dog logs and AI chat tables.
 // erase_user deletes a user and logs the id in erasurerequest. reapply_erasures is run after a
 // backup is restored: it deletes again everybody whose id is in that log.
@@ -55,17 +55,17 @@ const firstTrainingId = async () => (await pool.query(
 
 // erase_user(existing id): deletes the user and their dog, returns true and writes exactly ONE
 // log row. (The "id does not exist" case is in functions.test.js.)
-test('erase_user: deletes an existing user and their dogs, returns true, logs the id once', async () => {
+test('erase_user procedure: deletes an existing user and their dogs, returns true, logs the id once', async () => {
     const user = await newUserId();
     const dog = await newDogId(user);
-    const { rows } = await pool.query('SELECT public.erase_user($1) AS erased', [user]);
-    assert.equal(rows[0].erased, true);
+    const { rows } = await pool.query('CALL public.erase_user($1, NULL)', [user]);
+    assert.equal(rows[0].p_erased, true);
     assert.equal(await userExists(user), false);
     assert.equal(await dogExists(dog), false, 'a dog without a co-owner is deleted with the user');
     assert.equal(await erasureRows(user), 1);
     // A second call finds nobody, returns false and must not add another log row.
-    const again = await pool.query('SELECT public.erase_user($1) AS erased', [user]);
-    assert.equal(again.rows[0].erased, false);
+    const again = await pool.query('CALL public.erase_user($1, NULL)', [user]);
+    assert.equal(again.rows[0].p_erased, false);
     assert.equal(await erasureRows(user), 1);
 });
 

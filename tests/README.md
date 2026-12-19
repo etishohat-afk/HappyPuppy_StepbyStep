@@ -5,7 +5,7 @@ Four layers. All DB-backed tests use a **separate Neon branch**, never the share
 | Layer | Folder | Needs DB | Run |
 |---|---|---|---|
 | Unit (password rules, hashing, AI provider calls) | `tests/unit` | no | `npm run test:unit` |
-| Database (seed, SQL functions, constraints) | `tests/db` | test DB | `npm run test:db` |
+| Database (seed, SQL functions and procedures, constraints) | `tests/db` | test DB | `npm run test:db` |
 | API (routes, sessions, validation, erasure) | `tests/api` | test DB | `npm run test:api` |
 | End-to-end (Playwright, Chrome + Firefox) | `tests/e2e` | test DB | `npm run test:e2e` |
 
@@ -52,7 +52,7 @@ else changes.
   detail texts, week / month / year boundaries, newest first, other dogs excluded, bad periods).
 - `tests/db/dogaccess.test.js`: the table `dogaccess` (allowed roles, one share per dog and user, foreign keys,
   cascades) and the function `hand_over_dogs` (oldest co-owner takes over; sitters and sole owners untouched).
-- `tests/db/erasure.test.js`: user erasure (`erase_user` for an existing user and its log row, `reapply_erasures()`
+- `tests/db/erasure.test.js`: user erasure (`erase_user` procedure for an existing user and its log row, `reapply_erasures()`
   after a restore, including a co-owned dog being kept) and the constraints / cascades of `dogtraininglog`
   (completed 0 / 1, one row per dog and training), dog deletion and the AI chat tables.
 - `tests/db/reminders.test.js`: reminder catalogue seed, required columns, no user ID, foreign keys and

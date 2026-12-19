@@ -1516,9 +1516,11 @@ $$;
 
 -- Deletes one user and all of their data (dogs, medications, logs, consents and so on cascade),
 -- and logs the id. Dogs that have a co-owner are kept and handed over (see hand_over_dogs).
--- Returns false if the user was already gone.
-CREATE FUNCTION public.erase_user(p_user_id integer)
-RETURNS boolean
+-- Returns whether a user was deleted through the OUT parameter.
+CREATE PROCEDURE public.erase_user(
+    IN p_user_id integer,
+    OUT p_erased boolean
+)
 LANGUAGE plpgsql AS $$
 DECLARE
     v_deleted integer;
@@ -1530,7 +1532,7 @@ BEGIN
     IF v_deleted > 0 THEN
         INSERT INTO public.erasurerequest (ers_userid) VALUES (p_user_id);
     END IF;
-    RETURN v_deleted > 0;
+    p_erased := v_deleted > 0;
 END;
 $$;
 

@@ -356,8 +356,8 @@ async function updateUserDetails(userId, changes, keepSessionToken = null) {
 async function eraseAccount(email, password) {
     const user = await authenticate(email, password);
     if (!user) return false;
-    const { rows } = await pool.query('SELECT public.erase_user($1) AS erased', [user.user_id]);
-    return rows[0].erased;
+    const { rows } = await pool.query('CALL public.erase_user($1, NULL)', [user.user_id]);
+    return rows[0].p_erased;
 }
 
 module.exports = {
