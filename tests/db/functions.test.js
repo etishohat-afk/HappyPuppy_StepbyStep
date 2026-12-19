@@ -74,13 +74,13 @@ test('dogjournal_period: accepts week/month/year, newest first; rejects other pe
         /Unknown period/);
 });
 
-// erase_user(id) deletes a user and returns true. For an id that does not exist it must return
+// erase_user procedure deletes a user and returns true. For an id that does not exist it must return
 // false and must NOT write a row to erasurerequest (it logs real erasures only).
 // (The full "delete a real user with all their data" case is tested through the API in
 // tests/api/delete-account.test.js.)
-test('erase_user: returns false for a user that does not exist', async () => {
-    const { rows } = await pool.query('SELECT public.erase_user($1) AS erased', [2147483000]);
-    assert.equal(rows[0].erased, false);
+test('erase_user procedure: returns false for a user that does not exist', async () => {
+    const { rows } = await pool.query('CALL public.erase_user($1, NULL)', [2147483000]);
+    assert.equal(rows[0].p_erased, false);
 });
 
 // Constraints are the last defence against bad data, even if the backend has a bug.

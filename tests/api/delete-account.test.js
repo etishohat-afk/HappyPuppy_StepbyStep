@@ -2,7 +2,7 @@
 
 // API TESTS: account deletion (spec 7.3 - "Right to be Forgotten").
 // The user can erase the account and all identifiable data. POST /api/delete-account asks for
-// the email and password again (as proof of ownership) and then calls the SQL function
+// the email and password again (as proof of ownership) and then calls the SQL procedure
 // public.erase_user, which deletes the user and everything linked to them.
 const test = require('node:test');
 const assert = require('node:assert/strict');
