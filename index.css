@@ -1390,6 +1390,29 @@ input:focus-visible {
         padding: 10px;
     }
 
+    .checklist-item-training {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr);
+        column-gap: 11px;
+        row-gap: 4px;
+    }
+
+    .checklist-item-training > input[type="checkbox"] {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .checklist-item-training > span:first-of-type {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .checklist-item-training > .checklist-description {
+        grid-column: 2;
+        grid-row: 2;
+        margin: 0;
+    }
+
     .checklist-actions button {
         width: 100%;
     }

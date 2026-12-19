@@ -17,7 +17,7 @@ test('reminders: seeded catalogue and dog reminders have the required fields and
     assert.deepEqual(Object.fromEntries(catalogue.rows.map((row) =>
         [row.reminder_name, row.reminder_description])), {
         האכלה: '<שם הכלב> מחכה למנת היום',
-        פעילות: '<שם הכלב> רוצה לצאת טיול',
+        פעילות: '<שם הכלב> רוצה לצאת לטיול',
         אילוף: 'הגיעה שעת הלימוד של <שם הכלב>',
         תרופה: 'שעת התרופה של <שם הכלב> הגיעה',
         וטרינר: 'זוהי תזכורת לתור לוטרינר של <שם הכלב>',
