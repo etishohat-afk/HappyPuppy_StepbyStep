@@ -1133,6 +1133,18 @@ input:focus-visible {
     box-shadow: 0 0 0 1px rgba(182, 83, 112, 0.16);
 }
 
+.dog-field input[aria-invalid="true"],
+.dog-field select[aria-invalid="true"],
+.dog-field textarea[aria-invalid="true"] {
+    border-color: var(--primary-dark);
+    box-shadow: 0 0 0 1px rgba(182, 83, 112, 0.16);
+}
+
+.reset-form input[aria-invalid="true"] {
+    border-color: var(--primary-dark);
+    box-shadow: 0 0 0 1px rgba(182, 83, 112, 0.16);
+}
+
 .consent-field {
     display: grid;
     gap: 8px;
@@ -1170,6 +1182,12 @@ input:focus-visible {
 
 .field-error[hidden] {
     display: none;
+}
+
+.required-mark {
+    color: var(--primary-dark);
+    font-style: normal;
+    text-decoration: none;
 }
 
 .form-submit {

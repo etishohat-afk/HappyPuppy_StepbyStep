@@ -7,6 +7,8 @@
     <meta name="theme-color" content="#FFFAF5">
     <title>Happy Puppy | התזכורות שלי</title>
     <link rel="stylesheet" href="/index.css">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=error" />
     <script src="/reminder-notifications.js" defer></script>
     <script src="/reminders.js" defer></script>
 </head>
@@ -59,10 +61,14 @@
             <form class="reminders-form" id="create-reminder-form" hidden>
                 <h2>יצירת תזכורת</h2>
                 <label class="dog-field" for="reminder-type">
-                    הזכר לי
-                    <select id="reminder-type" name="reminderId" required>
+                    הזכר לי <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <select id="reminder-type" name="reminderId" required aria-describedby="reminder-type-error">
                         <option value="">בחרו תזכורת</option>
                     </select>
+                    <span class="field-error" id="reminder-type-error" aria-live="polite" hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                        <span class="field-error-text"></span>
+                    </span>
                 </label>
 
                 <div class="reminder-target-wrap" id="reminder-target-wrap" hidden>
@@ -88,12 +94,20 @@
                 <fieldset class="reminder-schedule" id="reminder-once-fields">
                     <legend>בחירת תאריך ושעה</legend>
                     <label class="dog-field">
-                        תאריך
-                        <input id="reminder-once-date" name="onceDate" type="date" required>
+                        תאריך <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                        <input id="reminder-once-date" name="onceDate" type="date" required aria-describedby="reminder-date-error">
+                        <span class="field-error" id="reminder-date-error" aria-live="polite" hidden>
+                            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                            <span class="field-error-text"></span>
+                        </span>
                     </label>
                     <label class="dog-field">
-                        שעה
-                        <input id="reminder-once-time" name="onceTime" type="time" required>
+                        שעה <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                        <input id="reminder-once-time" name="onceTime" type="time" required aria-describedby="reminder-time-error">
+                        <span class="field-error" id="reminder-time-error" aria-live="polite" hidden>
+                            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                            <span class="field-error-text"></span>
+                        </span>
                     </label>
                 </fieldset>
 

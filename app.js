@@ -39,6 +39,36 @@ let dogFormBaseline = null;
 const dogUpdateDialog = document.querySelector("#dog-update-dialog");
 const confirmDogUpdateButton = document.querySelector("#confirm-dog-update");
 
+// Shared validation helpers for inline field-level errors
+function getFieldErrorEl(input) {
+    const id = input.getAttribute('aria-describedby');
+    return id ? document.querySelector(`#${id}`) : null;
+}
+
+function showFieldError(input, message) {
+    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+    const errorEl = getFieldErrorEl(input);
+    if (!errorEl) return;
+    errorEl.hidden = !message;
+    const textEl = errorEl.querySelector('.field-error-text');
+    if (textEl) textEl.textContent = message || '';
+}
+
+function clearFieldError(input) {
+    showFieldError(input, '');
+}
+
+function getEmailError(value) {
+    if (!value) return 'יש להזין כתובת דוא״ל.';
+    const valid = /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/i.test(value);
+    return valid ? '' : 'יש להזין כתובת דוא״ל תקינה.';
+}
+
+function getPhoneError(value) {
+    if (!value) return 'יש להזין מספר טלפון.';
+    return /^05\d{8}$/.test(value) ? '' : 'יש להזין מספר טלפון נייד בן 10 ספרות, למשל 0501234567.';
+}
+
 const menuToggle = document.querySelector("#app-menu-toggle");
 const menuClose = document.querySelector("#app-menu-close");
 const menuBackdrop = document.querySelector("#app-menu-backdrop");
@@ -234,6 +264,56 @@ function setDogEditingMode(isEditing) {
     updateMedicationRequirements();
 }
 
+const dogFieldErrors = {
+    name: { input: () => dogForm.elements.name, message: () => dogForm.elements.name.value.trim() ? '' : 'יש להזין שם כלב.' },
+    type: { input: () => dogType, message: () => dogType.value ? '' : 'יש לבחור סוג כלב.' },
+    subtype: { input: () => dogSubtype, message: () => (!dogSubtype.disabled && !dogSubtype.value) ? 'יש לבחור תת-סוג כלב.' : '' },
+    weight: { input: () => dogForm.elements.weight, message: () => {
+        const v = dogForm.elements.weight.value.trim();
+        if (!v) return 'יש להזין משקל.';
+        return /^(0\.[0-9]{1,2}|[1-9][0-9]?(\.[0-9]{1,2})?)$/.test(v) ? '' : 'יש להזין משקל תקין בין 0.01 ל-99.99 (לדוגמה 12.5).';
+    }},
+    birthdate: { input: () => dogForm.elements.birthdate, message: () => dogForm.elements.birthdate.value ? '' : 'יש להזין תאריך לידה.' },
+    activityLevel: { input: () => dogForm.elements.activityLevel, message: () => dogForm.elements.activityLevel.value ? '' : 'יש לבחור רמת פעילות.' },
+};
+
+function validateDogField(key, showError) {
+    const { input, message } = dogFieldErrors[key];
+    const el = input();
+    const msg = el.required ? message() : '';
+    showFieldError(el, showError ? msg : '');
+    return !msg;
+}
+
+function validateDogGenderField(showError) {
+    const firstRadio = dogForm.querySelector('[name="isMale"]');
+    const msg = firstRadio && firstRadio.required && !dogForm.querySelector('[name="isMale"]:checked') ? 'יש לבחור מין.' : '';
+    const errorEl = document.querySelector('#dog-gender-error');
+    if (errorEl) {
+        errorEl.hidden = !showError || !msg;
+        const textEl = errorEl.querySelector('.field-error-text');
+        if (textEl) textEl.textContent = showError ? msg : '';
+    }
+    if (firstRadio) firstRadio.setAttribute('aria-invalid', showError && msg ? 'true' : 'false');
+    return !msg;
+}
+
+function validateDogForm(showErrors) {
+    let valid = true;
+    for (const key of Object.keys(dogFieldErrors)) {
+        if (!validateDogField(key, showErrors)) valid = false;
+    }
+    if (!validateDogGenderField(showErrors)) valid = false;
+    return valid;
+}
+
+function clearDogFormErrors() {
+    Object.keys(dogFieldErrors).forEach((key) => clearFieldError(dogFieldErrors[key].input()));
+    const genderError = document.querySelector('#dog-gender-error');
+    if (genderError) genderError.hidden = true;
+    dogForm.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
+}
+
 updateActionsButton.addEventListener("click", () => {
     if (currentDogId === null) return;
     window.location.assign(`/app/actions?dogId=${encodeURIComponent(currentDogId)}`);
@@ -331,6 +411,7 @@ async function openDogCreator() {
         : !existingDogs.hidden;
     editingDogId = null;
     dogForm.reset();
+    clearDogFormErrors();
     dogType.dispatchEvent(new Event("change"));
     setDogEditingMode(false);
     dogSetupTitle.textContent = "הוספת כלב חדש";
@@ -421,9 +502,36 @@ document.querySelector("#menu-ai-assistant").addEventListener("click", () => {
 const accountDeleteDialog = document.querySelector("#account-delete-dialog");
 const accountDeleteForm = document.querySelector("#account-delete-form");
 const accountDeleteMessage = document.querySelector("#account-delete-message");
+const delEmailInput = accountDeleteForm.elements.email;
+const delPasswordInput = accountDeleteForm.elements.password;
+const delConfirmInput = accountDeleteForm.elements.confirm;
+
+function getDelEmailError() { return getEmailError(delEmailInput.value.trim()); }
+function getDelPasswordError() { return delPasswordInput.value ? '' : 'יש להזין סיסמה.'; }
+function getDelConfirmError() { return delConfirmInput.checked ? '' : 'יש לאשר שהמחיקה סופית.'; }
+
+delEmailInput.addEventListener('input', () => showFieldError(delEmailInput, getDelEmailError()));
+delEmailInput.addEventListener('blur', () => showFieldError(delEmailInput, getDelEmailError()));
+delPasswordInput.addEventListener('input', () => showFieldError(delPasswordInput, getDelPasswordError()));
+delPasswordInput.addEventListener('blur', () => showFieldError(delPasswordInput, getDelPasswordError()));
+delConfirmInput.addEventListener('change', () => showFieldError(delConfirmInput, getDelConfirmError()));
+
+function validateAccountDeleteForm(showErrors) {
+    const emailErr = getDelEmailError();
+    const passwordErr = getDelPasswordError();
+    const confirmErr = getDelConfirmError();
+    if (showErrors) {
+        showFieldError(delEmailInput, emailErr);
+        showFieldError(delPasswordInput, passwordErr);
+        showFieldError(delConfirmInput, confirmErr);
+    }
+    return !emailErr && !passwordErr && !confirmErr;
+}
+
 document.querySelector("#menu-delete-account").addEventListener("click", () => {
     closeMenu();
     accountDeleteForm.reset();
+    [delEmailInput, delPasswordInput, delConfirmInput].forEach(clearFieldError);
     accountDeleteMessage.textContent = "";
     accountDeleteDialog.showModal();
 });
@@ -437,7 +545,7 @@ document.querySelector("#account-delete-cancel").addEventListener("click", close
 
 accountDeleteForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!accountDeleteForm.reportValidity()) return;
+    if (!validateAccountDeleteForm(true)) return;
 
     const submitButton = accountDeleteForm.querySelector(".account-delete-submit");
     const formData = new FormData(accountDeleteForm);
@@ -483,6 +591,7 @@ document.querySelector("#menu-update-user").addEventListener("click", () => {
     userUpdateForm.elements.email.value = currentUser.email;
     userUpdateForm.elements.phone.value = currentUser.phone;
     userUpdateMessage.textContent = "";
+    Object.keys(userUpdateFieldErrors).forEach((key) => clearFieldError(userUpdateFieldErrors[key].input()));
     userFormBaseline = UnsavedChanges.formState(userUpdateForm);
     userUpdateDialog.showModal();
 });
@@ -502,6 +611,30 @@ userUpdateDialog.addEventListener("close", () => { userFormBaseline = null; });
 
 document.querySelector("#user-update-close").addEventListener("click", closeUserUpdateDialog);
 document.querySelector("#user-update-cancel").addEventListener("click", closeUserUpdateDialog);
+
+const userUpdateFieldErrors = {
+    name: { input: () => userUpdateForm.elements.name, message: () => userUpdateForm.elements.name.value.trim() ? '' : 'יש להזין שם משתמש.' },
+    email: { input: () => userUpdateForm.elements.email, message: () => getEmailError(userUpdateForm.elements.email.value.trim()) },
+    phone: { input: () => userUpdateForm.elements.phone, message: () => getPhoneError(userUpdateForm.elements.phone.value.trim()) },
+};
+
+function validateUserUpdateForm(showErrors) {
+    let valid = true;
+    for (const key of Object.keys(userUpdateFieldErrors)) {
+        const { input, message } = userUpdateFieldErrors[key];
+        const el = input();
+        const msg = message();
+        showFieldError(el, showErrors ? msg : '');
+        if (msg) valid = false;
+    }
+    return valid;
+}
+
+Object.keys(userUpdateFieldErrors).forEach((key) => {
+    const el = userUpdateFieldErrors[key].input();
+    el.addEventListener('input', () => showFieldError(el, userUpdateFieldErrors[key].message()));
+    el.addEventListener('blur', () => showFieldError(el, userUpdateFieldErrors[key].message()));
+});
 
 // ---- Sharing the dog (side menu "שיתוף הכלב", owner only) ----
 // The owner enters the email of a registered user; that user can then see the dog and tick its
@@ -570,6 +703,7 @@ document.querySelector("#menu-share-dog").addEventListener("click", async () => 
     document.querySelector("#dog-share-dog-name").textContent =
         document.querySelector("#program-dog-name").textContent;
     dogShareForm.reset();
+    clearFieldError(shareEmailInput);
     dogShareMessage.textContent = "";
     dogShareBackButton.hidden = true;
     renderShares(null, []);
@@ -587,9 +721,16 @@ dogShareBackButton.addEventListener("click", () => {
     growthPlan.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
+const shareEmailInput = dogShareForm.elements.email;
+function getShareEmailError() { return getEmailError(shareEmailInput.value.trim()); }
+shareEmailInput.addEventListener('input', () => showFieldError(shareEmailInput, getShareEmailError()));
+shareEmailInput.addEventListener('blur', () => showFieldError(shareEmailInput, getShareEmailError()));
+
 dogShareForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!dogShareForm.reportValidity()) return;
+    const shareEmailErr = getShareEmailError();
+    showFieldError(shareEmailInput, shareEmailErr);
+    if (shareEmailErr) return;
     const submitButton = dogShareForm.querySelector("[type=submit]");
     submitButton.disabled = true;
     dogShareMessage.textContent = "";
@@ -662,7 +803,7 @@ document.querySelector("#confirm-leave-dog").addEventListener("click", async () 
 
 userUpdateForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!userUpdateForm.reportValidity()) return;
+    if (!validateUserUpdateForm(true)) return;
 
     const submitButton = userUpdateForm.querySelector("[type=submit]");
     const formData = new FormData(userUpdateForm);
@@ -903,6 +1044,17 @@ dogType.addEventListener("change", () => {
     }
 });
 
+// Live validation for dog form required fields
+Object.keys(dogFieldErrors).forEach((key) => {
+    const el = dogFieldErrors[key].input();
+    const eventType = el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(eventType, () => { if (el.required) validateDogField(key, true); });
+    el.addEventListener('blur', () => { if (el.required) validateDogField(key, true); });
+});
+dogForm.querySelectorAll('[name="isMale"]').forEach((radio) => {
+    radio.addEventListener('change', () => validateDogGenderField(true));
+});
+
 medicationFields.forEach((input) => {
     input.addEventListener("input", updateMedicationRequirements);
 });
@@ -911,7 +1063,7 @@ medicationNotes.addEventListener("input", updateMedicationRequirements);
 
 dogForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!dogForm.reportValidity()) {
+    if (!validateDogForm(true) || !dogForm.checkValidity()) {
         return;
     }
 
