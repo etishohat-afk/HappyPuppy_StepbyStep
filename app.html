@@ -79,7 +79,7 @@
                 </div>
 
                 <label class="dog-field">
-                    שם הכלב <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <span>שם הכלב <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                     <input name="name" type="text" maxlength="15" autocomplete="off" required aria-describedby="dog-name-error">
                     <span class="field-error" id="dog-name-error" aria-live="polite" hidden>
                         <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -88,7 +88,7 @@
                 </label>
 
                 <label class="dog-field">
-                    סוג הכלב <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <span>סוג הכלב <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                     <select name="type" id="dog-type" required aria-describedby="dog-type-error">
                         <option value="">בחרו סוג כלב</option>
                     </select>
@@ -99,7 +99,7 @@
                 </label>
 
                 <label class="dog-field">
-                    תת-סוג הכלב <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <span>תת-סוג הכלב <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                     <select name="subtype" id="dog-subtype" required disabled aria-describedby="dog-subtype-error">
                         <option value="">בחרו תחילה סוג כלב</option>
                     </select>
@@ -110,7 +110,7 @@
                 </label>
 
                 <label class="dog-field">
-                    משקל הכלב (ק״ג) <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <span>משקל הכלב (ק״ג) <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                     <input name="weight" type="text" inputmode="decimal" pattern="(0\.[0-9]{1,2}|[1-9][0-9]?(\.[0-9]{1,2})?)" title="הזינו משקל בין 0.01 ל-99.99, עם נקודה לשברים (לדוגמה 12.5)" autocomplete="off" required aria-describedby="dog-weight-error">
                     <span class="field-error" id="dog-weight-error" aria-live="polite" hidden>
                         <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -119,7 +119,7 @@
                 </label>
 
                 <label class="dog-field">
-                    תאריך לידה <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <span>תאריך לידה <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                     <input name="birthdate" type="date" required aria-describedby="dog-birthdate-error">
                     <span class="field-error" id="dog-birthdate-error" aria-live="polite" hidden>
                         <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -141,7 +141,7 @@
                 </fieldset>
 
                 <label class="dog-field">
-                    רמת הפעילות של הכלב <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <span>רמת הפעילות של הכלב <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                     <select name="activityLevel" required aria-describedby="dog-activity-error">
                         <option value="">בחרו רמת פעילות</option>
                         <option value="1">לא פעיל</option>
@@ -155,7 +155,7 @@
                 </label>
 
                 <fieldset class="dog-choice-field">
-                    <legend>זכר/נקבה <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr></legend>
+                    <legend>זכר/נקבה <abbr class="required-mark" aria-hidden="true">*</abbr></legend>
                     <div class="dog-radio-options">
                         <label class="dog-checkbox">
                             <input name="isMale" type="radio" value="1" required aria-describedby="dog-gender-error">
@@ -283,7 +283,7 @@
         <p>החשבון, הכלבים וכל המידע שלהם יימחקו לצמיתות ולא ניתן יהיה לשחזר אותם. כדי לאשר, הזינו את פרטי ההתחברות.</p>
         <form id="account-delete-form">
             <label class="dog-field">
-                כתובת דוא״ל <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>כתובת דוא״ל <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="email" type="email" autocomplete="username" maxlength="50" required aria-describedby="del-email-error">
                 <span class="field-error" id="del-email-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -291,7 +291,7 @@
                 </span>
             </label>
             <label class="dog-field">
-                סיסמה <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>סיסמה <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="password" type="password" autocomplete="current-password" maxlength="128" required aria-describedby="del-password-error">
                 <span class="field-error" id="del-password-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -318,7 +318,7 @@
         <p>אפשר לשתף את הכלב עם משתמש רשום. <strong>בעלים משותף</strong> יכול לעשות הכול כמו הבעלים (לערוך, לשתף). <strong>מטפל/ת</strong> (למשל דוגווקר) יכול/ה לצפות בכל הפרטים ולסמן את הפעולות היומיות בלבד. אי אפשר להסיר בעלים אחר: כל בעלים יכול לוותר רק על הבעלות של עצמו, ורק אם נשאר לכלב בעלים נוסף.</p>
         <form id="dog-share-form">
             <label class="dog-field">
-                דוא״ל של המשתמש <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>דוא״ל של המשתמש <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="email" type="email" maxlength="50" autocomplete="off" required aria-describedby="share-email-error">
                 <span class="field-error" id="share-email-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -346,7 +346,7 @@
         <h2 id="user-update-title">עדכון פרטי משתמש</h2>
         <form id="user-update-form">
             <label class="dog-field">
-                שם משתמש <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>שם משתמש <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="name" type="text" maxlength="50" autocomplete="username" required aria-describedby="user-name-error">
                 <span class="field-error" id="user-name-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -354,7 +354,7 @@
                 </span>
             </label>
             <label class="dog-field">
-                כתובת דוא״ל <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>כתובת דוא״ל <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="email" type="email" maxlength="50" autocomplete="email" required aria-describedby="user-email-error">
                 <span class="field-error" id="user-email-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -362,7 +362,7 @@
                 </span>
             </label>
             <label class="dog-field">
-                טלפון נייד <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>טלפון נייד <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="05[0-9]{8}" autocomplete="tel" required aria-describedby="user-phone-error">
                 <span class="field-error" id="user-phone-error" aria-live="polite" hidden>
                     <span class="material-symbols-outlined" aria-hidden="true">error</span>
