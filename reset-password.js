@@ -24,12 +24,51 @@ function getPasswordProblem(password) {
     return "";
 }
 
+const passwordInput = form.elements.password;
+const confirmInput = form.elements.confirm;
+const resetPasswordErrorEl = document.querySelector('#reset-password-error');
+const resetConfirmErrorEl = document.querySelector('#reset-confirm-error');
+
+function showResetFieldError(errorEl, input, msg) {
+    if (!errorEl) return;
+    errorEl.hidden = !msg;
+    const textEl = errorEl.querySelector('.field-error-text');
+    if (textEl) textEl.textContent = msg || '';
+    input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+}
+
+function getResetPasswordError(value) {
+    if (!value) return 'יש להזין סיסמה חדשה.';
+    return getPasswordProblem(value);
+}
+
+function getResetConfirmError(passwordValue, confirmValue) {
+    if (!confirmValue) return 'יש להזין אימות סיסמה.';
+    return passwordValue !== confirmValue ? 'הסיסמאות אינן זהות.' : '';
+}
+
+passwordInput.addEventListener('input', () => {
+    showResetFieldError(resetPasswordErrorEl, passwordInput, getResetPasswordError(passwordInput.value));
+});
+passwordInput.addEventListener('blur', () => {
+    showResetFieldError(resetPasswordErrorEl, passwordInput, getResetPasswordError(passwordInput.value));
+});
+confirmInput.addEventListener('input', () => {
+    showResetFieldError(resetConfirmErrorEl, confirmInput, getResetConfirmError(passwordInput.value, confirmInput.value));
+});
+confirmInput.addEventListener('blur', () => {
+    showResetFieldError(resetConfirmErrorEl, confirmInput, getResetConfirmError(passwordInput.value, confirmInput.value));
+});
+
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const password = form.elements.password.value;
-    const problem = getPasswordProblem(password);
-    if (problem) return showMessage(problem, true);
-    if (password !== form.elements.confirm.value) return showMessage("הסיסמאות אינן זהות.", true);
+    const pwErr = getResetPasswordError(password);
+    showResetFieldError(resetPasswordErrorEl, passwordInput, pwErr);
+    if (pwErr) return;
+    const confirmErr = getResetConfirmError(password, confirmInput.value);
+    showResetFieldError(resetConfirmErrorEl, confirmInput, confirmErr);
+    if (confirmErr) return;
 
     const button = form.querySelector(".form-submit");
     button.disabled = true;

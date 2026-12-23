@@ -29,6 +29,18 @@ const dayNames = ["", "יום שני", "יום שלישי", "יום רביעי",
 let currentDogId = null;
 let reminderData = null;
 
+const reminderTypeErrorEl = document.querySelector('#reminder-type-error');
+const reminderDateErrorEl = document.querySelector('#reminder-date-error');
+const reminderTimeErrorEl = document.querySelector('#reminder-time-error');
+
+function showReminderFieldError(errorEl, input, msg) {
+    if (!errorEl) return;
+    errorEl.hidden = !msg;
+    const textEl = errorEl.querySelector('.field-error-text');
+    if (textEl) textEl.textContent = msg || '';
+    if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+}
+
 const menuToggle = document.querySelector("#app-menu-toggle");
 const menuClose = document.querySelector("#app-menu-close");
 const menuBackdrop = document.querySelector("#app-menu-backdrop");
@@ -204,6 +216,18 @@ function updateTargetControl() {
 
 reminderType.addEventListener("change", updateTargetControl);
 
+reminderType.addEventListener('change', () => {
+    showReminderFieldError(reminderTypeErrorEl, reminderType, reminderType.value ? '' : 'יש לבחור סוג תזכורת.');
+});
+document.querySelector('#reminder-once-date').addEventListener('change', () => {
+    const dateInput = document.querySelector('#reminder-once-date');
+    showReminderFieldError(reminderDateErrorEl, dateInput, dateInput.value ? '' : 'יש לבחור תאריך.');
+});
+document.querySelector('#reminder-once-time').addEventListener('change', () => {
+    const timeInput = document.querySelector('#reminder-once-time');
+    showReminderFieldError(reminderTimeErrorEl, timeInput, timeInput.value ? '' : 'יש לבחור שעה.');
+});
+
 function scheduleLabel(reminder) {
     if (!reminder.recurring) {
         const date = new Date(`${reminder.onceAt}:00`);
@@ -313,6 +337,22 @@ deleteConfirmButton.addEventListener("click", async () => {
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    // Validate required fields with inline errors
+    const typeErr = reminderType.value ? '' : 'יש לבחור סוג תזכורת.';
+    showReminderFieldError(reminderTypeErrorEl, reminderType, typeErr);
+    if (typeErr) return;
+
+    const isOnce = form.querySelector('[name="reminderKind"]:checked').value === 'once';
+    if (isOnce) {
+        const dateInput = document.querySelector('#reminder-once-date');
+        const timeInput = document.querySelector('#reminder-once-time');
+        const dateErr = dateInput.value ? '' : 'יש לבחור תאריך.';
+        const timeErr = timeInput.value ? '' : 'יש לבחור שעה.';
+        showReminderFieldError(reminderDateErrorEl, dateInput, dateErr);
+        showReminderFieldError(reminderTimeErrorEl, timeInput, timeErr);
+        if (dateErr || timeErr) return;
+    }
+
     if (!form.reportValidity()) return;
     const kind = form.querySelector('[name="reminderKind"]:checked').value;
     const selectedName = reminderData.catalog.find((item) => String(item.id) === reminderType.value)?.name;
@@ -359,6 +399,9 @@ form.addEventListener("submit", async (event) => {
         if (!response.ok) throw new Error(data.error || "לא ניתן לשמור את התזכורת.");
 
         form.reset();
+        showReminderFieldError(reminderTypeErrorEl, reminderType, '');
+        showReminderFieldError(reminderDateErrorEl, document.querySelector('#reminder-once-date'), '');
+        showReminderFieldError(reminderTimeErrorEl, document.querySelector('#reminder-once-time'), '');
         while (timeList.querySelectorAll(".reminder-time-field").length > 1) {
             timeList.lastElementChild.remove();
         }
