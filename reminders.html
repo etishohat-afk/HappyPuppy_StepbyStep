@@ -61,7 +61,7 @@
             <form class="reminders-form" id="create-reminder-form" hidden>
                 <h2>יצירת תזכורת</h2>
                 <label class="dog-field" for="reminder-type">
-                    הזכר לי <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                    <span>הזכר לי <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                     <select id="reminder-type" name="reminderId" required aria-describedby="reminder-type-error">
                         <option value="">בחרו תזכורת</option>
                     </select>
@@ -94,7 +94,7 @@
                 <fieldset class="reminder-schedule" id="reminder-once-fields">
                     <legend>בחירת תאריך ושעה</legend>
                     <label class="dog-field">
-                        תאריך <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                        <span>תאריך <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                         <input id="reminder-once-date" name="onceDate" type="date" required aria-describedby="reminder-date-error">
                         <span class="field-error" id="reminder-date-error" aria-live="polite" hidden>
                             <span class="material-symbols-outlined" aria-hidden="true">error</span>
@@ -102,7 +102,7 @@
                         </span>
                     </label>
                     <label class="dog-field">
-                        שעה <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                        <span>שעה <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                         <input id="reminder-once-time" name="onceTime" type="time" required aria-describedby="reminder-time-error">
                         <span class="field-error" id="reminder-time-error" aria-live="polite" hidden>
                             <span class="material-symbols-outlined" aria-hidden="true">error</span>

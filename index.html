@@ -95,7 +95,7 @@
 
         <form class="email-form">
             <label class="name-field" hidden>
-                שם משתמש <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>שם משתמש <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="name" type="text" autocomplete="name" placeholder="HappyPuppy" pattern="\S+"
                     maxlength="50" title="יש להזין שם משתמש ללא רווחים (עד 50 תווים)"
                     aria-describedby="name-error">
@@ -105,7 +105,7 @@
                 </span>
             </label>
             <label>
-                כתובת דוא״ל <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>כתובת דוא״ל <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="email" type="email" autocomplete="email" placeholder="you@example.com"
                     title="יש להזין כתובת דוא״ל תקינה" aria-describedby="email-error" required>
                 <span class="field-error" id="email-error" aria-live="polite" hidden>
@@ -114,7 +114,7 @@
                 </span>
             </label>
             <label class="phone-field" hidden>
-                טלפון נייד <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>טלפון נייד <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0501234567"
                     pattern="05[0-9]{8}" maxlength="10" title="יש להזין מספר טלפון נייד בן 10 ספרות, למשל 0501234567"
                     aria-describedby="phone-error">
@@ -124,7 +124,7 @@
                 </span>
             </label>
             <label class="password-field">
-                סיסמה <abbr class="required-mark" title="שדה חובה" aria-label="שדה חובה">*</abbr>
+                <span>סיסמה <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128"
                     placeholder="לפחות 8 תווים"
                     title="יש להזין לפחות 8 תווים, כולל אות באנגלית, מספר וסימן מיוחד."
