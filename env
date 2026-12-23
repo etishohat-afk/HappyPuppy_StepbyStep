@@ -1,19 +1,19 @@
-# ===================================
-# Happy Puppy App - Environment Variables
-# ===================================
-# NEVER commit .env to git!
+#===================================
+#Happy Puppy App - Environment Variables
+#===================================
+#NEVER commit .env to git!
 
-# Server
-# PORT=5432
-# NODE_ENV=development
+#Server
+#PORT=5432
+#NODE_ENV=development
 
 DATABASE_URL=postgresql://neondb_owner:npg_gHKm7yNl2bzV@ep-red-voice-be8o0p02-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
 
-# set PGHOST=ep-red-voice-be8o0p02-pooler.c-9.us-east-2.aws.neon.tech
-# set PGUSER=neondb_owner
-# set PGPASSWORD='npg_gHKm7yNl2bzV'
-# set PGDATABASE=neondb
-# set PGSSLMODE=require
+#set PGHOST=ep-red-voice-be8o0p02-pooler.c-9.us-east-2.aws.neon.tech
+#set PGUSER=neondb_owner
+#set PGPASSWORD='npg_gHKm7yNl2bzV'
+#set PGDATABASE=neondb
+#set PGSSLMODE=require
 
 DB_HOST=dpg-dccpomm1egvs73e4uf70-a
 DB_PORT=5432
@@ -22,12 +22,12 @@ DB_PASSWORD=GO8BPOzUr5zuACU2X8EXeF4EjvTsPvcl
 DB_NAME=happypuppy_stepbystep
 NODE_ENV=production
 
-# OpenAI API (for AI recommendations - Chapter 13)
+#OpenAI API (for AI recommendations - Chapter 13)
 
 OPENAI_API_KEY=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
 OPENAI_MODEL=gpt-4.1-mini
 AI_RATE_LIMIT_MAX=20
 
-# App URL (update when deploying to Render.com)
-# APP_URL=http://localhost:6000
+#App URL (update when deploying to Render.com)
+#APP_URL=http://localhost:6000
 JWT_SECRET=ce4ab18097dc330ba2a9505e90ab682fe6ab8b5e4381f967c09200863ceba51487ce6132acc47798a182d20481a7aa74
