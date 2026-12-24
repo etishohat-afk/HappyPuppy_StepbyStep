@@ -51,7 +51,7 @@
             <h1 id="checklist-title">מה עשינו היום עם <span id="checklist-dog-name">הכלב</span>?</h1>
             <p class="checklist-updated">עודכן לאחרונה ב <time id="checklist-updated-at">עדיין לא נשמר</time></p>
 
-            <form id="checklist-form" class="checklist-form" hidden>
+            <form id="checklist-form" class="checklist-form" hidden novalidate>
                 <section class="checklist-card" aria-labelledby="activities-title">
                     <h2 id="activities-title">פעילויות מומלצות</h2>
                     <div class="checklist-items" id="activity-items"></div>
@@ -139,7 +139,7 @@
             </div>
             <div class="ai-messages" id="ai-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
             <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
-            <form class="ai-chat-form" id="ai-chat-form">
+            <form class="ai-chat-form" id="ai-chat-form" novalidate>
                 <label class="visually-hidden" for="ai-message-input">כתבו שאלה לעוזר</label>
                 <textarea id="ai-message-input" name="message" rows="2" maxlength="2000"
                     placeholder="כתבו שאלה על הכלב שלכם..." required></textarea>

@@ -72,7 +72,7 @@
             </div>
             <p class="intro dog-setup-intro">מלאו את הפרטים כדי שנתאים את החוויה לכלב שלכם.</p>
 
-            <form class="dog-form" id="dog-form">
+            <form class="dog-form" id="dog-form" novalidate>
                 <div class="dog-owner">
                     <span class="dog-field-label">שם משתמש</span>
                     <span class="dog-owner-name" id="dog-owner-name"></span>
@@ -221,7 +221,7 @@
                     <h2 id="existing-dogs-title">בחרו כלב לצפייה בתוכנית</h2>
                 </div>
             </div>
-            <form class="existing-dog-form" id="existing-dog-form">
+            <form class="existing-dog-form" id="existing-dog-form" novalidate>
                 <label class="dog-field" for="existing-dog-select">
                     בחירת כלב
                     <select id="existing-dog-select" name="dogId" required></select>
@@ -281,7 +281,7 @@
         <button class="ai-close" id="account-delete-close" type="button" aria-label="סגירה">×</button>
         <h2 id="account-delete-title">ביטול הרישום ומחיקת החשבון</h2>
         <p>החשבון, הכלבים וכל המידע שלהם יימחקו לצמיתות ולא ניתן יהיה לשחזר אותם. כדי לאשר, הזינו את פרטי ההתחברות.</p>
-        <form id="account-delete-form">
+        <form id="account-delete-form" novalidate>
             <label class="dog-field">
                 <span>כתובת דוא״ל <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="email" type="email" autocomplete="username" maxlength="50" required aria-describedby="del-email-error">
@@ -316,7 +316,7 @@
         <button class="ai-close" id="dog-share-close" type="button" aria-label="סגירה">×</button>
         <h2 id="dog-share-title">שיתוף <span id="dog-share-dog-name"></span></h2>
         <p>אפשר לשתף את הכלב עם משתמש רשום. <strong>בעלים משותף</strong> יכול לעשות הכול כמו הבעלים (לערוך, לשתף). <strong>מטפל/ת</strong> (למשל דוגווקר) יכול/ה לצפות בכל הפרטים ולסמן את הפעולות היומיות בלבד. אי אפשר להסיר בעלים אחר: כל בעלים יכול לוותר רק על הבעלות של עצמו, ורק אם נשאר לכלב בעלים נוסף.</p>
-        <form id="dog-share-form">
+        <form id="dog-share-form" novalidate>
             <label class="dog-field">
                 <span>דוא״ל של המשתמש <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="email" type="email" maxlength="50" autocomplete="off" required aria-describedby="share-email-error">
@@ -344,7 +344,7 @@
     <dialog class="account-delete-dialog" id="user-update-dialog" aria-labelledby="user-update-title">
         <button class="ai-close" id="user-update-close" type="button" aria-label="סגירה">×</button>
         <h2 id="user-update-title">עדכון פרטי משתמש</h2>
-        <form id="user-update-form">
+        <form id="user-update-form" novalidate>
             <label class="dog-field">
                 <span>שם משתמש <abbr class="required-mark" aria-hidden="true">*</abbr></span>
                 <input name="name" type="text" maxlength="50" autocomplete="username" required aria-describedby="user-name-error">
@@ -461,7 +461,7 @@
             </div>
             <div class="ai-messages" id="ai-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
             <p class="ai-status" id="ai-status" role="status" aria-live="polite"></p>
-            <form class="ai-chat-form" id="ai-chat-form">
+            <form class="ai-chat-form" id="ai-chat-form" novalidate>
                 <label class="visually-hidden" for="ai-message-input">כתבו שאלה לעוזר</label>
                 <textarea id="ai-message-input" name="message" rows="2" maxlength="2000"
                     placeholder="כתבו שאלה על הכלב שלכם..." required></textarea>

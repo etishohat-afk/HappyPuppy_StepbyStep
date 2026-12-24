@@ -243,7 +243,6 @@ async function loadChecklist() {
 
 checklistForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!checklistForm.reportValidity()) return;
 
     const body = {
         activities: Array.from(checklistForm.querySelectorAll('[data-kind="activity"]'), (input) => ({

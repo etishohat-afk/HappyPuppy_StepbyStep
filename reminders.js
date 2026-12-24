@@ -353,8 +353,15 @@ form.addEventListener("submit", async (event) => {
         if (dateErr || timeErr) return;
     }
 
-    if (!form.reportValidity()) return;
     const kind = form.querySelector('[name="reminderKind"]:checked').value;
+    if (kind === "recurring") {
+        const hasEmptyTime = Array.from(form.querySelectorAll('[name="times"]')).some((t) => !t.value);
+        if (hasEmptyTime) {
+            formMessage.classList.add("error");
+            formMessage.textContent = "יש לבחור שעה לפחות אחת.";
+            return;
+        }
+    }
     const selectedName = reminderData.catalog.find((item) => String(item.id) === reminderType.value)?.name;
     if (kind === "recurring" && form.querySelectorAll('[name="days"]:checked').length === 0) {
         formMessage.classList.add("error");
