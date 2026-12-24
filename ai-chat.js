@@ -194,7 +194,6 @@ function addAIMessage(role, text, failed = false) {
 
 aiChatForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!aiChatForm.reportValidity()) return;
 
     const content = aiMessageInput.value.trim();
     if (!content) return;

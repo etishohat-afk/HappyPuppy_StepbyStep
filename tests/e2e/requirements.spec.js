@@ -386,6 +386,24 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#dog-type')).not.toHaveAttribute('aria-invalid', 'true');
     });
 
+    // Saving the dog form with empty required fields must show custom inline errors, not the
+    // browser's native validation popup. The form must have novalidate so the browser stays out.
+    test('dog form shows custom inline errors when saving empty, not browser popup', async ({ page }) => {
+        await signUp(page, uniqueUser());
+        // The form opens immediately after signup for first-dog setup.
+        await expect(page.locator('#dog-form')).toBeVisible();
+        await expect(page.locator('#dog-form')).toHaveAttribute('novalidate');
+
+        // Click save without filling anything — custom errors must appear.
+        await page.locator('#dog-form .dog-submit').click();
+        await expect(page.locator('#dog-form [name=name]')).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.locator('#dog-form [name=type]')).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.locator('#dog-name-error')).toBeVisible();
+        await expect(page.locator('#dog-type-error')).toBeVisible();
+        // Page must not navigate away — validation blocked the submit.
+        await expect(page).toHaveURL(/setup=dog/);
+    });
+
     // The weight field is a plain text field that only accepts a dot for fractions (12.5),
     // so it looks the same in every browser language. A comma is rejected.
     test('dog weight uses a dot for fractions, not a comma', async ({ page }) => {
