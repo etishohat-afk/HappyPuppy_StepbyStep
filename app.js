@@ -411,8 +411,8 @@ async function openDogCreator() {
         : !existingDogs.hidden;
     editingDogId = null;
     dogForm.reset();
-    clearDogFormErrors();
     dogType.dispatchEvent(new Event("change"));
+    clearDogFormErrors();
     setDogEditingMode(false);
     dogSetupTitle.textContent = "הוספת כלב חדש";
     dogForm.querySelector(".dog-submit").textContent = "שמירת פרטי הכלב";

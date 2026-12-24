@@ -371,6 +371,21 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#program-dog-name')).toHaveText('Rex');
     });
 
+    // Opening the "add dog" form must not show validation errors before the user has attempted to save.
+    test('add-dog form opens without showing dog-type error', async ({ page }) => {
+        const u = uniqueUser();
+        await signUp(page, u);
+        await fillDog(page, 'Rex');
+        await expect(page.locator('#program-dog-name')).toHaveText('Rex');
+
+        await openMenuIfCollapsed(page);
+        await page.locator('#menu-add-dog').click();
+        await expect(page.locator('#dog-setup')).toBeVisible();
+
+        // The dog-type select must not have aria-invalid="true" on form open.
+        await expect(page.locator('#dog-type')).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
     // The weight field is a plain text field that only accepts a dot for fractions (12.5),
     // so it looks the same in every browser language. A comma is rejected.
     test('dog weight uses a dot for fractions, not a comma', async ({ page }) => {
