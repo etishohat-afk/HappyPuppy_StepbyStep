@@ -14,6 +14,13 @@
     const title = document.createElement("h2");
     title.id = "reminder-alert-title";
     title.textContent = "תזכורת";
+    const reminderImages = {
+        "האכלה": "/Dog_Food.png",
+        "פעילות": "/Dog_Active.png",
+        "אילוף": "/Dog_Training.png",
+        "תרופה": "/Dog_Medication.png",
+        "וטרינר": "/Dog_Vet.png",
+    };
     const image = document.createElement("img");
     image.src = "/Puf2.jpeg";
     image.alt = "פוף";
@@ -110,6 +117,7 @@
             const next = nextDueReminder(data.reminders);
             if (!next) return;
             currentReminder = next;
+            image.src = reminderImages[next.name] || "/Puf2.jpeg";
             message.textContent = next.message;
             error.textContent = "";
             dialog.showModal();
