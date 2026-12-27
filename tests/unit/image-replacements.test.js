@@ -29,6 +29,13 @@ test('reminder notifications map each type to its own image', () => {
         'image src should be set from the reminderImages map before showing the dialog');
 });
 
+test('server static file allowlist includes all new images', () => {
+    const server = fs.readFileSync(path.join(root, 'backend', 'server.js'), 'utf8');
+    for (const img of ['Dog_AI.png', 'Dog_Food.png', 'Dog_Active.png', 'Dog_Training.png', 'Dog_Medication.png', 'Dog_Vet.png']) {
+        assert.ok(server.includes(`'${img}'`), `server.js static allowlist should include ${img}`);
+    }
+});
+
 test('index page footer is pushed to the bottom via CSS', () => {
     const css = fs.readFileSync(path.join(root, 'index.css'), 'utf8');
     assert.match(css, /body:not\(\.app-layout\).*\.page-shell[\s\S]*?flex-direction:\s*column/u,

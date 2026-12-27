@@ -50,7 +50,7 @@ function clearSessionCookie(res) {
 
 // Serve only the site files. The project root also holds database_backup.sql, backend/ and docs/,
 // which must never be public, so there is no blanket express.static(ROOT).
-for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'journal.js', 'reminders.js', 'reminder-notifications.js', 'unsaved-changes.js', 'ai-chat.js', 'reset-password.js', 'Puf1.png', 'Puf1-cartoon.svg', 'Puf2.jpeg', 'AI_dog.jpg', 'logo.png']) {
+for (const file of ['index.css', 'index.js', 'app.js', 'checklist.js', 'journal.js', 'reminders.js', 'reminder-notifications.js', 'unsaved-changes.js', 'ai-chat.js', 'reset-password.js', 'Puf1.png', 'Puf1-cartoon.svg', 'Puf2.jpeg', 'AI_dog.jpg', 'Dog_AI.png', 'Dog_Food.png', 'Dog_Active.png', 'Dog_Training.png', 'Dog_Medication.png', 'Dog_Vet.png', 'Dog_WavingHello.png', 'Dog_New.png', 'logo.png']) {
     app.get(`/${file}`, (req, res) => res.sendFile(path.join(ROOT, file)));
 }
 
