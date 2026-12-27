@@ -72,6 +72,26 @@ test.describe('5.1 New puppy parent (Naama)', () => {
         await expect(page.locator('#welcome-title')).not.toContainText('טיפול טוב יותר');
     });
 
+    test('signup shows the completion image for two seconds before dog setup', async ({ page }) => {
+        const u = uniqueUser();
+        await page.goto('/');
+        await page.locator('[data-auth="signup"]').click();
+        const form = page.locator('form.email-form');
+        await form.locator('[name=name]').fill(u.name);
+        await form.locator('[name=email]').fill(u.email);
+        await form.locator('[name=phone]').fill(u.phone);
+        await form.locator('[name=password]').fill(u.password);
+        await form.locator('[name=consent_data]').check();
+        await form.locator('.form-submit').click();
+
+        const completionDialog = page.locator('.registration-complete-dialog');
+        await expect(completionDialog).toBeVisible();
+        await expect(completionDialog.locator('img')).toHaveAttribute('src', 'Reg_End.png');
+        const imageShownAt = Date.now();
+        await page.waitForURL('**/app?setup=dog');
+        expect(Date.now() - imageShownAt).toBeGreaterThanOrEqual(1900);
+    });
+
     // The main user journey: register, fill in the dog's details, then see the personalized
     // plan. Reloading the plan URL must load the same owner's saved data.
     test('5.1.1-5.1.2 dog onboarding: sign up, save profile and view its plan', async ({ page }) => {
