@@ -81,6 +81,17 @@ button {
     margin: 0 auto;
 }
 
+body:not(.app-layout) > .page-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+body:not(.app-layout) .site-footer {
+    margin-top: auto;
+}
+
 .site-header {
     min-height: 88px;
     display: flex;
