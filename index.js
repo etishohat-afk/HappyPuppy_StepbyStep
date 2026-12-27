@@ -1,4 +1,8 @@
 const authDialog = document.querySelector(".auth-dialog");
+const registrationCompleteDialog = document.querySelector(".registration-complete-dialog");
+registrationCompleteDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+});
 const emailForm = document.querySelector(".email-form");
 const nameField = document.querySelector(".name-field");
 const nameInput = emailForm.elements.name;
@@ -282,8 +286,14 @@ emailForm.addEventListener("submit", async (event) => {
             pendingDeletion = body;
             deleteMessage.textContent = "";
             deleteDialog.showModal();
+        } else if (signingUp) {
+            authDialog.close();
+            registrationCompleteDialog.showModal();
+            window.setTimeout(() => {
+                window.location.assign("/app?setup=dog");
+            }, 2000);
         } else {
-            window.location.assign(signingUp ? "/app?setup=dog" : "/app");
+            window.location.assign("/app");
         }
     } catch {
         authMessage.textContent = "לא ניתן להתחבר לשרת. נסו שוב מאוחר יותר.";
